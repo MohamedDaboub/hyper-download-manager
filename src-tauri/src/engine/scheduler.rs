@@ -1,0 +1,778 @@
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use futures_util::StreamExt;
+use parking_lot::RwLock;
+use reqwest::header::RANGE;
+use tokio::sync::{broadcast, mpsc};
+
+use super::analyzer::{analyze_resource, validate_url};
+use super::hasher::{compute_file_sha256, is_valid_sha256_format};
+use super::segment::calculate_segments;
+use super::storage::Storage;
+use super::types::{
+    AppSettings, DownloadItem, DownloadProgressEvent, DownloadStatus, Segment, Sha256Status,
+};
+use super::writer::PositionalFileWriter;
+
+pub struct DownloadEngine {
+    storage: Arc<Storage>,
+    settings: Arc<RwLock<AppSettings>>,
+    downloads: Arc<RwLock<HashMap<String, Arc<DownloadController>>>>,
+    event_tx: broadcast::Sender<DownloadProgressEvent>,
+}
+
+pub struct DownloadController {
+    pub item: RwLock<DownloadItem>,
+    pub cancel_flag: Arc<AtomicBool>,
+    pub pause_flag: Arc<AtomicBool>,
+    pub total_downloaded: Arc<AtomicU64>,
+}
+
+impl DownloadEngine {
+    pub fn new(storage: Arc<Storage>, settings: AppSettings) -> Self {
+        let (event_tx, _) = broadcast::channel(100);
+        let settings_arc = Arc::new(RwLock::new(settings));
+
+        let engine = Self {
+            storage,
+            settings: settings_arc,
+            downloads: Arc::new(RwLock::new(HashMap::new())),
+            event_tx,
+        };
+
+        engine.restore_persisted();
+        engine
+    }
+
+    pub fn subscribe_events(&self) -> broadcast::Receiver<DownloadProgressEvent> {
+        self.event_tx.subscribe()
+    }
+
+    pub fn get_settings(&self) -> AppSettings {
+        self.settings.read().clone()
+    }
+
+    pub fn update_settings(&self, new_settings: AppSettings) -> Result<(), String> {
+        self.storage.save_settings(&new_settings).map_err(|e| e.to_string())?;
+        *self.settings.write() = new_settings;
+        Ok(())
+    }
+
+    fn restore_persisted(&self) {
+        if let Ok(loaded) = self.storage.load_all_downloads() {
+            let mut map = self.downloads.write();
+            for item in loaded {
+                let id = item.id.clone();
+                let downloaded = item.downloaded_bytes;
+                let controller = Arc::new(DownloadController {
+                    item: RwLock::new(item),
+                    cancel_flag: Arc::new(AtomicBool::new(false)),
+                    pause_flag: Arc::new(AtomicBool::new(false)),
+                    total_downloaded: Arc::new(AtomicU64::new(downloaded)),
+                });
+                map.insert(id, controller);
+            }
+        }
+    }
+
+    pub fn list_downloads(&self) -> Vec<DownloadItem> {
+        let map = self.downloads.read();
+        let mut list: Vec<DownloadItem> = map.values().map(|c| c.item.read().clone()).collect();
+        // Sort descending by created_at
+        list.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        list
+    }
+
+    pub fn get_download(&self, id: &str) -> Option<DownloadItem> {
+        self.downloads.read().get(id).map(|c| c.item.read().clone())
+    }
+
+    pub async fn add_download(
+        &self,
+        url: String,
+        dest_dir: Option<String>,
+        streams: Option<usize>,
+        expected_sha256: Option<String>,
+        auto_start: bool,
+    ) -> Result<String, String> {
+        validate_url(&url).map_err(|e| e.to_string())?;
+
+        let id = uuid::Uuid::new_v4().to_string();
+        let default_settings = self.get_settings();
+        let num_streams = streams.unwrap_or(default_settings.default_streams).clamp(1, 64);
+        let target_dir = dest_dir.unwrap_or(default_settings.download_dir);
+
+        // Analyze URL to determine filename and size
+        let meta = analyze_resource(&url).await.map_err(|e| e.to_string())?;
+        let full_path = PathBuf::from(&target_dir).join(&meta.file_name);
+
+        let validated_sha256 = if let Some(ref hash) = expected_sha256 {
+            let trimmed = hash.trim();
+            if !trimmed.is_empty() {
+                if !is_valid_sha256_format(trimmed) {
+                    return Err("Format d'empreinte SHA-256 invalide (attendu 64 caractères hexadécimaux)".to_string());
+                }
+                Some(trimmed.to_lowercase())
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
+        let segments = if let Some(size) = meta.total_size {
+            if meta.accepts_ranges && num_streams > 1 {
+                calculate_segments(size, num_streams)
+            } else {
+                calculate_segments(size, 1)
+            }
+        } else {
+            // Unknown size: single stream
+            vec![Segment {
+                index: 0,
+                start: 0,
+                end: 0,
+                downloaded_bytes: 0,
+                completed: false,
+                speed: 0,
+            }]
+        };
+
+        let now = chrono::Utc::now().to_rfc3339();
+        let item = DownloadItem {
+            id: id.clone(),
+            url: meta.final_url,
+            file_name: meta.file_name,
+            dest_path: full_path.to_string_lossy().to_string(),
+            total_size: meta.total_size,
+            downloaded_bytes: 0,
+            status: if auto_start { DownloadStatus::Queued } else { DownloadStatus::Idle },
+            streams: segments.len(),
+            speed: 0,
+            avg_speed: 0,
+            eta_seconds: None,
+            segments,
+            expected_sha256: validated_sha256,
+            computed_sha256: None,
+            sha256_status: Sha256Status::None,
+            resumable: meta.accepts_ranges,
+            created_at: now.clone(),
+            updated_at: now,
+            etag: meta.etag,
+            last_modified: meta.last_modified,
+            error_message: None,
+        };
+
+        self.storage.save_download(&item).map_err(|e| e.to_string())?;
+
+        let controller = Arc::new(DownloadController {
+            item: RwLock::new(item),
+            cancel_flag: Arc::new(AtomicBool::new(false)),
+            pause_flag: Arc::new(AtomicBool::new(false)),
+            total_downloaded: Arc::new(AtomicU64::new(0)),
+        });
+
+        self.downloads.write().insert(id.clone(), controller);
+
+        if auto_start {
+            self.start_download(&id).await?;
+        }
+
+        Ok(id)
+    }
+
+    pub async fn start_download(&self, id: &str) -> Result<(), String> {
+        let controller = {
+            let map = self.downloads.read();
+            map.get(id).cloned().ok_or_else(|| "Téléchargement introuvable".to_string())?
+        };
+
+        {
+            let mut item = controller.item.write();
+            match item.status {
+                DownloadStatus::Downloading => return Ok(()),
+                DownloadStatus::Completed => return Ok(()),
+                _ => {}
+            }
+            item.status = DownloadStatus::Downloading;
+            item.error_message = None;
+        }
+
+        controller.cancel_flag.store(false, Ordering::SeqCst);
+        controller.pause_flag.store(false, Ordering::SeqCst);
+
+        let storage_clone = Arc::clone(&self.storage);
+        let settings_clone = Arc::clone(&self.settings);
+        let event_tx_clone = self.event_tx.clone();
+        let controller_clone = Arc::clone(&controller);
+        let download_id = id.to_string();
+
+        tokio::spawn(async move {
+            run_download_task(
+                download_id,
+                controller_clone,
+                storage_clone,
+                settings_clone,
+                event_tx_clone,
+            ).await;
+        });
+
+        Ok(())
+    }
+
+    pub fn pause_download(&self, id: &str) -> Result<(), String> {
+        let controller = {
+            let map = self.downloads.read();
+            map.get(id).cloned().ok_or_else(|| "Téléchargement introuvable".to_string())?
+        };
+
+        controller.pause_flag.store(true, Ordering::SeqCst);
+        let mut item = controller.item.write();
+        item.status = DownloadStatus::Paused;
+        item.speed = 0;
+        item.eta_seconds = None;
+        let _ = self.storage.save_download(&item);
+
+        let _ = self.event_tx.send(DownloadProgressEvent {
+            id: item.id.clone(),
+            downloaded_bytes: item.downloaded_bytes,
+            total_size: item.total_size,
+            speed: 0,
+            avg_speed: item.avg_speed,
+            eta_seconds: None,
+            status: DownloadStatus::Paused,
+            segments: item.segments.clone(),
+            sha256_status: item.sha256_status.clone(),
+            computed_sha256: item.computed_sha256.clone(),
+            error_message: None,
+        });
+
+        Ok(())
+    }
+
+    pub fn cancel_download(&self, id: &str) -> Result<(), String> {
+        let controller = {
+            let map = self.downloads.read();
+            map.get(id).cloned().ok_or_else(|| "Téléchargement introuvable".to_string())?
+        };
+
+        controller.cancel_flag.store(true, Ordering::SeqCst);
+        let mut item = controller.item.write();
+        item.status = DownloadStatus::Cancelled;
+        item.speed = 0;
+        item.eta_seconds = None;
+        let _ = self.storage.save_download(&item);
+
+        let _ = self.event_tx.send(DownloadProgressEvent {
+            id: item.id.clone(),
+            downloaded_bytes: item.downloaded_bytes,
+            total_size: item.total_size,
+            speed: 0,
+            avg_speed: item.avg_speed,
+            eta_seconds: None,
+            status: DownloadStatus::Cancelled,
+            segments: item.segments.clone(),
+            sha256_status: item.sha256_status.clone(),
+            computed_sha256: item.computed_sha256.clone(),
+            error_message: None,
+        });
+
+        Ok(())
+    }
+
+    pub fn remove_download(&self, id: &str, delete_file: bool) -> Result<(), String> {
+        let controller = {
+            let mut map = self.downloads.write();
+            map.remove(id)
+        };
+
+        if let Some(ctrl) = controller {
+            ctrl.cancel_flag.store(true, Ordering::SeqCst);
+            let item = ctrl.item.read();
+            if delete_file {
+                let path = PathBuf::from(&item.dest_path);
+                if path.exists() {
+                    let _ = std::fs::remove_file(path);
+                }
+            }
+        }
+
+        self.storage.delete_download(id).map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    pub async fn verify_sha256(&self, id: &str, expected_hash: Option<String>) -> Result<String, String> {
+        let (dest_path, target_expected) = {
+            let map = self.downloads.read();
+            let ctrl = map.get(id).ok_or_else(|| "Téléchargement introuvable".to_string())?;
+            let mut item = ctrl.item.write();
+            item.sha256_status = Sha256Status::Verifying;
+            if let Some(ref exp) = expected_hash {
+                item.expected_sha256 = Some(exp.trim().to_lowercase());
+            }
+            (item.dest_path.clone(), item.expected_sha256.clone())
+        };
+
+        let file_path = PathBuf::from(dest_path);
+        if !file_path.exists() {
+            return Err("Le fichier n'existe pas sur le disque".to_string());
+        }
+
+        let computed = compute_file_sha256(&file_path).map_err(|e| e.to_string())?;
+
+        let status = if let Some(exp) = target_expected {
+            if exp.eq_ignore_ascii_case(&computed) {
+                Sha256Status::Matched
+            } else {
+                Sha256Status::Mismatched {
+                    expected: exp,
+                    computed: computed.clone(),
+                }
+            }
+        } else {
+            Sha256Status::None
+        };
+
+        {
+            let map = self.downloads.read();
+            if let Some(ctrl) = map.get(id) {
+                let mut item = ctrl.item.write();
+                item.computed_sha256 = Some(computed.clone());
+                item.sha256_status = status.clone();
+                let _ = self.storage.save_download(&item);
+
+                let _ = self.event_tx.send(DownloadProgressEvent {
+                    id: item.id.clone(),
+                    downloaded_bytes: item.downloaded_bytes,
+                    total_size: item.total_size,
+                    speed: item.speed,
+                    avg_speed: item.avg_speed,
+                    eta_seconds: item.eta_seconds,
+                    status: item.status.clone(),
+                    segments: item.segments.clone(),
+                    sha256_status: status,
+                    computed_sha256: Some(computed.clone()),
+                    error_message: item.error_message.clone(),
+                });
+            }
+        }
+
+        Ok(computed)
+    }
+}
+
+async fn run_download_task(
+    id: String,
+    controller: Arc<DownloadController>,
+    storage: Arc<Storage>,
+    settings: Arc<RwLock<AppSettings>>,
+    event_tx: broadcast::Sender<DownloadProgressEvent>,
+) {
+    let (url, dest_path, total_size, segments, resumable, initial_downloaded) = {
+        let item = controller.item.read();
+        (
+            item.url.clone(),
+            PathBuf::from(&item.dest_path),
+            item.total_size,
+            item.segments.clone(),
+            item.resumable,
+            item.downloaded_bytes,
+        )
+    };
+
+    controller.total_downloaded.store(initial_downloaded, Ordering::SeqCst);
+
+    // Initialize PositionalFileWriter
+    let writer = match PositionalFileWriter::open_or_create(&dest_path, total_size) {
+        Ok(w) => w,
+        Err(e) => {
+            fail_download(&id, &controller, &storage, &event_tx, format!("Erreur fichier : {}", e));
+            return;
+        }
+    };
+
+    let client = match reqwest::Client::builder()
+        .timeout(Duration::from_secs(30))
+        .redirect(reqwest::redirect::Policy::limited(10))
+        .build()
+    {
+        Ok(c) => c,
+        Err(e) => {
+            fail_download(&id, &controller, &storage, &event_tx, format!("Erreur client HTTP : {}", e));
+            return;
+        }
+    };
+
+    // Shared thread-safe segment status tracking
+    let segment_states: Arc<RwLock<Vec<Segment>>> = Arc::new(RwLock::new(segments.clone()));
+    let (chunk_tx, mut chunk_rx) = mpsc::channel::<(usize, u64)>(500);
+
+    let cancel_flag = Arc::clone(&controller.cancel_flag);
+    let pause_flag = Arc::clone(&controller.pause_flag);
+
+    // Spawn download worker tasks per segment
+    let mut segment_handles = Vec::new();
+
+    for seg in segments.iter() {
+        if seg.completed || (total_size.is_some() && seg.downloaded_bytes >= (seg.end - seg.start + 1)) {
+            continue;
+        }
+
+        let seg_idx = seg.index;
+        let seg_start = seg.start;
+        let seg_end = seg.end;
+        let current_offset = seg_start + seg.downloaded_bytes;
+
+        let client_c = client.clone();
+        let url_c = url.clone();
+        let writer_c = writer.clone();
+        let chunk_tx_c = chunk_tx.clone();
+        let cancel_c = Arc::clone(&cancel_flag);
+        let pause_c = Arc::clone(&pause_flag);
+        let is_range_supported = resumable && total_size.is_some();
+
+        let handle = tokio::spawn(async move {
+            download_segment_worker(
+                seg_idx,
+                seg_start,
+                seg_end,
+                current_offset,
+                url_c,
+                client_c,
+                writer_c,
+                chunk_tx_c,
+                cancel_c,
+                pause_c,
+                is_range_supported,
+            ).await
+        });
+
+        segment_handles.push(handle);
+    }
+    drop(chunk_tx); // Drop initial sender so rx can finish when workers exit
+
+    // Monitor progress and broadcast events every 500ms
+    let mut last_tick = Instant::now();
+    let mut last_bytes = initial_downloaded;
+    let start_time = Instant::now();
+
+    loop {
+        tokio::select! {
+            maybe_chunk = chunk_rx.recv() => {
+                if let Some((seg_idx, bytes_written)) = maybe_chunk {
+                    controller.total_downloaded.fetch_add(bytes_written, Ordering::Relaxed);
+                    let mut segs = segment_states.write();
+                    if let Some(s) = segs.get_mut(seg_idx) {
+                        s.downloaded_bytes += bytes_written;
+                        if total_size.is_some() && s.downloaded_bytes >= (s.end - s.start + 1) {
+                            s.completed = true;
+                        }
+                    }
+                } else {
+                    // All segment senders closed
+                    break;
+                }
+            }
+            _ = tokio::time::sleep(Duration::from_millis(500)) => {
+                // Periodic tick
+                let now = Instant::now();
+                let elapsed = now.duration_since(last_tick).as_secs_f64();
+                let current_bytes = controller.total_downloaded.load(Ordering::Relaxed);
+
+                let instant_speed = if elapsed > 0.0 {
+                    ((current_bytes.saturating_sub(last_bytes)) as f64 / elapsed) as u64
+                } else {
+                    0
+                };
+
+                let total_elapsed = now.duration_since(start_time).as_secs_f64();
+                let avg_speed = if total_elapsed > 0.0 {
+                    ((current_bytes.saturating_sub(initial_downloaded)) as f64 / total_elapsed) as u64
+                } else {
+                    0
+                };
+
+                let eta_seconds = if let Some(tot) = total_size {
+                    if instant_speed > 0 && current_bytes < tot {
+                        Some((tot - current_bytes) / instant_speed)
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+
+                last_tick = now;
+                last_bytes = current_bytes;
+
+                let segs_snapshot = segment_states.read().clone();
+                {
+                    let mut item = controller.item.write();
+                    item.downloaded_bytes = current_bytes;
+                    item.speed = instant_speed;
+                    item.avg_speed = avg_speed;
+                    item.eta_seconds = eta_seconds;
+                    item.segments = segs_snapshot.clone();
+                }
+
+                // Checkpoint to SQLite
+                let _ = storage.save_segments_checkpoint(&id, &segs_snapshot, current_bytes);
+
+                // Broadcast event
+                let _ = event_tx.send(DownloadProgressEvent {
+                    id: id.clone(),
+                    downloaded_bytes: current_bytes,
+                    total_size,
+                    speed: instant_speed,
+                    avg_speed,
+                    eta_seconds,
+                    status: DownloadStatus::Downloading,
+                    segments: segs_snapshot,
+                    sha256_status: controller.item.read().sha256_status.clone(),
+                    computed_sha256: controller.item.read().computed_sha256.clone(),
+                    error_message: None,
+                });
+            }
+        }
+
+        if cancel_flag.load(Ordering::SeqCst) || pause_flag.load(Ordering::SeqCst) {
+            break;
+        }
+    }
+
+    // Await all workers
+    let mut any_error = None;
+    for h in segment_handles {
+        match h.await {
+            Ok(Err(e)) => any_error = Some(e),
+            Err(e) => any_error = Some(format!("Erreur de tâche Tokio : {}", e)),
+            _ => {}
+        }
+    }
+
+    if cancel_flag.load(Ordering::SeqCst) {
+        return;
+    }
+
+    if pause_flag.load(Ordering::SeqCst) {
+        let final_bytes = controller.total_downloaded.load(Ordering::Relaxed);
+        let segs = segment_states.read().clone();
+        let _ = storage.save_segments_checkpoint(&id, &segs, final_bytes);
+        return;
+    }
+
+    if let Some(err) = any_error {
+        fail_download(&id, &controller, &storage, &event_tx, err);
+        return;
+    }
+
+    // Flush to disk
+    if let Err(e) = writer.sync() {
+        fail_download(&id, &controller, &storage, &event_tx, format!("Erreur d'écriture disque : {}", e));
+        return;
+    }
+
+    let final_bytes = controller.total_downloaded.load(Ordering::Relaxed);
+    let mut final_segs = segment_states.read().clone();
+    for s in &mut final_segs {
+        s.completed = true;
+    }
+
+    // Check SHA-256 if requested
+    let (expected_sha256, auto_verify) = {
+        let item = controller.item.read();
+        let auto = settings.read().auto_verify_sha256;
+        (item.expected_sha256.clone(), auto)
+    };
+
+    let (computed_sha256, sha256_status) = if expected_sha256.is_some() && auto_verify {
+        let _ = event_tx.send(DownloadProgressEvent {
+            id: id.clone(),
+            downloaded_bytes: final_bytes,
+            total_size,
+            speed: 0,
+            avg_speed: 0,
+            eta_seconds: None,
+            status: DownloadStatus::VerifyingSha256,
+            segments: final_segs.clone(),
+            sha256_status: Sha256Status::Verifying,
+            computed_sha256: None,
+            error_message: None,
+        });
+
+        match compute_file_sha256(&dest_path) {
+            Ok(computed) => {
+                let status = if let Some(exp) = expected_sha256.as_ref() {
+                    if exp.eq_ignore_ascii_case(&computed) {
+                        Sha256Status::Matched
+                    } else {
+                        Sha256Status::Mismatched {
+                            expected: exp.clone(),
+                            computed: computed.clone(),
+                        }
+                    }
+                } else {
+                    Sha256Status::None
+                };
+                (Some(computed), status)
+            }
+            Err(_) => (None, Sha256Status::None),
+        }
+    } else {
+        (None, Sha256Status::None)
+    };
+
+    {
+        let mut item = controller.item.write();
+        item.status = DownloadStatus::Completed;
+        item.downloaded_bytes = final_bytes;
+        item.speed = 0;
+        item.eta_seconds = None;
+        item.segments = final_segs.clone();
+        item.computed_sha256 = computed_sha256.clone();
+        item.sha256_status = sha256_status.clone();
+        let _ = storage.save_download(&item);
+    }
+
+    let _ = event_tx.send(DownloadProgressEvent {
+        id: id.clone(),
+        downloaded_bytes: final_bytes,
+        total_size,
+        speed: 0,
+        avg_speed: 0,
+        eta_seconds: None,
+        status: DownloadStatus::Completed,
+        segments: final_segs,
+        sha256_status,
+        computed_sha256,
+        error_message: None,
+    });
+}
+
+async fn download_segment_worker(
+    seg_idx: usize,
+    _seg_start: u64,
+    seg_end: u64,
+    mut current_offset: u64,
+    url: String,
+    client: reqwest::Client,
+    writer: PositionalFileWriter,
+    chunk_tx: mpsc::Sender<(usize, u64)>,
+    cancel_flag: Arc<AtomicBool>,
+    pause_flag: Arc<AtomicBool>,
+    range_supported: bool,
+) -> Result<(), String> {
+    let mut attempts = 0;
+    let max_attempts = 5;
+
+    while attempts < max_attempts {
+        if cancel_flag.load(Ordering::SeqCst) || pause_flag.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+
+        if range_supported && current_offset > seg_end {
+            return Ok(());
+        }
+
+        let mut req = client.get(&url);
+        if range_supported {
+            req = req.header(RANGE, format!("bytes={}-{}", current_offset, seg_end));
+        }
+
+        let res = match req.send().await {
+            Ok(r) => r,
+            Err(_e) => {
+                attempts += 1;
+                let backoff_ms = 500 * (1 << attempts) + (rand::random::<u64>() % 200);
+                tokio::time::sleep(Duration::from_millis(backoff_ms)).await;
+                continue;
+            }
+        };
+
+        if range_supported && res.status() != reqwest::StatusCode::PARTIAL_CONTENT {
+            // Server did not honor Range request
+            if attempts == 0 && res.status().is_success() && current_offset == 0 {
+                // Accept 200 if starting from byte 0
+            } else {
+                return Err(format!("Le serveur n'a pas répondu avec HTTP 206 Partial Content (Statut: {})", res.status()));
+            }
+        } else if !range_supported && !res.status().is_success() {
+            return Err(format!("Échec HTTP du serveur (Statut: {})", res.status()));
+        }
+
+        let mut stream = res.bytes_stream();
+        let mut stream_error = false;
+
+        while let Some(chunk_res) = stream.next().await {
+            if cancel_flag.load(Ordering::SeqCst) || pause_flag.load(Ordering::SeqCst) {
+                return Ok(());
+            }
+
+            match chunk_res {
+                Ok(chunk) => {
+                    let len = chunk.len();
+                    if len == 0 {
+                        continue;
+                    }
+
+                    if let Err(e) = writer.write_at(current_offset, &chunk) {
+                        return Err(format!("Erreur d'écriture sur disque : {}", e));
+                    }
+
+                    current_offset += len as u64;
+                    if let Err(_) = chunk_tx.send((seg_idx, len as u64)).await {
+                        // Channel closed
+                        return Ok(());
+                    }
+                }
+                Err(_e) => {
+                    stream_error = true;
+                    break;
+                }
+            }
+        }
+
+        if !stream_error {
+            return Ok(());
+        }
+
+        attempts += 1;
+        let backoff_ms = 500 * (1 << attempts) + (rand::random::<u64>() % 200);
+        tokio::time::sleep(Duration::from_millis(backoff_ms)).await;
+    }
+
+    Err(format!("Échec du segment #{} après {} tentatives", seg_idx + 1, max_attempts))
+}
+
+fn fail_download(
+    id: &str,
+    controller: &Arc<DownloadController>,
+    storage: &Arc<Storage>,
+    event_tx: &broadcast::Sender<DownloadProgressEvent>,
+    reason: String,
+) {
+    let mut item = controller.item.write();
+    item.status = DownloadStatus::Failed { reason: reason.clone() };
+    item.speed = 0;
+    item.eta_seconds = None;
+    item.error_message = Some(reason.clone());
+    let _ = storage.save_download(&item);
+
+    let _ = event_tx.send(DownloadProgressEvent {
+        id: id.to_string(),
+        downloaded_bytes: item.downloaded_bytes,
+        total_size: item.total_size,
+        speed: 0,
+        avg_speed: item.avg_speed,
+        eta_seconds: None,
+        status: DownloadStatus::Failed { reason: reason.clone() },
+        segments: item.segments.clone(),
+        sha256_status: item.sha256_status.clone(),
+        computed_sha256: item.computed_sha256.clone(),
+        error_message: Some(reason),
+    });
+}

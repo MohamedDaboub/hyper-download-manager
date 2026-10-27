@@ -1,0 +1,350 @@
+import React, { useState } from 'react';
+import {
+  Pause,
+  Play,
+  X,
+  FolderOpen,
+  ShieldCheck,
+  ShieldAlert,
+  ChevronDown,
+  ChevronUp,
+  FileCode,
+  FileArchive,
+  FileAudio,
+  FileVideo,
+  FileText,
+  File,
+  RotateCw,
+  Trash2,
+  Layers,
+  Database,
+} from 'lucide-react';
+import { DownloadItem } from '../../types/download';
+import {
+  formatBytes,
+  formatDuration,
+  formatPercentage,
+  formatSpeed,
+  getDomainFromUrl,
+  getStatusText,
+} from '../../lib/formatters';
+import { SegmentGrid } from './SegmentGrid';
+
+interface DownloadCardProps {
+  item: DownloadItem;
+  onPause: (id: string) => void;
+  onResume: (id: string) => void;
+  onCancel: (id: string) => void;
+  onRemove: (id: string, deleteFile: boolean) => void;
+  onOpenFolder: (path: string) => void;
+  onOpenSha256Modal: (item: DownloadItem) => void;
+}
+
+export const DownloadCard: React.FC<DownloadCardProps> = ({
+  item,
+  onPause,
+  onResume,
+  onCancel,
+  onRemove,
+  onOpenFolder,
+  onOpenSha256Modal,
+}) => {
+  const [showSegments, setShowSegments] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  const isDownloading = item.status === 'downloading';
+  const isPaused = item.status === 'paused' || item.status === 'idle';
+  const isCompleted = item.status === 'completed';
+  const isFailed = typeof item.status === 'object' && 'failed' in item.status;
+  const isCancelled = item.status === 'cancelled';
+
+  const total = item.total_size;
+  const downloaded = item.downloaded_bytes;
+  const percent = total && total > 0 ? Math.min(100, (downloaded / total) * 100) : 0;
+
+  // File icon selection based on extension
+  const getFileIcon = (fileName: string) => {
+    const ext = fileName.split('.').pop()?.toLowerCase();
+    switch (ext) {
+      case 'zip':
+      case 'rar':
+      case '7z':
+      case 'tar':
+      case 'gz':
+      case 'iso':
+        return <FileArchive className="w-5 h-5 text-amber-400" />;
+      case 'mp4':
+      case 'mkv':
+      case 'avi':
+      case 'webm':
+        return <FileVideo className="w-5 h-5 text-rose-400" />;
+      case 'mp3':
+      case 'flac':
+      case 'wav':
+        return <FileAudio className="w-5 h-5 text-purple-400" />;
+      case 'js':
+      case 'ts':
+      case 'rs':
+      case 'py':
+      case 'html':
+      case 'json':
+        return <FileCode className="w-5 h-5 text-cyan-400" />;
+      case 'pdf':
+      case 'doc':
+      case 'docx':
+      case 'txt':
+        return <FileText className="w-5 h-5 text-blue-400" />;
+      default:
+        return <File className="w-5 h-5 text-slate-400" />;
+    }
+  };
+
+  return (
+    <div className="glass-card rounded-xl p-4 transition-all duration-200 border border-slate-800/80 hover:border-slate-700/80 mb-3 select-none">
+      {/* Header Row: File name, domain badge, status & quick actions */}
+      <div className="flex items-start justify-between gap-3 mb-2.5">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="p-2 rounded-lg bg-slate-900/90 border border-slate-800 flex-shrink-0">
+            {getFileIcon(item.file_name)}
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-slate-100 truncate font-mono" title={item.file_name}>
+              {item.file_name}
+            </h3>
+            <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
+              <span className="truncate max-w-[240px] text-slate-500 font-mono text-[11px]" title={item.url}>
+                {getDomainFromUrl(item.url)}
+              </span>
+              <span>•</span>
+              <span className="text-[11px] font-mono text-cyan-400">
+                ● {item.streams} flux actif{item.streams > 1 ? 's' : ''}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Action Controls */}
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          {/* Pause / Resume */}
+          {isDownloading && (
+            <button
+              onClick={() => onPause(item.id)}
+              title="Mettre en pause"
+              className="p-1.5 rounded-lg bg-slate-800/60 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
+            >
+              <Pause className="w-4 h-4" />
+            </button>
+          )}
+
+          {(isPaused || isFailed || isCancelled) && (
+            <button
+              onClick={() => onResume(item.id)}
+              title="Reprendre le téléchargement"
+              className="p-1.5 rounded-lg bg-cyan-950/40 hover:bg-cyan-900/60 border border-cyan-500/30 text-cyan-300 hover:text-cyan-100 transition-colors"
+            >
+              <Play className="w-4 h-4" />
+            </button>
+          )}
+
+          {/* Open containing folder */}
+          <button
+            onClick={() => onOpenFolder(item.dest_path)}
+            title="Ouvrir le dossier de destination"
+            className="p-1.5 rounded-lg bg-slate-800/60 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
+          >
+            <FolderOpen className="w-4 h-4" />
+          </button>
+
+          {/* SHA-256 verify modal */}
+          <button
+            onClick={() => onOpenSha256Modal(item)}
+            title="Vérifier l'empreinte SHA-256"
+            className="p-1.5 rounded-lg bg-slate-800/60 hover:bg-slate-700 text-purple-400 hover:text-purple-300 transition-colors"
+          >
+            <ShieldCheck className="w-4 h-4" />
+          </button>
+
+          {/* Cancel */}
+          {isDownloading && (
+            <button
+              onClick={() => onCancel(item.id)}
+              title="Annuler le téléchargement"
+              className="p-1.5 rounded-lg bg-slate-800/60 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+
+          {/* Delete button */}
+          <button
+            onClick={() => setShowDeleteConfirm(true)}
+            title="Supprimer de la liste"
+            className="p-1.5 rounded-lg bg-slate-800/60 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 transition-colors"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Progress Bar with Glow */}
+      <div className="relative w-full bg-slate-900/90 rounded-full h-2 my-2.5 overflow-hidden border border-slate-800/60">
+        <div
+          className={`h-full transition-all duration-300 ${
+            isCompleted
+              ? 'bg-emerald-400'
+              : isFailed
+              ? 'bg-rose-500'
+              : isPaused
+              ? 'bg-amber-400/80'
+              : 'bg-gradient-to-r from-purple-600 via-blue-500 to-cyan-400 shadow-glow-cyan'
+          }`}
+          style={{ width: `${isCompleted ? 100 : percent}%` }}
+        />
+      </div>
+
+      {/* Data Row: Downloaded / Total · Percentage | Speed · ETA */}
+      <div className="flex items-center justify-between text-xs font-mono text-slate-300 mb-2">
+        <div className="flex items-center gap-1.5">
+          <span className="font-semibold">
+            {formatBytes(downloaded)} / {formatBytes(total)}
+          </span>
+          <span className="text-slate-500">·</span>
+          <span className="text-cyan-400 font-bold">{formatPercentage(downloaded, total)}</span>
+        </div>
+
+        <div className="flex items-center gap-2 text-right">
+          {isDownloading ? (
+            <>
+              <span className="text-cyan-300 font-semibold">{formatSpeed(item.speed)}</span>
+              <span className="text-slate-500">·</span>
+              <span className="text-slate-400">{formatDuration(item.eta_seconds)}</span>
+            </>
+          ) : (
+            <span
+              className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                isCompleted
+                  ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-500/30'
+                  : isPaused
+                  ? 'bg-amber-950/60 text-amber-400 border border-amber-500/30'
+                  : isFailed
+                  ? 'bg-rose-950/60 text-rose-400 border border-rose-500/30'
+                  : 'bg-slate-800 text-slate-400'
+              }`}
+            >
+              {getStatusText(item.status)}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Error reason if failed */}
+      {isFailed && item.error_message && (
+        <div className="mt-2 p-2 rounded bg-rose-950/30 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 flex-shrink-0" />
+          <span className="truncate">{item.error_message}</span>
+        </div>
+      )}
+
+      {/* Reassurance Info Footer */}
+      <div className="mt-2.5 pt-2 border-t border-slate-800/60 flex items-center justify-between text-[11px] text-slate-400">
+        <div className="flex items-center gap-3">
+          {/* Resumption state */}
+          <span className="flex items-center gap-1">
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                item.resumable ? 'bg-emerald-400' : 'bg-amber-400'
+              }`}
+            />
+            <span>
+              {item.resumable ? 'Reprise supportée (Range HTTP 206)' : 'Flux unique'}
+            </span>
+          </span>
+
+          {/* SQLite Checkpoint state */}
+          <span className="flex items-center gap-1 text-slate-500">
+            <Database className="w-3 h-3 text-cyan-400/80" />
+            <span>Checkpoints SQLite actifs</span>
+          </span>
+
+          {/* SHA-256 status */}
+          {item.sha256_status === 'matched' && (
+            <span className="flex items-center gap-1 text-emerald-400 font-semibold">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>SHA-256 confirmé</span>
+            </span>
+          )}
+
+          {typeof item.sha256_status === 'object' && 'mismatched' in item.sha256_status && (
+            <span className="flex items-center gap-1 text-rose-400 font-semibold">
+              <ShieldAlert className="w-3.5 h-3.5" />
+              <span>Échec vérification SHA-256</span>
+            </span>
+          )}
+
+          {item.sha256_status === 'verifying' && (
+            <span className="flex items-center gap-1 text-cyan-400 animate-pulse">
+              <RotateCw className="w-3.5 h-3.5 animate-spin" />
+              <span>Calcul SHA-256 en continu...</span>
+            </span>
+          )}
+        </div>
+
+        {/* Toggle Segments Grid View */}
+        {item.segments && item.segments.length > 0 && (
+          <button
+            onClick={() => setShowSegments(!showSegments)}
+            className="flex items-center gap-1 px-2 py-0.5 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition-colors"
+          >
+            <Layers className="w-3.5 h-3.5 text-cyan-400" />
+            <span>{showSegments ? 'Masquer flux' : 'Détail flux'}</span>
+            {showSegments ? (
+              <ChevronUp className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" />
+            )}
+          </button>
+        )}
+      </div>
+
+      {/* Segments Visualizer Grid */}
+      {showSegments && (
+        <SegmentGrid segments={item.segments} isDownloading={isDownloading} />
+      )}
+
+      {/* Delete Confirmation Modal inline */}
+      {showDeleteConfirm && (
+        <div className="mt-3 p-3 rounded-lg bg-slate-900 border border-rose-500/40 text-xs">
+          <p className="text-slate-200 mb-2 font-medium">
+            Confirmer la suppression de ce téléchargement ?
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                onRemove(item.id, false);
+                setShowDeleteConfirm(false);
+              }}
+              className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200"
+            >
+              Retirer de la liste uniquement
+            </button>
+            <button
+              onClick={() => {
+                onRemove(item.id, true);
+                setShowDeleteConfirm(false);
+              }}
+              className="px-3 py-1.5 rounded bg-rose-600 hover:bg-rose-500 text-white font-medium"
+            >
+              Supprimer également le fichier sur le disque
+            </button>
+            <button
+              onClick={() => setShowDeleteConfirm(false)}
+              className="px-3 py-1.5 rounded bg-transparent hover:bg-slate-800 text-slate-400"
+            >
+              Annuler
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

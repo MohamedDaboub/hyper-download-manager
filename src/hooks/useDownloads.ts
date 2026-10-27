@@ -1,0 +1,160 @@
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { DownloadItem, DownloadProgressEvent } from '../types/download';
+import {
+  apiGetDownloads,
+  apiPauseDownload,
+  apiResumeDownload,
+  apiCancelDownload,
+  apiRemoveDownload,
+  apiAddDownload,
+  apiOpenFolder,
+  onDownloadProgress,
+} from '../lib/tauri';
+
+export function useDownloads() {
+  const [downloads, setDownloads] = useState<DownloadItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Keep a ref to avoid stale closures in event handler
+  const downloadsRef = useRef<DownloadItem[]>([]);
+  downloadsRef.current = downloads;
+
+  const refreshDownloads = useCallback(async () => {
+    try {
+      const list = await apiGetDownloads();
+      setDownloads(list);
+    } catch (err: any) {
+      setError(typeof err === 'string' ? err : err.message || 'Erreur chargement');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshDownloads();
+
+    let unlisten: (() => void) | null = null;
+
+    const setupListener = async () => {
+      unlisten = await onDownloadProgress((event: DownloadProgressEvent) => {
+        setDownloads((prev) => {
+          let found = false;
+          const next = prev.map((item) => {
+            if (item.id === event.id) {
+              found = true;
+              return {
+                ...item,
+                downloaded_bytes: event.downloaded_bytes,
+                total_size: event.total_size ?? item.total_size,
+                speed: event.speed,
+                avg_speed: event.avg_speed,
+                eta_seconds: event.eta_seconds,
+                status: event.status,
+                segments: event.segments,
+                sha256_status: event.sha256_status,
+                computed_sha256: event.computed_sha256 ?? item.computed_sha256,
+                error_message: event.error_message ?? item.error_message,
+              };
+            }
+            return item;
+          });
+
+          // If item is new and not found yet, reload all downloads
+          if (!found) {
+            refreshDownloads();
+          }
+
+          return next;
+        });
+      });
+    };
+
+    setupListener();
+
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, [refreshDownloads]);
+
+  const addDownload = async (
+    url: string,
+    destDir?: string,
+    streams?: number,
+    expectedSha256?: string,
+    autoStart?: boolean
+  ) => {
+    await apiAddDownload(url, destDir, streams, expectedSha256, autoStart ?? true);
+    await refreshDownloads();
+  };
+
+  const pauseDownload = async (id: string) => {
+    await apiPauseDownload(id);
+    setDownloads((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, status: 'paused', speed: 0, eta_seconds: null } : d))
+    );
+  };
+
+  const resumeDownload = async (id: string) => {
+    await apiResumeDownload(id);
+    setDownloads((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, status: 'downloading' } : d))
+    );
+  };
+
+  const cancelDownload = async (id: string) => {
+    await apiCancelDownload(id);
+    setDownloads((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, status: 'cancelled', speed: 0, eta_seconds: null } : d))
+    );
+  };
+
+  const removeDownload = async (id: string, deleteFile: boolean = false) => {
+    await apiRemoveDownload(id, deleteFile);
+    setDownloads((prev) => prev.filter((d) => d.id !== id));
+  };
+
+  const openFolder = async (path: string) => {
+    try {
+      await apiOpenFolder(path);
+    } catch (err) {
+      console.error('Erreur ouverture dossier :', err);
+    }
+  };
+
+  const updateComputedHash = (id: string, hash: string) => {
+    setDownloads((prev) =>
+      prev.map((d) => {
+        if (d.id === id) {
+          const matched =
+            d.expected_sha256 &&
+            d.expected_sha256.toLowerCase() === hash.toLowerCase();
+          return {
+            ...d,
+            computed_sha256: hash,
+            sha256_status: matched
+              ? 'matched'
+              : d.expected_sha256
+              ? { mismatched: { computed: hash, expected: d.expected_sha256 } }
+              : 'none',
+          };
+        }
+        return d;
+      })
+    );
+  };
+
+  return {
+    downloads,
+    loading,
+    error,
+    refreshDownloads,
+    addDownload,
+    pauseDownload,
+    resumeDownload,
+    cancelDownload,
+    removeDownload,
+    openFolder,
+    updateComputedHash,
+  };
+}

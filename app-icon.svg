@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <linearGradient id="cyberGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a855f7"/>
+      <stop offset="50%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="16" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Background rounded rect -->
+  <rect width="512" height="512" rx="110" fill="url(#bgGrad)" />
+  <rect width="504" height="504" x="4" y="4" rx="106" fill="none" stroke="url(#cyberGrad)" stroke-width="4" stroke-opacity="0.6"/>
+
+  <!-- Glowing Download Arrow + Hyper Bolts -->
+  <g filter="url(#glow)">
+    <!-- Downward Arrow -->
+    <path d="M256 100 L256 310" stroke="url(#cyberGrad)" stroke-width="36" stroke-linecap="round"/>
+    <path d="M160 220 L256 320 L352 220" fill="none" stroke="url(#cyberGrad)" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Bottom Cradle Tray -->
+    <path d="M120 370 L120 400 Q120 420 140 420 L372 420 Q392 420 392 400 L392 370" fill="none" stroke="url(#cyberGrad)" stroke-width="32" stroke-linecap="round"/>
+  </g>
+</svg>

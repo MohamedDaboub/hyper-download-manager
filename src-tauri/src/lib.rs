@@ -1,0 +1,79 @@
+pub mod commands;
+pub mod engine;
+pub mod state;
+
+use std::sync::Arc;
+use parking_lot::Mutex;
+use tauri::{Emitter, Manager};
+
+use engine::{start_capture_server, DownloadEngine, Storage};
+use state::AppState;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            // Determine storage path
+            let app_dir = dirs::data_local_dir()
+                .unwrap_or_else(|| std::path::PathBuf::from("."))
+                .join("HyperDownloadManager");
+
+            let db_path = app_dir.join("hdm.db");
+            let storage = match Storage::open_or_create(&db_path) {
+                Ok(s) => Arc::new(s),
+                Err(e) => {
+                    eprintln!("Avertissement : échec ouverture DB sur disque ({}), utilisation in-memory", e);
+                    let temp_db = std::env::temp_dir().join(format!("hdm_{}.db", uuid::Uuid::new_v4()));
+                    Arc::new(Storage::open_or_create(&temp_db).expect("Failed to initialize temp storage"))
+                }
+            };
+
+            let settings = storage.load_settings().unwrap_or_default();
+            let engine = Arc::new(DownloadEngine::new(storage, settings.clone()));
+
+            // Start capture server if enabled
+            let capture_handle = if settings.local_server_enabled {
+                Some(start_capture_server(
+                    engine.clone(),
+                    settings.local_server_port,
+                    settings.local_server_token.clone(),
+                ))
+            } else {
+                None
+            };
+
+            let app_handle = app.handle().clone();
+            let mut event_rx = engine.subscribe_events();
+
+            // Forward engine events to Tauri frontend
+            tauri::async_runtime::spawn(async move {
+                while let Ok(event) = event_rx.recv().await {
+                    let _ = app_handle.emit("download-progress", event);
+                }
+            });
+
+            let app_state = AppState {
+                engine,
+                capture_server: Arc::new(Mutex::new(capture_handle)),
+            };
+
+            app.manage(app_state);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::analyze_url,
+            commands::add_download,
+            commands::pause_download,
+            commands::resume_download,
+            commands::cancel_download,
+            commands::remove_download,
+            commands::get_downloads,
+            commands::get_download,
+            commands::verify_sha256,
+            commands::get_settings,
+            commands::update_settings,
+            commands::open_download_folder,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

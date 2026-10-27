@@ -1,0 +1,317 @@
+import React, { useState } from 'react';
+import {
+  X,
+  Settings,
+  Folder,
+  Sliders,
+  Radio,
+  Clipboard,
+  Shield,
+  Copy,
+  Check,
+  RefreshCw,
+  ExternalLink,
+  Save,
+} from 'lucide-react';
+import { AppSettings } from '../../types/download';
+import { ExtensionSnippetModal } from './ExtensionSnippetModal';
+
+interface SettingsModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  settings: AppSettings;
+  onSave: (newSettings: AppSettings) => Promise<void>;
+}
+
+export const SettingsModal: React.FC<SettingsModalProps> = ({
+  isOpen,
+  onClose,
+  settings,
+  onSave,
+}) => {
+  if (!isOpen) return null;
+
+  const [form, setForm] = useState<AppSettings>({ ...settings });
+  const [tokenCopied, setTokenCopied] = useState(false);
+  const [isExtensionModalOpen, setIsExtensionModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+
+  const handleCopyToken = () => {
+    navigator.clipboard.writeText(form.local_server_token);
+    setTokenCopied(true);
+    setTimeout(() => setTokenCopied(false), 2000);
+  };
+
+  const handleRegenerateToken = () => {
+    const chars = '0123456789abcdef';
+    let newToken = '';
+    for (let i = 0; i < 32; i++) {
+      newToken += chars[Math.floor(Math.random() * chars.length)];
+    }
+    setForm({ ...form, local_server_token: newToken });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSave(form);
+      setSaveSuccess(true);
+      setTimeout(() => {
+        setSaveSuccess(false);
+        onClose();
+      }, 600);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm select-none">
+        <div className="glass-card w-full max-w-2xl rounded-2xl border border-slate-700/80 shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
+          <button
+            onClick={onClose}
+            className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800/60 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          <div className="flex items-center gap-3 mb-6">
+            <div className="p-2.5 rounded-xl gradient-accent shadow-glow-accent">
+              <Settings className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-white">Paramètres du gestionnaire</h2>
+              <p className="text-xs text-slate-400">
+                Configuration réseau, sécurité, capture de liens et stockage
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-6 text-xs">
+            {/* Section 1: General & Network */}
+            <div className="space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+                <Sliders className="w-4 h-4" />
+                <span>Général & Performances réseau</span>
+              </h3>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {/* Default Streams */}
+                <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+                  <label className="block text-slate-300 font-semibold mb-1">
+                    Flux par défaut (1 à 64) : <span className="text-cyan-300 font-mono">{form.default_streams}</span>
+                  </label>
+                  <input
+                    type="range"
+                    min="1"
+                    max="64"
+                    value={form.default_streams}
+                    onChange={(e) => setForm({ ...form, default_streams: parseInt(e.target.value, 10) })}
+                    className="w-full accent-cyan-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
+                  />
+                  <p className="text-[10px] text-slate-500 mt-1">
+                    8 flux offrent un excellent compromis entre débit et charge serveur.
+                  </p>
+                </div>
+
+                {/* Max Active Downloads */}
+                <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+                  <label className="block text-slate-300 font-semibold mb-1">
+                    Téléchargements simultanés max : <span className="text-cyan-300 font-mono">{form.max_active_downloads}</span>
+                  </label>
+                  <input
+                    type="range"
+                    min="1"
+                    max="10"
+                    value={form.max_active_downloads}
+                    onChange={(e) => setForm({ ...form, max_active_downloads: parseInt(e.target.value, 10) })}
+                    className="w-full accent-cyan-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
+                  />
+                  <p className="text-[10px] text-slate-500 mt-1">
+                    Les tâches suivantes sont mises en file d'attente automatiquement.
+                  </p>
+                </div>
+              </div>
+
+              {/* Destination Directory */}
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1.5 flex items-center gap-1.5">
+                  <Folder className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Dossier de destination par défaut</span>
+                </label>
+                <input
+                  type="text"
+                  value={form.download_dir}
+                  onChange={(e) => setForm({ ...form, download_dir: e.target.value })}
+                  className="w-full glass-input rounded-lg px-3 py-2 font-mono text-slate-200 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Section 2: Link Capture Server */}
+            <div className="space-y-3 pt-3 border-t border-slate-800">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+                  <Radio className="w-4 h-4" />
+                  <span>Serveur local de capture de liens</span>
+                </h3>
+
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.local_server_enabled}
+                    onChange={(e) => setForm({ ...form, local_server_enabled: e.target.checked })}
+                    className="sr-only peer"
+                  />
+                  <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-500"></div>
+                </label>
+              </div>
+
+              <p className="text-[11px] text-slate-400">
+                Permet à vos extensions de navigateur d'envoyer des URL directement vers Hyper Download Manager.
+                Écoute <strong>strictement sur 127.0.0.1 (loopback)</strong> avec authentification Bearer.
+              </p>
+
+              {form.local_server_enabled && (
+                <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-slate-300 font-semibold mb-1">Port local :</label>
+                      <input
+                        type="number"
+                        min="1024"
+                        max="65535"
+                        value={form.local_server_port}
+                        onChange={(e) => setForm({ ...form, local_server_port: parseInt(e.target.value, 10) || 9654 })}
+                        className="w-full glass-input rounded-lg px-3 py-1.5 font-mono text-slate-200"
+                      />
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label className="block text-slate-300 font-semibold mb-1">
+                        Jeton d'authentification Bearer :
+                      </label>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="text"
+                          readOnly
+                          value={form.local_server_token}
+                          className="flex-1 glass-input rounded-lg px-2.5 py-1.5 font-mono text-[11px] text-slate-300 bg-slate-950/80 select-all"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleCopyToken}
+                          title="Copier le jeton"
+                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors"
+                        >
+                          {tokenCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleRegenerateToken}
+                          title="Générer un nouveau jeton"
+                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors"
+                        >
+                          <RefreshCw className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsExtensionModalOpen(true)}
+                    className="flex items-center gap-1.5 text-xs text-cyan-400 hover:text-cyan-300 font-medium transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Obtenir le code pour extension Chrome / Firefox</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Section 3: Clipboard Monitoring */}
+            <div className="space-y-3 pt-3 border-t border-slate-800">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+                  <Clipboard className="w-4 h-4" />
+                  <span>Surveillance du presse-papiers</span>
+                </h3>
+
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.clipboard_watch_enabled}
+                    onChange={(e) => setForm({ ...form, clipboard_watch_enabled: e.target.checked })}
+                    className="sr-only peer"
+                  />
+                  <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-500"></div>
+                </label>
+              </div>
+
+              <p className="text-[11px] text-slate-400">
+                Détecte automatiquement les URLs copiées dans le presse-papiers et ouvre une invite d'ajout rapide.
+                <strong> Aucun historique n'est conservé</strong> et seules les URLs HTTP/HTTPS sont lues.
+              </p>
+            </div>
+
+            {/* Section 4: Privacy & Security Guarantee */}
+            <div className="p-3.5 rounded-xl bg-slate-900/50 border border-slate-800 space-y-1.5 text-[11px] text-slate-400">
+              <div className="flex items-center gap-2 text-slate-200 font-semibold">
+                <Shield className="w-4 h-4 text-emerald-400" />
+                <span>Architecture 100% Locale & Confidentialité stricte</span>
+              </div>
+              <p>
+                Hyper Download Manager n'intègre aucune télémétrie, aucun tracker, et n'envoie aucune donnée vers des serveurs tiers.
+                Les métadonnées et checkpoints sont stockés localement dans SQLite.
+              </p>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 bg-slate-800/40 hover:bg-slate-800 transition-colors"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-purple-600 to-cyan-500 hover:from-purple-500 hover:to-cyan-400 shadow-glow-accent transition-all active:scale-95 flex items-center gap-2"
+              >
+                {saving ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>Enregistrement...</span>
+                  </>
+                ) : saveSuccess ? (
+                  <>
+                    <Check className="w-4 h-4 text-emerald-300" />
+                    <span>Enregistré !</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" />
+                    <span>Enregistrer les paramètres</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <ExtensionSnippetModal
+        isOpen={isExtensionModalOpen}
+        onClose={() => setIsExtensionModalOpen(false)}
+        serverPort={form.local_server_port}
+        serverToken={form.local_server_token}
+      />
+    </>
+  );
+};

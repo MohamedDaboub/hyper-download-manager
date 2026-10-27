@@ -1,0 +1,83 @@
+import { DownloadStatus } from '../types/download';
+
+export function formatBytes(bytes: number | null | undefined, decimals = 2): string {
+  if (bytes === null || bytes === undefined || isNaN(bytes)) return 'Taille inconnue';
+  if (bytes === 0) return '0 o';
+
+  const k = 1024;
+  const dm = decimals < 0 ? 0 : decimals;
+  const sizes = ['o', 'Ko', 'Mo', 'Go', 'To', 'Po'];
+
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  const safeI = Math.min(i, sizes.length - 1);
+  const val = (bytes / Math.pow(k, safeI)).toFixed(dm).replace('.', ',');
+
+  return `${val} ${sizes[safeI]}`;
+}
+
+export function formatSpeed(bytesPerSec: number): string {
+  if (!bytesPerSec || bytesPerSec <= 0) return '0 o/s';
+  return `${formatBytes(bytesPerSec)}/s`;
+}
+
+export function formatDuration(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined || !isFinite(seconds) || seconds <= 0) {
+    return 'Calcul en cours';
+  }
+
+  const sec = Math.round(seconds);
+  if (sec < 60) {
+    return `Environ ${sec} seconde${sec > 1 ? 's' : ''} restante${sec > 1 ? 's' : ''}`;
+  }
+
+  const mins = Math.floor(sec / 60);
+  const remainingSec = sec % 60;
+  if (mins < 60) {
+    return `Environ ${mins} min ${remainingSec > 0 ? `${remainingSec}s` : ''} restante${mins > 1 ? 's' : ''}`;
+  }
+
+  const hours = Math.floor(mins / 60);
+  const remainingMins = mins % 60;
+  return `Environ ${hours} h ${remainingMins > 0 ? `${remainingMins}m` : ''} restante${hours > 1 ? 's' : ''}`;
+}
+
+export function formatPercentage(downloaded: number, total: number | null | undefined): string {
+  if (!total || total <= 0) return '0,0 %';
+  const pct = Math.min(100, (downloaded / total) * 100);
+  return `${pct.toFixed(1).replace('.', ',')} %`;
+}
+
+export function getStatusText(status: DownloadStatus): string {
+  if (typeof status === 'string') {
+    switch (status) {
+      case 'idle':
+        return 'En attente';
+      case 'analyzing':
+        return 'Analyse en cours';
+      case 'queued':
+        return 'En file d\'attente';
+      case 'downloading':
+        return 'Téléchargement';
+      case 'paused':
+        return 'En pause';
+      case 'completed':
+        return 'Terminé';
+      case 'verifying_sha256':
+        return 'Vérification SHA-256';
+      case 'cancelled':
+        return 'Annulé';
+    }
+  } else if ('failed' in status) {
+    return `Échec : ${status.failed.reason}`;
+  }
+  return 'Inconnu';
+}
+
+export function getDomainFromUrl(urlStr: string): string {
+  try {
+    const url = new URL(urlStr);
+    return url.hostname;
+  } catch {
+    return urlStr;
+  }
+}

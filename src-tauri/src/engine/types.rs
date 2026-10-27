@@ -1,0 +1,126 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DownloadStatus {
+    Idle,
+    Analyzing,
+    Queued,
+    Downloading,
+    Paused,
+    Completed,
+    Failed { reason: String },
+    VerifyingSha256,
+    Cancelled,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Sha256Status {
+    None,
+    Verifying,
+    Matched,
+    Mismatched { computed: String, expected: String },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Segment {
+    pub index: usize,
+    pub start: u64,
+    pub end: u64,
+    pub downloaded_bytes: u64,
+    pub completed: bool,
+    pub speed: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ResourceMetadata {
+    pub url: String,
+    pub final_url: String,
+    pub file_name: String,
+    pub total_size: Option<u64>,
+    pub accepts_ranges: bool,
+    pub etag: Option<String>,
+    pub last_modified: Option<String>,
+    pub content_type: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DownloadItem {
+    pub id: String,
+    pub url: String,
+    pub file_name: String,
+    pub dest_path: String,
+    pub total_size: Option<u64>,
+    pub downloaded_bytes: u64,
+    pub status: DownloadStatus,
+    pub streams: usize,
+    pub speed: u64,
+    pub avg_speed: u64,
+    pub eta_seconds: Option<u64>,
+    pub segments: Vec<Segment>,
+    pub expected_sha256: Option<String>,
+    pub computed_sha256: Option<String>,
+    pub sha256_status: Sha256Status,
+    pub resumable: bool,
+    pub created_at: String,
+    pub updated_at: String,
+    pub etag: Option<String>,
+    pub last_modified: Option<String>,
+    pub error_message: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DownloadProgressEvent {
+    pub id: String,
+    pub downloaded_bytes: u64,
+    pub total_size: Option<u64>,
+    pub speed: u64,
+    pub avg_speed: u64,
+    pub eta_seconds: Option<u64>,
+    pub status: DownloadStatus,
+    pub segments: Vec<Segment>,
+    pub sha256_status: Sha256Status,
+    pub computed_sha256: Option<String>,
+    pub error_message: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AppSettings {
+    pub download_dir: String,
+    pub max_active_downloads: usize,
+    pub default_streams: usize,
+    pub global_speed_limit_bytes: u64,
+    pub local_server_enabled: bool,
+    pub local_server_port: u16,
+    pub local_server_token: String,
+    pub clipboard_watch_enabled: bool,
+    pub auto_verify_sha256: bool,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        let download_dir = dirs::download_dir()
+            .unwrap_or_else(|| std::path::PathBuf::from("."))
+            .to_string_lossy()
+            .to_string();
+
+        let mut rng_bytes = [0u8; 16];
+        for b in &mut rng_bytes {
+            *b = rand::random::<u8>();
+        }
+        let local_server_token = hex::encode(rng_bytes);
+
+        Self {
+            download_dir,
+            max_active_downloads: 3,
+            default_streams: 8,
+            global_speed_limit_bytes: 0,
+            local_server_enabled: true,
+            local_server_port: 9654,
+            local_server_token,
+            clipboard_watch_enabled: false,
+            auto_verify_sha256: true,
+        }
+    }
+}
