@@ -53,6 +53,16 @@ export async function apiResumeDownload(id: string): Promise<void> {
   await invoke('resume_download', { id });
 }
 
+export async function apiUpdateDownloadUrl(id: string, newUrl: string): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('update_download_url', { id, newUrl });
+}
+
+export async function apiRetrySingleStream(id: string): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('retry_single_stream', { id });
+}
+
 export async function apiCancelDownload(id: string): Promise<void> {
   if (!isTauriEnvironment()) return;
   await invoke('cancel_download', { id });

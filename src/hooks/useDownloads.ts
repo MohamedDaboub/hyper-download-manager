@@ -4,6 +4,8 @@ import {
   apiGetDownloads,
   apiPauseDownload,
   apiResumeDownload,
+  apiUpdateDownloadUrl,
+  apiRetrySingleStream,
   apiCancelDownload,
   apiRemoveDownload,
   apiAddDownload,
@@ -101,8 +103,18 @@ export function useDownloads() {
   const resumeDownload = async (id: string) => {
     await apiResumeDownload(id);
     setDownloads((prev) =>
-      prev.map((d) => (d.id === id ? { ...d, status: 'downloading' } : d))
+      prev.map((d) => (d.id === id ? { ...d, status: 'downloading', error_message: null } : d))
     );
+  };
+
+  const updateDownloadUrl = async (id: string, newUrl: string) => {
+    await apiUpdateDownloadUrl(id, newUrl);
+    await refreshDownloads();
+  };
+
+  const retrySingleStream = async (id: string) => {
+    await apiRetrySingleStream(id);
+    await refreshDownloads();
   };
 
   const cancelDownload = async (id: string) => {
@@ -170,6 +182,8 @@ export function useDownloads() {
     addDownload,
     pauseDownload,
     resumeDownload,
+    updateDownloadUrl,
+    retrySingleStream,
     cancelDownload,
     removeDownload,
     pauseAll,

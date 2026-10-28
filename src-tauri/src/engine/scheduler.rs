@@ -9,7 +9,7 @@ use parking_lot::RwLock;
 use reqwest::header::RANGE;
 use tokio::sync::{broadcast, mpsc};
 
-use super::analyzer::{analyze_resource, validate_url};
+use super::analyzer::{analyze_resource, create_default_client, validate_url};
 use super::hasher::{compute_file_sha256, is_valid_sha256_format};
 use super::segment::calculate_segments;
 use super::storage::Storage;
@@ -365,6 +365,56 @@ impl DownloadEngine {
         Ok(count)
     }
 
+    pub async fn update_download_url(&self, id: &str, new_url: String) -> Result<(), String> {
+        validate_url(&new_url).map_err(|e| e.to_string())?;
+
+        let controller = {
+            let map = self.downloads.read();
+            map.get(id).cloned().ok_or_else(|| "Téléchargement introuvable".to_string())?
+        };
+
+        controller.pause_flag.store(true, Ordering::SeqCst);
+
+        {
+            let mut item = controller.item.write();
+            item.url = new_url;
+            item.status = DownloadStatus::Paused;
+            item.error_message = None;
+            self.storage.save_download(&item).map_err(|e| e.to_string())?;
+        }
+
+        self.start_download(id).await
+    }
+
+    pub async fn retry_single_stream(&self, id: &str) -> Result<(), String> {
+        let controller = {
+            let map = self.downloads.read();
+            map.get(id).cloned().ok_or_else(|| "Téléchargement introuvable".to_string())?
+        };
+
+        controller.pause_flag.store(true, Ordering::SeqCst);
+
+        {
+            let mut item = controller.item.write();
+            let total = item.total_size.unwrap_or(0);
+            let downloaded = item.downloaded_bytes;
+            item.streams = 1;
+            item.status = DownloadStatus::Paused;
+            item.error_message = None;
+            item.segments = vec![Segment {
+                index: 0,
+                start: 0,
+                end: total.saturating_sub(1),
+                downloaded_bytes: downloaded,
+                completed: total > 0 && downloaded >= total,
+                speed: 0,
+            }];
+            self.storage.save_download(&item).map_err(|e| e.to_string())?;
+        }
+
+        self.start_download(id).await
+    }
+
     pub async fn verify_sha256(&self, id: &str, expected_hash: Option<String>) -> Result<String, String> {
         let (dest_path, target_expected) = {
             let map = self.downloads.read();
@@ -455,11 +505,7 @@ async fn run_download_task(
         }
     };
 
-    let client = match reqwest::Client::builder()
-        .timeout(Duration::from_secs(30))
-        .redirect(reqwest::redirect::Policy::limited(10))
-        .build()
-    {
+    let client = match create_default_client(30) {
         Ok(c) => c,
         Err(e) => {
             fail_download(&id, &controller, &storage, &event_tx, format!("Erreur client HTTP : {}", e));
@@ -640,7 +686,13 @@ async fn run_download_task(
     }
 
     if let Some(err) = any_error {
-        fail_download(&id, &controller, &storage, &event_tx, err);
+        let is_403 = err.contains("403") || err.contains("HTTP 206") || err.contains("Partial Content");
+        let user_friendly_err = if is_403 {
+            "Accès refusé par le serveur (HTTP 403 Forbidden) : Le serveur interdit les téléchargements multi-flux ou le lien direct a expiré. Vous pouvez actualiser l'URL du lien ou réessayer en flux unique.".to_string()
+        } else {
+            err
+        };
+        fail_download(&id, &controller, &storage, &event_tx, user_friendly_err);
         return;
     }
 
@@ -769,14 +821,19 @@ async fn download_segment_worker(
         };
 
         if range_supported && res.status() != reqwest::StatusCode::PARTIAL_CONTENT {
-            // Server did not honor Range request
-            if attempts == 0 && res.status().is_success() && current_offset == 0 {
+            if res.status() == reqwest::StatusCode::FORBIDDEN {
+                return Err("Le serveur a refusé la requête (HTTP 403 Forbidden). Le lien est peut-être expiré ou le serveur interdit les téléchargements segmentés.".to_string());
+            } else if attempts == 0 && res.status().is_success() && current_offset == 0 {
                 // Accept 200 if starting from byte 0
             } else {
                 return Err(format!("Le serveur n'a pas répondu avec HTTP 206 Partial Content (Statut: {})", res.status()));
             }
         } else if !range_supported && !res.status().is_success() {
-            return Err(format!("Échec HTTP du serveur (Statut: {})", res.status()));
+            if res.status() == reqwest::StatusCode::FORBIDDEN {
+                return Err("Le serveur a refusé la requête (HTTP 403 Forbidden). Le lien est peut-être expiré ou nécessite une authentification.".to_string());
+            } else {
+                return Err(format!("Échec HTTP du serveur (Statut: {})", res.status()));
+            }
         }
 
         let mut stream = res.bytes_stream();

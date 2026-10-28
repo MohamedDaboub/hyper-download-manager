@@ -19,6 +19,9 @@ import {
   Layers,
   Database,
   Info,
+  RotateCcw,
+  Zap,
+  Link2,
 } from 'lucide-react';
 import { DownloadItem } from '../../types/download';
 import {
@@ -40,6 +43,8 @@ interface DownloadCardProps {
   onOpenFolder: (path: string) => void;
   onOpenSha256Modal: (item: DownloadItem) => void;
   onInspect?: (item: DownloadItem) => void;
+  onRetrySingleStream?: (id: string) => void;
+  onOpenUpdateUrlModal?: (item: DownloadItem) => void;
 }
 
 export const DownloadCard: React.FC<DownloadCardProps> = ({
@@ -51,6 +56,8 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
   onOpenFolder,
   onOpenSha256Modal,
   onInspect,
+  onRetrySingleStream,
+  onOpenUpdateUrlModal,
 }) => {
   const [showSegments, setShowSegments] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -251,11 +258,55 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
         </div>
       </div>
 
-      {/* Error reason if failed */}
+      {/* Error reason and recovery actions if failed */}
       {isFailed && item.error_message && (
-        <div className="mt-2 p-2 rounded bg-rose-950/30 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
-          <ShieldAlert className="w-4 h-4 flex-shrink-0" />
-          <span className="truncate">{item.error_message}</span>
+        <div className="mt-2.5 p-3 rounded-xl bg-rose-950/40 border border-rose-500/40 text-xs space-y-2">
+          <div className="flex items-start gap-2.5 text-rose-300">
+            <ShieldAlert className="w-4 h-4 flex-shrink-0 mt-0.5 text-rose-400" />
+            <div className="flex-1 min-w-0">
+              <div className="font-semibold text-rose-200">
+                {item.error_message.includes('403')
+                  ? 'Accès refusé par le serveur (HTTP 403 Forbidden)'
+                  : 'Échec du téléchargement'}
+              </div>
+              <p className="text-[11px] text-rose-300/90 mt-0.5 leading-relaxed">
+                {item.error_message}
+              </p>
+            </div>
+          </div>
+
+          {/* Quick Recovery Actions for 403 or Failed */}
+          <div className="flex items-center gap-2 pt-1 border-t border-rose-900/40 flex-wrap">
+            {onRetrySingleStream && (
+              <button
+                onClick={() => onRetrySingleStream(item.id)}
+                title="Tente de télécharger en 1 flux unique (contourne les blocages de connexions simultanées)"
+                className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-900/40 hover:bg-rose-800/60 text-white font-medium text-[11px] border border-rose-500/40 transition-colors"
+              >
+                <Zap className="w-3 h-3 text-amber-300" />
+                <span>Réessayer en 1 flux</span>
+              </button>
+            )}
+
+            {onOpenUpdateUrlModal && (
+              <button
+                onClick={() => onOpenUpdateUrlModal(item)}
+                title="Si le lien direct a expiré, collez une nouvelle URL sans perdre vos octets déjà téléchargés"
+                className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-cyan-300 font-medium text-[11px] border border-cyan-500/40 transition-colors"
+              >
+                <Link2 className="w-3 h-3" />
+                <span>Actualiser l'URL du lien</span>
+              </button>
+            )}
+
+            <button
+              onClick={() => onResume(item.id)}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-300 font-medium text-[11px] border border-slate-700 transition-colors"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Réessayer</span>
+            </button>
+          </div>
         </div>
       )}
 

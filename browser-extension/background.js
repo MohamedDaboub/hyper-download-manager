@@ -15,11 +15,11 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     const targetUrl = info.linkUrl || info.srcUrl;
     if (!targetUrl) return;
 
-    await sendUrlToHyperDM(targetUrl);
+    await sendUrlToHyperDM(targetUrl, info.pageUrl || tab?.url);
   }
 });
 
-async function sendUrlToHyperDM(url) {
+async function sendUrlToHyperDM(url, referer) {
   // Retrieve saved settings from chrome.storage
   const stored = await chrome.storage.local.get(['hdm_port', 'hdm_token']);
   const port = stored.hdm_port || DEFAULT_PORT;
@@ -34,6 +34,7 @@ async function sendUrlToHyperDM(url) {
       },
       body: JSON.stringify({
         url: url,
+        referer: referer || undefined,
         auto_start: true
       })
     });

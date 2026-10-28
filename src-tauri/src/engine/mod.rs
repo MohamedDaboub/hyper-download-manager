@@ -7,7 +7,7 @@ pub mod storage;
 pub mod types;
 pub mod writer;
 
-pub use analyzer::{analyze_resource, validate_url};
+pub use analyzer::{analyze_resource, create_default_client, validate_url};
 pub use capture_server::{start_capture_server, CaptureServerHandle};
 pub use hasher::{compute_file_sha256, is_valid_sha256_format, verify_file_sha256};
 pub use scheduler::{DownloadController, DownloadEngine};

@@ -103,14 +103,42 @@ pub fn extract_filename_from_content_disposition(value: &str) -> Option<String> 
     None
 }
 
+/// Creates a production-grade reqwest HTTP client with standard browser User-Agent and headers.
+pub fn create_default_client(timeout_secs: u64) -> Result<reqwest::Client, reqwest::Error> {
+    let mut default_headers = reqwest::header::HeaderMap::new();
+    default_headers.insert(
+        reqwest::header::USER_AGENT,
+        reqwest::header::HeaderValue::from_static(
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        ),
+    );
+    default_headers.insert(
+        reqwest::header::ACCEPT,
+        reqwest::header::HeaderValue::from_static(
+            "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        ),
+    );
+    default_headers.insert(
+        reqwest::header::ACCEPT_LANGUAGE,
+        reqwest::header::HeaderValue::from_static("fr-FR,fr;q=0.9,en-US;q=0.8,en;q=0.7"),
+    );
+    default_headers.insert(
+        reqwest::header::ACCEPT_ENCODING,
+        reqwest::header::HeaderValue::from_static("identity"),
+    );
+
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(timeout_secs))
+        .default_headers(default_headers)
+        .redirect(reqwest::redirect::Policy::limited(10))
+        .build()
+}
+
 /// Analyzes an HTTP/HTTPS resource to extract headers, range capability, size, and filename.
 pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, AnalyzerError> {
     let validated = validate_url(raw_url)?;
 
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(12))
-        .redirect(reqwest::redirect::Policy::limited(10))
-        .build()?;
+    let client = create_default_client(15)?;
 
     // 1. First attempt: HEAD request
     let head_result = client.head(validated.as_str()).send().await;

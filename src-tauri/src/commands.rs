@@ -54,6 +54,23 @@ pub async fn resume_download(state: State<'_, AppState>, id: String) -> Result<(
 }
 
 #[tauri::command]
+pub async fn update_download_url(
+    state: State<'_, AppState>,
+    id: String,
+    new_url: String,
+) -> Result<(), String> {
+    state.engine.update_download_url(&id, new_url).await
+}
+
+#[tauri::command]
+pub async fn retry_single_stream(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<(), String> {
+    state.engine.retry_single_stream(&id).await
+}
+
+#[tauri::command]
 pub async fn cancel_download(state: State<'_, AppState>, id: String) -> Result<(), String> {
     state.engine.cancel_download(&id)
 }

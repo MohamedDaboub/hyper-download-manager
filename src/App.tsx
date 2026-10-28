@@ -7,6 +7,7 @@ import { SettingsModal } from './components/settings/SettingsModal';
 import { Sha256Modal } from './components/downloads/Sha256Modal';
 import { ServerDiagnosticModal } from './components/settings/ServerDiagnosticModal';
 import { DownloadDetailModal } from './components/downloads/DownloadDetailModal';
+import { UpdateUrlModal } from './components/downloads/UpdateUrlModal';
 import { ExplanationPage } from './components/guide/ExplanationPage';
 import { RoadmapPage } from './components/roadmap/RoadmapPage';
 import { useDownloads } from './hooks/useDownloads';
@@ -24,6 +25,7 @@ export const App: React.FC = () => {
   const [isServerDiagOpen, setIsServerDiagOpen] = useState(false);
   const [sha256Item, setSha256Item] = useState<DownloadItem | null>(null);
   const [inspectItem, setInspectItem] = useState<DownloadItem | null>(null);
+  const [updateUrlItem, setUpdateUrlItem] = useState<DownloadItem | null>(null);
 
   const [settings, setSettings] = useState<AppSettings>({
     download_dir: '',
@@ -51,6 +53,8 @@ export const App: React.FC = () => {
     pauseAll,
     resumeAll,
     clearCompleted,
+    updateDownloadUrl,
+    retrySingleStream,
     openFolder,
     updateComputedHash,
   } = useDownloads();
@@ -147,6 +151,8 @@ export const App: React.FC = () => {
             onOpenSha256Modal={(item) => setSha256Item(item)}
             onOpenAddModal={() => setIsAddModalOpen(true)}
             onInspect={(item) => setInspectItem(item)}
+            onRetrySingleStream={retrySingleStream}
+            onOpenUpdateUrlModal={(item) => setUpdateUrlItem(item)}
             onPauseAll={pauseAll}
             onResumeAll={resumeAll}
             onClearCompleted={clearCompleted}
@@ -208,6 +214,14 @@ export const App: React.FC = () => {
           setInspectItem(null);
           setSha256Item(item);
         }}
+      />
+
+      {/* Refresh / Update Expired Download URL Modal */}
+      <UpdateUrlModal
+        item={updateUrlItem}
+        isOpen={Boolean(updateUrlItem)}
+        onClose={() => setUpdateUrlItem(null)}
+        onUpdateUrl={updateDownloadUrl}
       />
     </div>
   );

@@ -17,6 +17,8 @@ interface DownloadListProps {
   onOpenSha256Modal: (item: DownloadItem) => void;
   onOpenAddModal: () => void;
   onInspect?: (item: DownloadItem) => void;
+  onRetrySingleStream?: (id: string) => void;
+  onOpenUpdateUrlModal?: (item: DownloadItem) => void;
   onPauseAll?: () => void;
   onResumeAll?: () => void;
   onClearCompleted?: () => void;
@@ -34,6 +36,8 @@ export const DownloadList: React.FC<DownloadListProps> = ({
   onOpenSha256Modal,
   onOpenAddModal,
   onInspect,
+  onRetrySingleStream,
+  onOpenUpdateUrlModal,
   onPauseAll,
   onResumeAll,
   onClearCompleted,
@@ -176,6 +180,8 @@ export const DownloadList: React.FC<DownloadListProps> = ({
           onOpenFolder={onOpenFolder}
           onOpenSha256Modal={onOpenSha256Modal}
           onInspect={onInspect}
+          onRetrySingleStream={onRetrySingleStream}
+          onOpenUpdateUrlModal={onOpenUpdateUrlModal}
         />
       ))}
     </div>
