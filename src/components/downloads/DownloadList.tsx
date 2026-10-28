@@ -2,7 +2,8 @@ import React from 'react';
 import { DownloadItem } from '../../types/download';
 import { DownloadCard } from './DownloadCard';
 import { CategoryFilter } from '../layout/Sidebar';
-import { Download, Inbox, SearchX, Plus } from 'lucide-react';
+import { Download, Inbox, SearchX, Plus, Play, Pause, Trash2 } from 'lucide-react';
+import { formatBytes } from '../../lib/formatters';
 
 interface DownloadListProps {
   downloads: DownloadItem[];
@@ -15,6 +16,10 @@ interface DownloadListProps {
   onOpenFolder: (path: string) => void;
   onOpenSha256Modal: (item: DownloadItem) => void;
   onOpenAddModal: () => void;
+  onInspect?: (item: DownloadItem) => void;
+  onPauseAll?: () => void;
+  onResumeAll?: () => void;
+  onClearCompleted?: () => void;
 }
 
 export const DownloadList: React.FC<DownloadListProps> = ({
@@ -28,6 +33,10 @@ export const DownloadList: React.FC<DownloadListProps> = ({
   onOpenFolder,
   onOpenSha256Modal,
   onOpenAddModal,
+  onInspect,
+  onPauseAll,
+  onResumeAll,
+  onClearCompleted,
 }) => {
   // Filter by category
   const categoryFiltered = downloads.filter((d) => {
@@ -55,6 +64,11 @@ export const DownloadList: React.FC<DownloadListProps> = ({
           d.url.toLowerCase().includes(query)
       )
     : categoryFiltered;
+
+  const downloadingCount = downloads.filter((d) => d.status === 'downloading').length;
+  const pausedCount = downloads.filter((d) => d.status === 'paused' || d.status === 'idle').length;
+  const completedCount = downloads.filter((d) => d.status === 'completed').length;
+  const totalDownloadedBytes = downloads.reduce((acc, d) => acc + d.downloaded_bytes, 0);
 
   // Empty state: No downloads in app at all
   if (downloads.length === 0) {
@@ -102,7 +116,55 @@ export const DownloadList: React.FC<DownloadListProps> = ({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto px-6 py-4">
+    <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
+      {/* Batch Actions Toolbar */}
+      <div className="flex items-center justify-between pb-2 border-b border-slate-800/60 text-xs">
+        <div className="flex items-center gap-2 text-slate-400 font-mono text-[11px]">
+          <span>{searchFiltered.length} téléchargement{searchFiltered.length > 1 ? 's' : ''}</span>
+          <span>•</span>
+          <span>{formatBytes(totalDownloadedBytes)} transférés</span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {/* Resume All */}
+          {pausedCount > 0 && onResumeAll && (
+            <button
+              onClick={onResumeAll}
+              title="Reprendre tous les téléchargements en pause"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-950/40 hover:bg-cyan-900/60 border border-cyan-500/30 text-cyan-300 text-xs font-semibold transition-colors"
+            >
+              <Play className="w-3.5 h-3.5" />
+              <span>Démarrer tout</span>
+            </button>
+          )}
+
+          {/* Pause All */}
+          {downloadingCount > 0 && onPauseAll && (
+            <button
+              onClick={onPauseAll}
+              title="Mettre en pause tous les téléchargements actifs"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors"
+            >
+              <Pause className="w-3.5 h-3.5" />
+              <span>Pause tout</span>
+            </button>
+          )}
+
+          {/* Clear Completed */}
+          {completedCount > 0 && onClearCompleted && (
+            <button
+              onClick={onClearCompleted}
+              title="Nettoyer l'historique des téléchargements terminés"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-slate-200 text-xs font-medium transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Nettoyer terminés ({completedCount})</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Downloads List */}
       {searchFiltered.map((item) => (
         <DownloadCard
           key={item.id}
@@ -113,6 +175,7 @@ export const DownloadList: React.FC<DownloadListProps> = ({
           onRemove={onRemove}
           onOpenFolder={onOpenFolder}
           onOpenSha256Modal={onOpenSha256Modal}
+          onInspect={onInspect}
         />
       ))}
     </div>

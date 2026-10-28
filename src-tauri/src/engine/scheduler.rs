@@ -317,6 +317,54 @@ impl DownloadEngine {
         Ok(())
     }
 
+    pub fn pause_all(&self) -> Result<(), String> {
+        let ids: Vec<String> = {
+            let map = self.downloads.read();
+            map.iter()
+                .filter(|(_, ctrl)| matches!(ctrl.item.read().status, DownloadStatus::Downloading))
+                .map(|(id, _)| id.clone())
+                .collect()
+        };
+        for id in ids {
+            let _ = self.pause_download(&id);
+        }
+        Ok(())
+    }
+
+    pub async fn resume_all(&self) -> Result<(), String> {
+        let ids: Vec<String> = {
+            let map = self.downloads.read();
+            map.iter()
+                .filter(|(_, ctrl)| {
+                    matches!(
+                        ctrl.item.read().status,
+                        DownloadStatus::Paused | DownloadStatus::Idle | DownloadStatus::Queued
+                    )
+                })
+                .map(|(id, _)| id.clone())
+                .collect()
+        };
+        for id in ids {
+            let _ = self.start_download(&id).await;
+        }
+        Ok(())
+    }
+
+    pub fn remove_completed(&self) -> Result<usize, String> {
+        let completed_ids: Vec<String> = {
+            let map = self.downloads.read();
+            map.iter()
+                .filter(|(_, ctrl)| matches!(ctrl.item.read().status, DownloadStatus::Completed))
+                .map(|(id, _)| id.clone())
+                .collect()
+        };
+        let count = completed_ids.len();
+        for id in completed_ids {
+            let _ = self.remove_download(&id, false);
+        }
+        Ok(count)
+    }
+
     pub async fn verify_sha256(&self, id: &str, expected_hash: Option<String>) -> Result<String, String> {
         let (dest_path, target_expected) = {
             let map = self.downloads.read();

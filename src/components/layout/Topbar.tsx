@@ -22,6 +22,9 @@ interface TopbarProps {
   scheduleStartTime?: string;
   scheduleEndTime?: string;
   globalSpeedLimitBytes?: number;
+  serverPort?: number;
+  serverOnline?: boolean;
+  onOpenServerDiag?: () => void;
 }
 
 export const Topbar: React.FC<TopbarProps> = ({
@@ -36,6 +39,9 @@ export const Topbar: React.FC<TopbarProps> = ({
   scheduleStartTime,
   scheduleEndTime,
   globalSpeedLimitBytes = 0,
+  serverPort = 9654,
+  serverOnline = true,
+  onOpenServerDiag,
 }) => {
   return (
     <header className="h-16 border-b border-slate-800/80 bg-[#0B0F17]/80 backdrop-blur-md px-6 flex items-center justify-between gap-4 select-none">
@@ -61,6 +67,24 @@ export const Topbar: React.FC<TopbarProps> = ({
 
       {/* Middle & Right action controls */}
       <div className="flex items-center gap-3">
+        {/* Local Capture Server Live Port Indicator */}
+        <button
+          onClick={onOpenServerDiag}
+          title={`Port local ${serverPort} : ${serverOnline ? 'Ouvert & En écoute (cliquer pour diagnostic)' : 'Inactif'}`}
+          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono transition-all border ${
+            serverOnline
+              ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/20 shadow-glow-emerald/10'
+              : 'bg-rose-500/10 border-rose-500/40 text-rose-300 hover:bg-rose-500/20'
+          }`}
+        >
+          <span
+            className={`w-2 h-2 rounded-full ${
+              serverOnline ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'
+            }`}
+          />
+          <span>Port {serverPort} {serverOnline ? 'Ouvert' : 'Fermé'}</span>
+        </button>
+
         {/* Speed limiter indicator if configured */}
         {globalSpeedLimitBytes > 0 && (
           <div

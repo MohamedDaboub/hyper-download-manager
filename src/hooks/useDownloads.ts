@@ -8,6 +8,9 @@ import {
   apiRemoveDownload,
   apiAddDownload,
   apiOpenFolder,
+  apiPauseAllDownloads,
+  apiResumeAllDownloads,
+  apiClearCompletedDownloads,
   onDownloadProgress,
 } from '../lib/tauri';
 
@@ -114,6 +117,21 @@ export function useDownloads() {
     setDownloads((prev) => prev.filter((d) => d.id !== id));
   };
 
+  const pauseAll = async () => {
+    await apiPauseAllDownloads();
+    await refreshDownloads();
+  };
+
+  const resumeAll = async () => {
+    await apiResumeAllDownloads();
+    await refreshDownloads();
+  };
+
+  const clearCompleted = async () => {
+    await apiClearCompletedDownloads();
+    await refreshDownloads();
+  };
+
   const openFolder = async (path: string) => {
     try {
       await apiOpenFolder(path);
@@ -154,6 +172,9 @@ export function useDownloads() {
     resumeDownload,
     cancelDownload,
     removeDownload,
+    pauseAll,
+    resumeAll,
+    clearCompleted,
     openFolder,
     updateComputedHash,
   };

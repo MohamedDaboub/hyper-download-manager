@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
-import { AppSettings, DownloadItem, DownloadProgressEvent, ResourceMetadata } from '../types/download';
+import { AppSettings, DownloadItem, DownloadProgressEvent, ResourceMetadata, ServerPortStatus } from '../types/download';
 
 export const isTauriEnvironment = (): boolean => {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -102,6 +102,34 @@ export async function apiUpdateSettings(settings: AppSettings): Promise<void> {
 export async function apiOpenFolder(path: string): Promise<void> {
   if (!isTauriEnvironment()) return;
   await invoke('open_download_folder', { fileOrDirPath: path });
+}
+
+export async function apiPauseAllDownloads(): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('pause_all_downloads');
+}
+
+export async function apiResumeAllDownloads(): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('resume_all_downloads');
+}
+
+export async function apiClearCompletedDownloads(): Promise<number> {
+  if (!isTauriEnvironment()) return 0;
+  return await invoke<number>('clear_completed_downloads');
+}
+
+export async function apiCheckServerStatus(): Promise<ServerPortStatus> {
+  if (!isTauriEnvironment()) {
+    return {
+      running: true,
+      port: 9654,
+      token: 'mock-token-7f8e9a1b2c3d4e5f',
+      responding: true,
+      message: 'Mode navigateur : serveur simulé sur le port 9654',
+    };
+  }
+  return await invoke<ServerPortStatus>('check_server_status');
 }
 
 export async function onDownloadProgress(

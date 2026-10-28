@@ -18,6 +18,7 @@ import {
   Trash2,
   Layers,
   Database,
+  Info,
 } from 'lucide-react';
 import { DownloadItem } from '../../types/download';
 import {
@@ -38,6 +39,7 @@ interface DownloadCardProps {
   onRemove: (id: string, deleteFile: boolean) => void;
   onOpenFolder: (path: string) => void;
   onOpenSha256Modal: (item: DownloadItem) => void;
+  onInspect?: (item: DownloadItem) => void;
 }
 
 export const DownloadCard: React.FC<DownloadCardProps> = ({
@@ -48,6 +50,7 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
   onRemove,
   onOpenFolder,
   onOpenSha256Modal,
+  onInspect,
 }) => {
   const [showSegments, setShowSegments] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -143,6 +146,17 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
               className="p-1.5 rounded-lg bg-cyan-950/40 hover:bg-cyan-900/60 border border-cyan-500/30 text-cyan-300 hover:text-cyan-100 transition-colors"
             >
               <Play className="w-4 h-4" />
+            </button>
+          )}
+
+          {/* Details / Inspection */}
+          {onInspect && (
+            <button
+              onClick={() => onInspect(item)}
+              title="Inspecter en détail (flux, métadonnées, hachage)"
+              className="p-1.5 rounded-lg bg-slate-800/60 hover:bg-cyan-950/60 text-slate-400 hover:text-cyan-300 transition-colors"
+            >
+              <Info className="w-4 h-4" />
             </button>
           )}
 

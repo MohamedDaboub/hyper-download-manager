@@ -88,3 +88,11 @@ export interface AppSettings {
   schedule_start_time: string;
   schedule_end_time: string;
 }
+
+export interface ServerPortStatus {
+  running: boolean;
+  port: number;
+  token: string;
+  responding: boolean;
+  message: string;
+}

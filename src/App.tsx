@@ -5,6 +5,8 @@ import { DownloadList } from './components/downloads/DownloadList';
 import { AddDownloadModal } from './components/downloads/AddDownloadModal';
 import { SettingsModal } from './components/settings/SettingsModal';
 import { Sha256Modal } from './components/downloads/Sha256Modal';
+import { ServerDiagnosticModal } from './components/settings/ServerDiagnosticModal';
+import { DownloadDetailModal } from './components/downloads/DownloadDetailModal';
 import { ExplanationPage } from './components/guide/ExplanationPage';
 import { RoadmapPage } from './components/roadmap/RoadmapPage';
 import { useDownloads } from './hooks/useDownloads';
@@ -19,7 +21,9 @@ export const App: React.FC = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [clipboardPrefillUrl, setClipboardPrefillUrl] = useState('');
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+  const [isServerDiagOpen, setIsServerDiagOpen] = useState(false);
   const [sha256Item, setSha256Item] = useState<DownloadItem | null>(null);
+  const [inspectItem, setInspectItem] = useState<DownloadItem | null>(null);
 
   const [settings, setSettings] = useState<AppSettings>({
     download_dir: '',
@@ -44,6 +48,9 @@ export const App: React.FC = () => {
     resumeDownload,
     cancelDownload,
     removeDownload,
+    pauseAll,
+    resumeAll,
+    clearCompleted,
     openFolder,
     updateComputedHash,
   } = useDownloads();
@@ -121,6 +128,9 @@ export const App: React.FC = () => {
           scheduleStartTime={settings.schedule_start_time}
           scheduleEndTime={settings.schedule_end_time}
           globalSpeedLimitBytes={settings.global_speed_limit_bytes}
+          serverPort={settings.local_server_port}
+          serverOnline={settings.local_server_enabled}
+          onOpenServerDiag={() => setIsServerDiagOpen(true)}
         />
 
         {/* Dynamic Views */}
@@ -136,6 +146,10 @@ export const App: React.FC = () => {
             onOpenFolder={openFolder}
             onOpenSha256Modal={(item) => setSha256Item(item)}
             onOpenAddModal={() => setIsAddModalOpen(true)}
+            onInspect={(item) => setInspectItem(item)}
+            onPauseAll={pauseAll}
+            onResumeAll={resumeAll}
+            onClearCompleted={clearCompleted}
           />
         )}
 
@@ -172,6 +186,28 @@ export const App: React.FC = () => {
         isOpen={Boolean(sha256Item)}
         onClose={() => setSha256Item(null)}
         onHashUpdated={updateComputedHash}
+      />
+
+      {/* Live Server Port Diagnostic Modal */}
+      <ServerDiagnosticModal
+        isOpen={isServerDiagOpen}
+        onClose={() => setIsServerDiagOpen(false)}
+        port={settings.local_server_port}
+        token={settings.local_server_token}
+      />
+
+      {/* Detailed Download Inspection Modal */}
+      <DownloadDetailModal
+        item={inspectItem}
+        isOpen={Boolean(inspectItem)}
+        onClose={() => setInspectItem(null)}
+        onPause={pauseDownload}
+        onResume={resumeDownload}
+        onOpenFolder={openFolder}
+        onVerifySha256={(item) => {
+          setInspectItem(null);
+          setSha256Item(item);
+        }}
       />
     </div>
   );

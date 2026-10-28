@@ -7,6 +7,15 @@ use crate::engine::{
 };
 use crate::state::AppState;
 
+#[derive(serde::Serialize)]
+pub struct ServerPortStatus {
+    pub running: bool,
+    pub port: u16,
+    pub token: String,
+    pub responding: bool,
+    pub message: String,
+}
+
 #[tauri::command]
 pub async fn analyze_url(url: String) -> Result<ResourceMetadata, String> {
     validate_url(&url).map_err(|e| e.to_string())?;
@@ -59,6 +68,21 @@ pub async fn remove_download(
 }
 
 #[tauri::command]
+pub async fn pause_all_downloads(state: State<'_, AppState>) -> Result<(), String> {
+    state.engine.pause_all()
+}
+
+#[tauri::command]
+pub async fn resume_all_downloads(state: State<'_, AppState>) -> Result<(), String> {
+    state.engine.resume_all().await
+}
+
+#[tauri::command]
+pub async fn clear_completed_downloads(state: State<'_, AppState>) -> Result<usize, String> {
+    state.engine.remove_completed()
+}
+
+#[tauri::command]
 pub async fn get_downloads(state: State<'_, AppState>) -> Result<Vec<DownloadItem>, String> {
     Ok(state.engine.list_downloads())
 }
@@ -83,6 +107,40 @@ pub async fn verify_sha256(
 #[tauri::command]
 pub async fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, String> {
     Ok(state.engine.get_settings())
+}
+
+#[tauri::command]
+pub async fn check_server_status(state: State<'_, AppState>) -> Result<ServerPortStatus, String> {
+    let settings = state.engine.get_settings();
+    let port = settings.local_server_port;
+    let running = state.capture_server.lock().is_some() && settings.local_server_enabled;
+
+    let responding = if running {
+        tokio::net::TcpStream::connect(format!("127.0.0.1:{}", port))
+            .await
+            .is_ok()
+    } else {
+        false
+    };
+
+    let message = if !settings.local_server_enabled {
+        "Le serveur local est désactivé dans les paramètres.".to_string()
+    } else if responding {
+        format!("Le port {} est ouvert et répond activement sur 127.0.0.1 (Loopback).", port)
+    } else {
+        format!(
+            "Le port {} est configuré mais ne répond pas. Vérifiez qu'aucune autre application n'utilise ce port.",
+            port
+        )
+    };
+
+    Ok(ServerPortStatus {
+        running,
+        port,
+        token: settings.local_server_token,
+        responding,
+        message,
+    })
 }
 
 #[tauri::command]

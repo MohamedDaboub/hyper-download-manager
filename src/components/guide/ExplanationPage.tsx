@@ -15,6 +15,8 @@ import {
   Check,
   MousePointerClick,
   Folder,
+  RefreshCw,
+  ExternalLink,
 } from 'lucide-react';
 import { formatBytes } from '../../lib/formatters';
 
@@ -48,6 +50,27 @@ export const ExplanationPage: React.FC = () => {
   });
 
   const extensionPath = "browser-extension";
+
+  const [portTesting, setPortTesting] = useState(false);
+  const [portTestResult, setPortTestResult] = useState<{ ok: boolean; message: string; ms?: number } | null>(null);
+
+  const testPort9654 = async () => {
+    setPortTesting(true);
+    const start = performance.now();
+    try {
+      const res = await fetch('http://127.0.0.1:9654/status');
+      const ms = Math.round(performance.now() - start);
+      if (res.ok) {
+        setPortTestResult({ ok: true, message: `Port 9654 ouvert et répond en ${ms} ms (HTTP 200 OK)`, ms });
+      } else {
+        setPortTestResult({ ok: false, message: `Le serveur a renvoyé un code HTTP ${res.status}` });
+      }
+    } catch {
+      setPortTestResult({ ok: false, message: 'Port 9654 non joignable (Lancez l\'application Hyper DM)' });
+    } finally {
+      setPortTesting(false);
+    }
+  };
 
   const handleCopyPath = () => {
     navigator.clipboard.writeText(extensionPath);
@@ -541,6 +564,61 @@ loop {
                 {pathCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-cyan-400" />}
                 <span>{pathCopied ? 'Nom copié !' : 'Copier le dossier'}</span>
               </button>
+            </div>
+
+            {/* Live Port 9654 Check Box */}
+            <div className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Radio className="w-4 h-4 text-cyan-400" />
+                  <span className="text-xs font-bold text-white uppercase tracking-wider">
+                    Vérification en direct du Port 9654
+                  </span>
+                </div>
+                <button
+                  onClick={testPort9654}
+                  disabled={portTesting}
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow-glow-cyan/20 transition-all"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${portTesting ? 'animate-spin' : ''}`} />
+                  <span>{portTesting ? 'Test...' : 'Tester le port 9654'}</span>
+                </button>
+              </div>
+
+              <p className="text-[11px] text-slate-400">
+                L'extension de navigateur nécessite que le port <strong>9654</strong> soit ouvert sur votre ordinateur.
+                Ce port <strong>s'ouvre automatiquement dès que l'application Hyper Download Manager est en cours d'exécution</strong>.
+              </p>
+
+              {portTestResult && (
+                <div
+                  className={`p-2.5 rounded-lg text-xs flex items-center justify-between gap-2 ${
+                    portTestResult.ok
+                      ? 'bg-emerald-950/40 border border-emerald-500/40 text-emerald-300'
+                      : 'bg-rose-950/40 border border-rose-500/40 text-rose-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    {portTestResult.ok ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                    ) : (
+                      <AlertTriangle className="w-4 h-4 text-rose-400 flex-shrink-0" />
+                    )}
+                    <span className="font-medium">{portTestResult.message}</span>
+                  </div>
+                  {portTestResult.ok && (
+                    <a
+                      href="http://127.0.0.1:9654/status"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] text-emerald-400 hover:underline flex items-center gap-1 font-mono"
+                    >
+                      <span>Tester dans le navigateur</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
