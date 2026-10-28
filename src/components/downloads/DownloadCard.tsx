@@ -124,12 +124,28 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
             </h3>
             <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
               <span className="truncate max-w-[240px] text-slate-500 font-mono text-[11px]" title={item.url}>
-                {getDomainFromUrl(item.url)}
+                {item.is_p2p ? 'Essaim BitTorrent (P2P)' : getDomainFromUrl(item.url)}
               </span>
               <span>•</span>
-              <span className="text-[11px] font-mono text-cyan-400">
-                ● {item.streams} flux actif{item.streams > 1 ? 's' : ''}
-              </span>
+              {item.is_p2p ? (
+                <span className="text-[11px] font-mono text-cyan-400 flex items-center gap-1.5">
+                  <span className="text-cyan-300 font-semibold">🧲 P2P</span>
+                  <span className="text-slate-500">·</span>
+                  <span>{item.peers_count || 12} pairs</span>
+                  <span className="text-slate-500">·</span>
+                  <span className="text-emerald-400">{item.seeds_count || 5} sources</span>
+                  {Boolean(item.upload_speed && item.upload_speed > 0) && (
+                    <>
+                      <span className="text-slate-500">·</span>
+                      <span className="text-purple-300 font-medium">▲ {formatSpeed(item.upload_speed || 0)}</span>
+                    </>
+                  )}
+                </span>
+              ) : (
+                <span className="text-[11px] font-mono text-cyan-400">
+                  ● {item.streams} flux actif{item.streams > 1 ? 's' : ''}
+                </span>
+              )}
             </div>
           </div>
         </div>

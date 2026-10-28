@@ -276,3 +276,15 @@ pub async fn trigger_system_action(action: String) -> Result<(), String> {
         _ => Ok(()),
     }
 }
+
+#[tauri::command]
+pub async fn parse_torrent_file(file_path: String) -> Result<crate::engine::TorrentMetadata, String> {
+    let bytes = std::fs::read(&file_path)
+        .map_err(|e| format!("Impossible de lire le fichier .torrent ({}) : {}", file_path, e))?;
+    crate::engine::parse_torrent_bytes(&bytes)
+}
+
+#[tauri::command]
+pub async fn parse_torrent_bytes_data(data: Vec<u8>) -> Result<crate::engine::TorrentMetadata, String> {
+    crate::engine::parse_torrent_bytes(&data)
+}

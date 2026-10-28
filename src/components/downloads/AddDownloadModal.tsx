@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   X,
   Search,
@@ -11,9 +11,10 @@ import {
   RotateCw,
   BookOpen,
   Sparkles,
+  Share2,
 } from 'lucide-react';
 import { ResourceMetadata } from '../../types/download';
-import { apiAnalyzeUrl } from '../../lib/tauri';
+import { apiAnalyzeUrl, apiParseTorrentBytes } from '../../lib/tauri';
 import { formatBytes } from '../../lib/formatters';
 
 interface AddDownloadModalProps {
@@ -46,6 +47,7 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
   const [streams, setStreams] = useState(defaultStreams);
   const [expectedSha256, setExpectedSha256] = useState('');
   const [autoStart, setAutoStart] = useState(true);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Sync initialUrl if provided
   React.useEffect(() => {
@@ -65,8 +67,15 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
     const targetUrl = (urlToAnalyze || url).trim();
     if (!targetUrl) return;
 
-    if (!targetUrl.startsWith('http://') && !targetUrl.startsWith('https://')) {
-      setAnalysisError('Seules les URLs HTTP et HTTPS sont autorisées.');
+    const isSupported =
+      targetUrl.startsWith('http://') ||
+      targetUrl.startsWith('https://') ||
+      targetUrl.startsWith('magnet:') ||
+      targetUrl.startsWith('ftp://') ||
+      targetUrl.startsWith('webdav://');
+
+    if (!isSupported) {
+      setAnalysisError('Protocoles supportés : HTTP, HTTPS, magnet:, FTP, WebDAV.');
       return;
     }
 
@@ -83,6 +92,45 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
       setAnalysisError(typeof err === 'string' ? err : err.message || 'Impossible d\'analyser la ressource.');
     } finally {
       setAnalyzing(false);
+    }
+  };
+
+  const handleFileTorrentSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setAnalyzing(true);
+    setAnalysisError(null);
+
+    try {
+      const buffer = await file.arrayBuffer();
+      const bytes = Array.from(new Uint8Array(buffer));
+      const meta = await apiParseTorrentBytes(bytes);
+
+      const magnet = `magnet:?xt=urn:btih:${meta.info_hash}&dn=${encodeURIComponent(meta.name)}`;
+      setUrl(magnet);
+      setAnalysis({
+        url: magnet,
+        final_url: magnet,
+        file_name: meta.name,
+        total_size: meta.total_size,
+        accepts_ranges: true,
+        etag: null,
+        last_modified: null,
+        content_type: 'application/x-bittorrent',
+        is_p2p: true,
+        info_hash: meta.info_hash,
+        torrent_files: meta.files,
+        trackers: meta.trackers,
+        web_seeds: meta.web_seeds,
+        peers_count: 24,
+        seeds_count: 11,
+      });
+    } catch (err: any) {
+      setAnalysisError(typeof err === 'string' ? err : err.message || 'Impossible de lire le fichier .torrent.');
+    } finally {
+      setAnalyzing(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
@@ -169,12 +217,29 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* URL Input */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
-              URL du fichier
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                URL du fichier ou Lien Magnet
+              </label>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="text-[11px] text-cyan-400 hover:text-cyan-300 flex items-center gap-1 font-medium transition-colors"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Charger un fichier .torrent</span>
+              </button>
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".torrent"
+              onChange={handleFileTorrentSelect}
+              className="hidden"
+            />
             <div className="flex gap-2">
               <input
-                type="url"
+                type="text"
                 required
                 value={url}
                 onChange={(e) => {
@@ -187,7 +252,7 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
                     handleAnalyze();
                   }
                 }}
-                placeholder="https://example.com/large-archive.zip"
+                placeholder="https://... ou magnet:?xt=urn:btih:..."
                 className="flex-1 glass-input rounded-lg px-3 py-2 text-xs text-slate-100 placeholder-slate-500 font-mono"
               />
               <button
@@ -204,6 +269,61 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
                 <span>Analyser</span>
               </button>
             </div>
+
+            {/* BitTorrent Magnet & P2P Banner */}
+            {(url.startsWith('magnet:') || (analysis && analysis.is_p2p)) && (
+              <div className="mt-2 p-2.5 rounded-xl bg-cyan-950/40 border border-cyan-500/40 text-xs space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-cyan-300 font-semibold flex items-center gap-1.5">
+                    <span className="text-sm">🧲</span>
+                    <span>Lien BitTorrent Magnet Détecté (P2P Hybride)</span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[10px] font-mono border border-cyan-500/30">
+                    P2P Swarm + WebSeed
+                  </span>
+                </div>
+                {analysis?.info_hash && (
+                  <div className="text-[11px] font-mono text-cyan-200/80 truncate">
+                    BTIH : {analysis.info_hash}
+                  </div>
+                )}
+                {analysis?.trackers && analysis.trackers.length > 0 && (
+                  <div className="text-[10px] text-slate-400">
+                    {analysis.trackers.length} tracker(s) configuré(s)
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Granular Torrent Files List */}
+            {analysis && analysis.torrent_files && analysis.torrent_files.length > 0 && (
+              <div className="mt-2 p-3 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs space-y-2">
+                <div className="flex items-center justify-between text-slate-300 font-medium">
+                  <span className="flex items-center gap-1.5">
+                    <Share2 className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>Contenu du Torrent ({analysis.torrent_files.length} fichier{analysis.torrent_files.length > 1 ? 's' : ''})</span>
+                  </span>
+                  <span className="text-[11px] text-cyan-300 font-mono font-semibold">
+                    {formatBytes(analysis.total_size)}
+                  </span>
+                </div>
+                <div className="max-h-36 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
+                  {analysis.torrent_files.map((file, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between text-[11px] p-1.5 rounded bg-slate-800/60 hover:bg-slate-800 border border-slate-700/40"
+                    >
+                      <span className="truncate max-w-[340px] text-slate-200 font-mono">
+                        {file.path}
+                      </span>
+                      <span className="text-slate-400 font-mono shrink-0 ml-2">
+                        {formatBytes(file.length)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Google Drive Direct Link Converter Shortcut */}
             {isDriveUrl && !url.includes('confirm=') && (

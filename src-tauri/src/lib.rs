@@ -80,6 +80,8 @@ pub fn run() {
             commands::update_settings,
             commands::open_download_folder,
             commands::trigger_system_action,
+            commands::parse_torrent_file,
+            commands::parse_torrent_bytes_data,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

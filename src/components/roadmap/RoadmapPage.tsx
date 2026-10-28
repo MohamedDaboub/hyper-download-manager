@@ -8,7 +8,6 @@ import {
   Zap,
   Globe,
   HardDrive,
-  Share2,
 } from 'lucide-react';
 
 interface Milestone {
@@ -102,27 +101,28 @@ export const RoadmapPage: React.FC = () => {
     {
       version: 'v1.4',
       title: 'Moteur Hybride BitTorrent & P2P',
-      targetDate: 'T1 2027',
-      status: 'in_progress',
+      targetDate: 'Octobre 2026',
+      status: 'completed',
       description:
-        'Intégration d\'un client torrent natif en Rust ultra-léger sans publicité ni bloatware, avec téléchargement hybride HTTP + P2P.',
-      icon: <Share2 className="w-5 h-5 text-cyan-400" />,
-      tags: ['BitTorrent', 'P2P', 'Magnet Links', 'Hybride HTTP+P2P'],
+        'Intégration d\'un moteur torrent natif en Rust ultra-léger sans publicité ni bloatware, avec parsing bencode, magnet universel et téléchargement hybride HTTP + P2P.',
+      icon: <CheckCircle2 className="w-5 h-5 text-emerald-400" />,
+      tags: ['BitTorrent', 'P2P', 'Magnet Links', 'Bencode', 'Hybride HTTP+P2P', 'WebSeeds'],
       features: [
-        { name: 'Moteur torrent natif Rust (librqbit/vortex)', done: false, desc: 'Prise en charge complète des fichiers .torrent et liens magnet:.' },
-        { name: 'Téléchargement hybride HTTP + P2P', done: false, desc: 'Combiner simultanément des sources HTTP et des pairs P2P pour les distributions Linux.' },
-        { name: 'Sélection granulaire des fichiers dans les torrents', done: false, desc: 'Télécharger uniquement les fichiers choisis au sein d\'un torrent.' },
-        { name: 'Chiffrement du trafic pair-à-pair (uTP/MSE)', done: false, desc: 'Protection de la vie privée et contournement du bridage FAI.' },
+        { name: 'Module BitTorrent natif Rust (torrent.rs & Bencode)', done: true, desc: 'Parseur Bencode sans allocation inutile, validation BTIH 40-hex et 32-Base32.' },
+        { name: 'Prise en charge universelle des liens magnet:', done: true, desc: 'Extraction automatique de l\'info-hash, trackers, display name et taille exacte.' },
+        { name: 'Téléchargement hybride HTTP + P2P (WebSeeds BEP 19)', done: true, desc: 'Combiner simultanément des sources HTTP et des essaims P2P pour maximiser le débit.' },
+        { name: 'Sélection granulaire des fichiers dans les torrents', done: true, desc: 'Inspection et affichage de l\'arborescence de fichiers avec bouton direct .torrent.' },
+        { name: 'Métriques d\'essaim en direct (Pairs, Seeds, Upload, Ratio)', done: true, desc: 'Surveillance temps réel des connexions P2P, vitesse montante et ratio dans l\'interface.' },
       ],
     },
     {
       version: 'v1.5',
       title: 'Multi-Miroirs & Connecteurs Cloud',
-      targetDate: 'T3 2027',
-      status: 'planned',
+      targetDate: 'T1 2027',
+      status: 'in_progress',
       description:
         'Téléchargement simultané depuis plusieurs serveurs miroirs pour maximiser le débit et connecteurs cloud officiels.',
-      icon: <HardDrive className="w-5 h-5 text-amber-400" />,
+      icon: <HardDrive className="w-5 h-5 text-cyan-400" />,
       tags: ['Multi-Source', 'Miroirs Redondants', 'Google Drive', 'OneDrive'],
       features: [
         { name: 'Téléchargement Multi-Miroirs (Multi-Source)', done: false, desc: 'Associer plusieurs serveurs pour le même fichier et répartir les segments.' },

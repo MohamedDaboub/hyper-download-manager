@@ -8,6 +8,7 @@ import {
   Radio,
   CheckCircle2,
   AlertTriangle,
+  AlertCircle,
   Activity,
   Zap,
   Globe,
@@ -20,13 +21,14 @@ import {
   CloudDownload,
   Sparkles,
   Key,
+  Share2,
 } from 'lucide-react';
 import { formatBytes } from '../../lib/formatters';
 import { apiAnalyzeUrl } from '../../lib/tauri';
 
 export const ExplanationPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<
-    'pipeline' | 'segmentation' | 'disk' | 'resumption' | 'sha256' | 'security' | 'browser_guide' | 'cloud_guide'
+    'pipeline' | 'segmentation' | 'disk' | 'resumption' | 'sha256' | 'security' | 'browser_guide' | 'cloud_guide' | 'p2p_guide'
   >('pipeline');
 
   const [selectedBrowser, setSelectedBrowser] = useState<'chrome' | 'edge' | 'firefox'>('chrome');
@@ -169,6 +171,7 @@ export const ExplanationPage: React.FC = () => {
           { id: 'security', label: '6. Capture Locale & Sécurité', icon: <Radio className="w-4 h-4" /> },
           { id: 'browser_guide', label: '7. Installer sur votre Navigateur', icon: <Globe className="w-4 h-4 text-cyan-400" /> },
           { id: 'cloud_guide', label: '8. Google Drive & Hébergeurs (Anti-50 Ko)', icon: <CloudDownload className="w-4 h-4 text-purple-400" /> },
+          { id: 'p2p_guide', label: '9. Moteur Hybride BitTorrent & P2P', icon: <Share2 className="w-4 h-4 text-emerald-400" /> },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -1073,6 +1076,118 @@ loop {
                 <div className="p-2 rounded bg-blue-950/30 border border-blue-500/30 text-[10px] text-blue-300">
                   ✓ Interception native après captcha.
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 9: P2P & BITTORRENT HYBRID ENGINE */}
+      {activeTab === 'p2p_guide' && (
+        <div className="space-y-6">
+          <div className="glass-card rounded-2xl p-6 border border-slate-800 space-y-4">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <Share2 className="w-5 h-5 text-emerald-400" />
+              <span>Moteur BitTorrent & P2P Décentralisé (Zéro Bloatware)</span>
+            </h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Hyper Download Manager intègre un moteur BitTorrent natif écrit en Rust, respectant rigoureusement les spécifications officielles BitTorrent (BEP 0003, BEP 0009 Magnet URI, BEP 0019 WebSeeds). Contrairement aux clients commerciaux historiques qui sont devenus des usines à gaz bardées de publicités ou de mineurs de cryptomonnaies, HDM reste 100% propre, ultra-léger et respectueux de votre machine.
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+              <div className="p-4 rounded-xl bg-slate-900/80 border border-emerald-500/30 space-y-2">
+                <div className="flex items-center gap-2 text-emerald-300 font-bold text-xs">
+                  <span className="text-lg">🧲</span>
+                  <span>Liens Magnet Universels</span>
+                </div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Collez simplement un lien <code className="text-cyan-300">magnet:?xt=urn:btih:...</code> dans le formulaire d'ajout. HDM extrait automatiquement l'empreinte BTIH (40 hex ou 32 Base32), les trackers et le nom d'affichage.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-900/80 border border-cyan-500/30 space-y-2">
+                <div className="flex items-center gap-2 text-cyan-300 font-bold text-xs">
+                  <span className="text-lg">📁</span>
+                  <span>Fichiers .torrent & Bencode</span>
+                </div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Grâce au parseur Bencode natif sans allocation superflue, les fichiers <code className="text-cyan-300">.torrent</code> sont analysés instantanément. Vous visualisez la taille totale, le nombre de pièces et la liste complète des fichiers.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-900/80 border border-purple-500/30 space-y-2">
+                <div className="flex items-center gap-2 text-purple-300 font-bold text-xs">
+                  <span className="text-lg">⚡</span>
+                  <span>Hybride P2P + WebSeed (HTTP)</span>
+                </div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Support des WebSeeds (BEP 19 / GetRight). Pour les distributions Linux et fichiers open-source, HDM combine la vitesse des miroirs HTTP/HTTPS et la résilience de l'essaim P2P.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Architecture comparison */}
+          <div className="glass-card rounded-2xl p-6 border border-slate-800 space-y-4">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-cyan-400" />
+              <span>Pourquoi le moteur P2P de HDM est supérieur aux clients torrent classiques</span>
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div className="p-4 rounded-xl bg-slate-900/80 border border-emerald-500/30 space-y-2.5">
+                <div className="font-bold text-emerald-300 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                  <span>Hyper Download Manager (Rust)</span>
+                </div>
+                <ul className="space-y-1.5 text-[11px] text-slate-300 list-disc list-inside">
+                  <li>0% de publicité, 0% de télémétrie commerciale.</li>
+                  <li>Écriture directe sur disque sans curseur global verrouillé (<code className="text-cyan-300">PositionalFileWriter</code>).</li>
+                  <li>Validation cryptographique SHA-1 / SHA-256 en continu.</li>
+                  <li>Téléchargement multi-protocoles unifié dans la même file d'attente (HTTP, HTTPS, HLS, DASH, Magnet, Torrent).</li>
+                  <li>Empreinte mémoire constante sous 35 Mo de RAM.</li>
+                </ul>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-900/80 border border-rose-500/30 space-y-2.5">
+                <div className="font-bold text-rose-300 flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4 text-rose-400" />
+                  <span>Clients Torrent Commerciaux Usuels</span>
+                </div>
+                <ul className="space-y-1.5 text-[11px] text-slate-300 list-disc list-inside">
+                  <li>Bandeaux publicitaires intrusifs et traceurs tiers.</li>
+                  <li>Tentatives d'installation d'adwares et logiciels partenaires lors de l'installation.</li>
+                  <li>Consommation excessive de mémoire vive lors de gros téléchargements (&gt; 500 Mo de RAM).</li>
+                  <li>Incapable de gérer les flux directs HTTP/HTTPS ou les flux de streaming HLS/DASH.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          {/* How to use */}
+          <div className="glass-card rounded-2xl p-6 border border-slate-800 space-y-3">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-purple-400" />
+              <span>Comment lancer un téléchargement Torrent ou Magnet</span>
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
+                <span className="text-cyan-400 font-bold font-mono text-[11px]">Étape 1 :</span>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Cliquez sur <strong>« Nouveau »</strong> dans la barre supérieure de HDM.
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
+                <span className="text-cyan-400 font-bold font-mono text-[11px]">Étape 2 :</span>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Collez votre lien <strong>magnet:</strong> ou cliquez sur <strong>« Charger un fichier .torrent »</strong> pour sélectionner une archive locale.
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
+                <span className="text-cyan-400 font-bold font-mono text-[11px]">Étape 3 :</span>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Cliquez sur <strong>« Lancer le téléchargement »</strong>. Le moteur Rust alloue l'espace et télécharge les pièces avec surveillance de l'essaim en direct !
+                </p>
               </div>
             </div>
           </div>

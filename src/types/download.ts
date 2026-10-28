@@ -24,6 +24,34 @@ export interface Segment {
   speed: number;
 }
 
+export interface TorrentFileItem {
+  path: string;
+  length: number;
+  selected: boolean;
+}
+
+export interface TorrentMetadata {
+  info_hash: string;
+  name: string;
+  total_size: number;
+  piece_length: number;
+  pieces_count: number;
+  files: TorrentFileItem[];
+  trackers: string[];
+  web_seeds: string[];
+  comment?: string | null;
+  created_by?: string | null;
+  is_private: boolean;
+}
+
+export interface MagnetMetadata {
+  info_hash: string;
+  display_name: string;
+  trackers: string[];
+  exact_length?: number | null;
+  web_seeds: string[];
+}
+
 export interface ResourceMetadata {
   url: string;
   final_url: string;
@@ -37,6 +65,13 @@ export interface ResourceMetadata {
   warning?: string | null;
   is_hls?: boolean;
   hls_segments_count?: number | null;
+  is_p2p?: boolean;
+  info_hash?: string | null;
+  torrent_files?: TorrentFileItem[] | null;
+  trackers?: string[] | null;
+  web_seeds?: string[] | null;
+  peers_count?: number | null;
+  seeds_count?: number | null;
 }
 
 export interface DownloadItem {
@@ -61,6 +96,14 @@ export interface DownloadItem {
   etag: string | null;
   last_modified: string | null;
   error_message: string | null;
+  is_p2p?: boolean;
+  info_hash?: string | null;
+  torrent_files?: TorrentFileItem[] | null;
+  peers_count?: number;
+  seeds_count?: number;
+  upload_speed?: number;
+  uploaded_bytes?: number;
+  ratio?: number;
 }
 
 export interface DownloadProgressEvent {
@@ -75,6 +118,11 @@ export interface DownloadProgressEvent {
   sha256_status: Sha256Status;
   computed_sha256: string | null;
   error_message: string | null;
+  is_p2p?: boolean;
+  peers_count?: number | null;
+  seeds_count?: number | null;
+  upload_speed?: number | null;
+  ratio?: number | null;
 }
 
 export interface AppSettings {

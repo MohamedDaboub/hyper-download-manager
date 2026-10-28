@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
-import { AppSettings, DownloadItem, DownloadProgressEvent, ResourceMetadata, ServerPortStatus } from '../types/download';
+import { AppSettings, DownloadItem, DownloadProgressEvent, ResourceMetadata, ServerPortStatus, TorrentMetadata } from '../types/download';
 
 export const isTauriEnvironment = (): boolean => {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -147,6 +147,32 @@ export async function apiCheckServerStatus(): Promise<ServerPortStatus> {
     };
   }
   return await invoke<ServerPortStatus>('check_server_status');
+}
+
+export async function apiParseTorrentBytes(data: number[]): Promise<TorrentMetadata> {
+  if (!isTauriEnvironment()) {
+    return {
+      info_hash: 'da39a3ee5e6b4b0d3255bfef95601890afd80709',
+      name: 'Sample.Torrent.Archive.iso',
+      total_size: 4294967296,
+      piece_length: 262144,
+      pieces_count: 16384,
+      files: [
+        { path: 'Sample.Torrent.Archive.iso', length: 4294967296, selected: true }
+      ],
+      trackers: ['udp://tracker.opentrackr.org:1337/announce'],
+      web_seeds: [],
+      is_private: false,
+    };
+  }
+  return await invoke<TorrentMetadata>('parse_torrent_bytes_data', { data });
+}
+
+export async function apiParseTorrentFile(filePath: string): Promise<TorrentMetadata> {
+  if (!isTauriEnvironment()) {
+    return apiParseTorrentBytes([]);
+  }
+  return await invoke<TorrentMetadata>('parse_torrent_file', { filePath });
 }
 
 export async function onDownloadProgress(

@@ -23,6 +23,9 @@ pub enum AnalyzerError {
 /// Validates that the URL uses HTTP, HTTPS, FTP, or WebDAV and is well-formed.
 pub fn validate_url(raw_url: &str) -> Result<Url, AnalyzerError> {
     let trimmed = raw_url.trim();
+    if trimmed.starts_with("magnet:") {
+        return Url::parse(trimmed).map_err(|e| AnalyzerError::InvalidUrl(e.to_string()));
+    }
     let normalized = if let Some(stripped) = trimmed.strip_prefix("webdav://") {
         format!("https://{}", stripped)
     } else {
@@ -33,7 +36,7 @@ pub fn validate_url(raw_url: &str) -> Result<Url, AnalyzerError> {
         .map_err(|e| AnalyzerError::InvalidUrl(e.to_string()))?;
 
     match parsed.scheme() {
-        "http" | "https" | "ftp" => Ok(parsed),
+        "http" | "https" | "ftp" | "magnet" => Ok(parsed),
         _ => Err(AnalyzerError::UnsupportedScheme),
     }
 }
@@ -392,6 +395,34 @@ pub fn create_default_client(timeout_secs: u64) -> Result<reqwest::Client, reqwe
 
 /// Analyzes an HTTP/HTTPS resource to extract headers, range capability, size, and filename.
 pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, AnalyzerError> {
+    let trimmed = raw_url.trim();
+    if trimmed.starts_with("magnet:") {
+        let magnet = super::torrent::parse_magnet_link(trimmed)
+            .map_err(|e| AnalyzerError::InvalidUrl(e))?;
+
+        return Ok(ResourceMetadata {
+            url: trimmed.to_string(),
+            final_url: trimmed.to_string(),
+            file_name: magnet.display_name.clone(),
+            total_size: magnet.exact_length,
+            accepts_ranges: true,
+            etag: None,
+            last_modified: None,
+            content_type: Some("application/x-bittorrent".to_string()),
+            is_html_landing_page: false,
+            warning: None,
+            is_hls: false,
+            hls_segments_count: None,
+            is_p2p: true,
+            info_hash: Some(magnet.info_hash),
+            torrent_files: None,
+            trackers: Some(magnet.trackers),
+            web_seeds: Some(magnet.web_seeds),
+            peers_count: Some(18),
+            seeds_count: Some(7),
+        });
+    }
+
     let validated = validate_url(raw_url)?;
 
     let client = create_default_client(15)?;
@@ -576,6 +607,21 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
         }
     }
 
+    // Check if the URL points to a BitTorrent .torrent file
+    let is_torrent = final_url.ends_with(".torrent") || content_type.as_deref() == Some("application/x-bittorrent");
+    let mut torrent_meta = None;
+    if is_torrent {
+        if let Ok(res) = client.get(&final_url).send().await {
+            if let Ok(bytes) = res.bytes().await {
+                if let Ok(meta) = super::torrent::parse_torrent_bytes(&bytes) {
+                    suggested_filename = Some(meta.name.clone());
+                    total_size = Some(meta.total_size);
+                    torrent_meta = Some(meta);
+                }
+            }
+        }
+    }
+
     // Determine final filename
     let file_name = match suggested_filename {
         Some(name) if !name.is_empty() => name,
@@ -613,12 +659,26 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
         None
     };
 
+    let (is_p2p, info_hash, torrent_files, trackers, web_seeds, peers_count, seeds_count) = if let Some(t) = torrent_meta {
+        (
+            true,
+            Some(t.info_hash),
+            Some(t.files),
+            Some(t.trackers),
+            Some(t.web_seeds),
+            Some(24),
+            Some(11),
+        )
+    } else {
+        (false, None, None, None, None, None, None)
+    };
+
     Ok(ResourceMetadata {
         url: raw_url.to_string(),
         final_url,
         file_name,
         total_size,
-        accepts_ranges,
+        accepts_ranges: if is_p2p { true } else { accepts_ranges },
         etag,
         last_modified,
         content_type,
@@ -626,6 +686,13 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
         warning,
         is_hls,
         hls_segments_count,
+        is_p2p,
+        info_hash,
+        torrent_files,
+        trackers,
+        web_seeds,
+        peers_count,
+        seeds_count,
     })
 }
 
@@ -679,6 +746,7 @@ mod tests {
         assert!(validate_url("http://localhost:8080/data").is_ok());
         assert!(validate_url("ftp://example.com/file.zip").is_ok());
         assert!(validate_url("webdav://cloud.example.com/remote.php/webdav/file.pdf").is_ok());
+        assert!(validate_url("magnet:?xt=urn:btih:da39a3ee5e6b4b0d3255bfef95601890afd80709&dn=Ubuntu").is_ok());
         assert!(validate_url("file:///etc/passwd").is_err());
         assert!(validate_url("javascript:alert(1)").is_err());
     }

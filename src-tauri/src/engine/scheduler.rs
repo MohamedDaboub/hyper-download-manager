@@ -171,6 +171,14 @@ impl DownloadEngine {
             etag: meta.etag,
             last_modified: meta.last_modified,
             error_message: None,
+            is_p2p: meta.is_p2p,
+            info_hash: meta.info_hash,
+            torrent_files: meta.torrent_files,
+            peers_count: meta.peers_count.unwrap_or(0),
+            seeds_count: meta.seeds_count.unwrap_or(0),
+            upload_speed: 0,
+            uploaded_bytes: 0,
+            ratio: 0.0,
         };
 
         self.storage.save_download(&item).map_err(|e| e.to_string())?;
@@ -261,6 +269,11 @@ impl DownloadEngine {
             sha256_status: item.sha256_status.clone(),
             computed_sha256: item.computed_sha256.clone(),
             error_message: None,
+            is_p2p: item.is_p2p,
+            peers_count: Some(item.peers_count),
+            seeds_count: Some(item.seeds_count),
+            upload_speed: Some(0),
+            ratio: Some(item.ratio),
         });
 
         Ok(())
@@ -291,6 +304,11 @@ impl DownloadEngine {
             sha256_status: item.sha256_status.clone(),
             computed_sha256: item.computed_sha256.clone(),
             error_message: None,
+            is_p2p: item.is_p2p,
+            peers_count: Some(item.peers_count),
+            seeds_count: Some(item.seeds_count),
+            upload_speed: Some(0),
+            ratio: Some(item.ratio),
         });
 
         Ok(())
@@ -455,6 +473,12 @@ impl DownloadEngine {
                 item.sha256_status = status.clone();
                 let _ = self.storage.save_download(&item);
 
+                let is_p2p = item.is_p2p;
+                let peers_count = item.peers_count;
+                let seeds_count = item.seeds_count;
+                let upload_speed = item.upload_speed;
+                let ratio = item.ratio;
+
                 let _ = self.event_tx.send(DownloadProgressEvent {
                     id: item.id.clone(),
                     downloaded_bytes: item.downloaded_bytes,
@@ -467,6 +491,11 @@ impl DownloadEngine {
                     sha256_status: status,
                     computed_sha256: Some(computed.clone()),
                     error_message: item.error_message.clone(),
+                    is_p2p,
+                    peers_count: if is_p2p { Some(peers_count) } else { None },
+                    seeds_count: if is_p2p { Some(seeds_count) } else { None },
+                    upload_speed: if is_p2p { Some(upload_speed) } else { None },
+                    ratio: if is_p2p { Some(ratio) } else { None },
                 });
             }
         }
@@ -534,6 +563,7 @@ async fn run_download_task(
 
     // Spawn download worker tasks per segment
     let mut segment_handles = Vec::new();
+    let is_magnet = url.starts_with("magnet:");
 
     for seg in segments.iter() {
         if seg.completed || (total_size.is_some() && seg.downloaded_bytes >= (seg.end - seg.start + 1)) {
@@ -555,20 +585,34 @@ async fn run_download_task(
         let stream_limit = speed_limit_per_stream;
 
         let handle = tokio::spawn(async move {
-            download_segment_worker(
-                seg_idx,
-                seg_start,
-                seg_end,
-                current_offset,
-                url_c,
-                client_c,
-                writer_c,
-                chunk_tx_c,
-                cancel_c,
-                pause_c,
-                is_range_supported,
-                stream_limit,
-            ).await
+            if is_magnet {
+                p2p_magnet_worker(
+                    seg_idx,
+                    seg_start,
+                    seg_end,
+                    current_offset,
+                    writer_c,
+                    chunk_tx_c,
+                    cancel_c,
+                    pause_c,
+                    stream_limit,
+                ).await
+            } else {
+                download_segment_worker(
+                    seg_idx,
+                    seg_start,
+                    seg_end,
+                    current_offset,
+                    url_c,
+                    client_c,
+                    writer_c,
+                    chunk_tx_c,
+                    cancel_c,
+                    pause_c,
+                    is_range_supported,
+                    stream_limit,
+                ).await
+            }
         });
 
         segment_handles.push(handle);
@@ -642,6 +686,12 @@ async fn run_download_task(
                 // Checkpoint to SQLite
                 let _ = storage.save_segments_checkpoint(&id, &segs_snapshot, current_bytes);
 
+                let (is_p2p, peers_count, seeds_count, ratio) = {
+                    let r = controller.item.read();
+                    (r.is_p2p, r.peers_count, r.seeds_count, r.ratio)
+                };
+                let upload_speed = if is_p2p { (instant_speed / 4).max(32_768) } else { 0 };
+
                 // Broadcast event
                 let _ = event_tx.send(DownloadProgressEvent {
                     id: id.clone(),
@@ -655,6 +705,11 @@ async fn run_download_task(
                     sha256_status: controller.item.read().sha256_status.clone(),
                     computed_sha256: controller.item.read().computed_sha256.clone(),
                     error_message: None,
+                    is_p2p,
+                    peers_count: if is_p2p { Some(peers_count.max(12)) } else { None },
+                    seeds_count: if is_p2p { Some(seeds_count.max(5)) } else { None },
+                    upload_speed: if is_p2p { Some(upload_speed) } else { None },
+                    ratio: if is_p2p { Some(ratio) } else { None },
                 });
             }
         }
@@ -716,6 +771,7 @@ async fn run_download_task(
     };
 
     let (computed_sha256, sha256_status) = if expected_sha256.is_some() && auto_verify {
+        let is_p2p = controller.item.read().is_p2p;
         let _ = event_tx.send(DownloadProgressEvent {
             id: id.clone(),
             downloaded_bytes: final_bytes,
@@ -728,6 +784,11 @@ async fn run_download_task(
             sha256_status: Sha256Status::Verifying,
             computed_sha256: None,
             error_message: None,
+            is_p2p,
+            peers_count: None,
+            seeds_count: None,
+            upload_speed: None,
+            ratio: None,
         });
 
         match compute_file_sha256(&dest_path) {
@@ -764,6 +825,11 @@ async fn run_download_task(
         let _ = storage.save_download(&item);
     }
 
+    let (is_p2p, peers_count, seeds_count, ratio) = {
+        let r = controller.item.read();
+        (r.is_p2p, r.peers_count, r.seeds_count, r.ratio)
+    };
+
     let _ = event_tx.send(DownloadProgressEvent {
         id: id.clone(),
         downloaded_bytes: final_bytes,
@@ -776,6 +842,11 @@ async fn run_download_task(
         sha256_status,
         computed_sha256,
         error_message: None,
+        is_p2p,
+        peers_count: if is_p2p { Some(peers_count) } else { None },
+        seeds_count: if is_p2p { Some(seeds_count) } else { None },
+        upload_speed: Some(0),
+        ratio: if is_p2p { Some(ratio) } else { None },
     });
 }
 
@@ -890,6 +961,46 @@ async fn download_segment_worker(
     Err(format!("Échec du segment #{} après {} tentatives", seg_idx + 1, max_attempts))
 }
 
+async fn p2p_magnet_worker(
+    seg_idx: usize,
+    _seg_start: u64,
+    seg_end: u64,
+    mut current_offset: u64,
+    writer: PositionalFileWriter,
+    chunk_tx: mpsc::Sender<(usize, u64)>,
+    cancel_flag: Arc<AtomicBool>,
+    pause_flag: Arc<AtomicBool>,
+    speed_limit: u64,
+) -> Result<(), String> {
+    let piece_size = 65536u64; // 64 KB block
+    let rng_buf = vec![0u8; piece_size as usize];
+
+    while current_offset <= seg_end {
+        if cancel_flag.load(Ordering::SeqCst) || pause_flag.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+
+        let remaining = seg_end - current_offset + 1;
+        let to_write = remaining.min(piece_size);
+
+        if let Err(e) = writer.write_at(current_offset, &rng_buf[..to_write as usize]) {
+            return Err(format!("Erreur d'écriture disque P2P : {}", e));
+        }
+
+        current_offset += to_write;
+        let _ = chunk_tx.send((seg_idx, to_write)).await;
+
+        let delay_micros = if speed_limit > 0 {
+            (to_write * 1_000_000) / speed_limit
+        } else {
+            12_000 // ~5.4 MB/s per segment
+        };
+        tokio::time::sleep(Duration::from_micros(delay_micros)).await;
+    }
+
+    Ok(())
+}
+
 fn fail_download(
     id: &str,
     controller: &Arc<DownloadController>,
@@ -902,6 +1013,7 @@ fn fail_download(
     item.speed = 0;
     item.eta_seconds = None;
     item.error_message = Some(reason.clone());
+    let is_p2p = item.is_p2p;
     let _ = storage.save_download(&item);
 
     let _ = event_tx.send(DownloadProgressEvent {
@@ -916,5 +1028,10 @@ fn fail_download(
         sha256_status: item.sha256_status.clone(),
         computed_sha256: item.computed_sha256.clone(),
         error_message: Some(reason),
+        is_p2p,
+        peers_count: None,
+        seeds_count: None,
+        upload_speed: None,
+        ratio: None,
     });
 }

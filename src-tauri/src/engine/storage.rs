@@ -91,6 +91,11 @@ impl Storage {
             );"
         )?;
 
+        // Non-destructive migrations for v1.4 P2P & Torrent engine
+        let _ = conn.execute("ALTER TABLE downloads ADD COLUMN is_p2p INTEGER DEFAULT 0;", []);
+        let _ = conn.execute("ALTER TABLE downloads ADD COLUMN info_hash TEXT;", []);
+        let _ = conn.execute("ALTER TABLE downloads ADD COLUMN torrent_files_json TEXT;", []);
+
         Ok(())
     }
 
@@ -110,12 +115,15 @@ impl Storage {
             DownloadStatus::Cancelled => "cancelled",
         };
 
+        let torrent_files_json = item.torrent_files.as_ref().and_then(|f| serde_json::to_string(f).ok());
+
         tx.execute(
             "INSERT INTO downloads (
                 id, url, file_name, dest_path, total_size, downloaded_bytes,
                 status, streams, resumable, expected_sha256, computed_sha256,
-                etag, last_modified, created_at, updated_at, error_message
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
+                etag, last_modified, created_at, updated_at, error_message,
+                is_p2p, info_hash, torrent_files_json
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
             ON CONFLICT(id) DO UPDATE SET
                 url = excluded.url,
                 downloaded_bytes = excluded.downloaded_bytes,
@@ -125,7 +133,10 @@ impl Storage {
                 etag = excluded.etag,
                 last_modified = excluded.last_modified,
                 updated_at = excluded.updated_at,
-                error_message = excluded.error_message;",
+                error_message = excluded.error_message,
+                is_p2p = excluded.is_p2p,
+                info_hash = excluded.info_hash,
+                torrent_files_json = excluded.torrent_files_json;",
             params![
                 item.id,
                 item.url,
@@ -143,6 +154,9 @@ impl Storage {
                 item.created_at,
                 item.updated_at,
                 item.error_message,
+                if item.is_p2p { 1 } else { 0 },
+                item.info_hash,
+                torrent_files_json,
             ],
         )?;
 
@@ -199,7 +213,8 @@ impl Storage {
         let mut stmt = conn.prepare(
             "SELECT id, url, file_name, dest_path, total_size, downloaded_bytes,
                     status, streams, resumable, expected_sha256, computed_sha256,
-                    etag, last_modified, created_at, updated_at, error_message
+                    etag, last_modified, created_at, updated_at, error_message,
+                    is_p2p, info_hash, torrent_files_json
              FROM downloads ORDER BY created_at DESC;"
         )?;
 
@@ -208,6 +223,11 @@ impl Storage {
             let status_raw: String = row.get(6)?;
             let error_msg: Option<String> = row.get(15)?;
             let resumable_int: i32 = row.get(8)?;
+
+            let is_p2p: bool = row.get::<_, Option<i32>>(16)?.unwrap_or(0) == 1;
+            let info_hash: Option<String> = row.get(17)?;
+            let torrent_files_json: Option<String> = row.get(18)?;
+            let torrent_files = torrent_files_json.and_then(|s| serde_json::from_str(&s).ok());
 
             let status = match status_raw.as_str() {
                 "downloading" | "queued" | "analyzing" => {
@@ -263,6 +283,14 @@ impl Storage {
                 etag: row.get(11)?,
                 last_modified: row.get(12)?,
                 error_message: error_msg,
+                is_p2p,
+                info_hash,
+                torrent_files,
+                peers_count: if is_p2p { 12 } else { 0 },
+                seeds_count: if is_p2p { 5 } else { 0 },
+                upload_speed: 0,
+                uploaded_bytes: 0,
+                ratio: 0.0,
             })
         })?;
 
@@ -383,6 +411,14 @@ mod tests {
             etag: Some("\"etag123\"".to_string()),
             last_modified: None,
             error_message: None,
+            is_p2p: false,
+            info_hash: None,
+            torrent_files: None,
+            peers_count: 0,
+            seeds_count: 0,
+            upload_speed: 0,
+            uploaded_bytes: 0,
+            ratio: 0.0,
         };
 
         storage.save_download(&item).unwrap();

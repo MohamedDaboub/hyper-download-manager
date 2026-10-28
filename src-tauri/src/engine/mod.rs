@@ -5,6 +5,7 @@ pub mod hls;
 pub mod scheduler;
 pub mod segment;
 pub mod storage;
+pub mod torrent;
 pub mod types;
 pub mod writer;
 
@@ -14,6 +15,10 @@ pub use hasher::{compute_file_sha256, is_valid_sha256_format, verify_file_sha256
 pub use scheduler::{DownloadController, DownloadEngine};
 pub use segment::calculate_segments;
 pub use storage::Storage;
+pub use torrent::{
+    parse_bencode, parse_magnet_link, parse_torrent_bytes, BencodeValue, MagnetMetadata,
+    TorrentFileItem, TorrentMetadata,
+};
 pub use types::{
     AppSettings, DownloadItem, DownloadProgressEvent, DownloadStatus, ResourceMetadata, Segment,
     Sha256Status,

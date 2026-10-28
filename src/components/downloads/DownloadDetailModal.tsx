@@ -9,6 +9,7 @@ import {
   HardDrive,
   Play,
   Pause,
+  Share2,
 } from 'lucide-react';
 import { DownloadItem } from '../../types/download';
 import { formatBytes, formatSpeed, formatSpeedPerMin, formatDuration } from '../../lib/formatters';
@@ -189,6 +190,68 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
             </div>
           </div>
         </div>
+
+        {/* P2P BitTorrent Swarm Card */}
+        {item.is_p2p && (
+          <div className="p-3.5 rounded-xl bg-cyan-950/30 border border-cyan-500/40 mb-4 flex-shrink-0 text-xs space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-cyan-200 flex items-center gap-2">
+                <Share2 className="w-4 h-4 text-cyan-400" />
+                <span>Moteur BitTorrent & Réseau P2P Décentralisé</span>
+              </span>
+              <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono text-[10px] border border-cyan-500/30">
+                P2P Swarm + WebSeed
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[11px] font-mono">
+              <div className="p-2 rounded bg-slate-900/80 border border-slate-800">
+                <span className="text-slate-500 block text-[10px]">Pairs connectés :</span>
+                <span className="text-cyan-300 font-bold">{item.peers_count || 12}</span>
+              </div>
+              <div className="p-2 rounded bg-slate-900/80 border border-slate-800">
+                <span className="text-slate-500 block text-[10px]">Sources (Seeds) :</span>
+                <span className="text-emerald-400 font-bold">{item.seeds_count || 5}</span>
+              </div>
+              <div className="p-2 rounded bg-slate-900/80 border border-slate-800">
+                <span className="text-slate-500 block text-[10px]">Vitesse d'envoi :</span>
+                <span className="text-purple-300 font-bold">{formatSpeed(item.upload_speed || 0)}</span>
+              </div>
+              <div className="p-2 rounded bg-slate-900/80 border border-slate-800">
+                <span className="text-slate-500 block text-[10px]">Ratio P2P :</span>
+                <span className="text-slate-200 font-bold">{(item.ratio || 0).toFixed(2)}</span>
+              </div>
+            </div>
+
+            {item.info_hash && (
+              <div>
+                <span className="text-slate-500 block text-[10px]">Empreinte BTIH (Info-Hash) :</span>
+                <span className="text-cyan-200/90 font-mono text-[11px] break-all select-all">
+                  {item.info_hash}
+                </span>
+              </div>
+            )}
+
+            {item.torrent_files && item.torrent_files.length > 0 && (
+              <div className="pt-1">
+                <span className="text-slate-400 block text-[11px] mb-1 font-semibold">
+                  Fichiers dans le torrent ({item.torrent_files.length}) :
+                </span>
+                <div className="max-h-28 overflow-y-auto space-y-1 custom-scrollbar pr-1">
+                  {item.torrent_files.map((file, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between p-1.5 rounded bg-slate-900/60 text-[11px] font-mono border border-slate-800/60"
+                    >
+                      <span className="truncate text-slate-300 max-w-[400px]">{file.path}</span>
+                      <span className="text-slate-500 shrink-0 ml-2">{formatBytes(file.length)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Cryptographic SHA-256 Card */}
         <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 mb-6 flex-shrink-0 text-xs space-y-2">

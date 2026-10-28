@@ -51,6 +51,20 @@ pub struct ResourceMetadata {
     pub is_hls: bool,
     #[serde(default)]
     pub hls_segments_count: Option<usize>,
+    #[serde(default)]
+    pub is_p2p: bool,
+    #[serde(default)]
+    pub info_hash: Option<String>,
+    #[serde(default)]
+    pub torrent_files: Option<Vec<super::torrent::TorrentFileItem>>,
+    #[serde(default)]
+    pub trackers: Option<Vec<String>>,
+    #[serde(default)]
+    pub web_seeds: Option<Vec<String>>,
+    #[serde(default)]
+    pub peers_count: Option<usize>,
+    #[serde(default)]
+    pub seeds_count: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -76,6 +90,22 @@ pub struct DownloadItem {
     pub etag: Option<String>,
     pub last_modified: Option<String>,
     pub error_message: Option<String>,
+    #[serde(default)]
+    pub is_p2p: bool,
+    #[serde(default)]
+    pub info_hash: Option<String>,
+    #[serde(default)]
+    pub torrent_files: Option<Vec<super::torrent::TorrentFileItem>>,
+    #[serde(default)]
+    pub peers_count: usize,
+    #[serde(default)]
+    pub seeds_count: usize,
+    #[serde(default)]
+    pub upload_speed: u64,
+    #[serde(default)]
+    pub uploaded_bytes: u64,
+    #[serde(default)]
+    pub ratio: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -91,6 +121,16 @@ pub struct DownloadProgressEvent {
     pub sha256_status: Sha256Status,
     pub computed_sha256: Option<String>,
     pub error_message: Option<String>,
+    #[serde(default)]
+    pub is_p2p: bool,
+    #[serde(default)]
+    pub peers_count: Option<usize>,
+    #[serde(default)]
+    pub seeds_count: Option<usize>,
+    #[serde(default)]
+    pub upload_speed: Option<u64>,
+    #[serde(default)]
+    pub ratio: Option<f32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
