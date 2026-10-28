@@ -431,30 +431,19 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
     let mut target_url = validated.to_string();
     let mut resolved_suggested_filename: Option<String> = None;
 
-    // A. Check if the URL is from Google Drive and try to resolve direct download
-    if extract_google_drive_id(&target_url).is_some() {
-        if let Some((resolved_url, maybe_name)) = resolve_google_drive_url(&client, &target_url).await {
-            target_url = resolved_url;
-            if maybe_name.is_some() {
-                resolved_suggested_filename = maybe_name;
-            }
-        }
-    }
-    // B. Check if the URL is from SwissTransfer (Infomaniak)
-    else if extract_swisstransfer_id(&target_url).is_some() {
-        if let Some((resolved_url, maybe_name)) = resolve_swisstransfer_url(&client, &target_url).await {
-            target_url = resolved_url;
-            if maybe_name.is_some() {
-                resolved_suggested_filename = maybe_name;
-            }
-        }
-    }
-    // C. Check if the URL is from FileMirage
-    else if is_filemirage_url(&target_url) {
-        if let Some((resolved_url, maybe_name)) = resolve_filemirage_url(&client, &target_url).await {
-            target_url = resolved_url;
-            if maybe_name.is_some() {
-                resolved_suggested_filename = maybe_name;
+    // Use unified ResolverRegistry to resolve URL transformations (GDrive, SwissTransfer, FileMirage, etc.)
+    let registry = super::resolvers::ResolverRegistry::new();
+    let resolve_ctx = super::resolvers::ResolveCtx {
+        client: client.clone(),
+        debrid_provider: None,
+        debrid_api_key: None,
+    };
+
+    if let Ok(resolution) = registry.resolve(&resolve_ctx, &validated).await {
+        if let super::resolvers::Resolution::Ready(direct_link) = resolution {
+            target_url = direct_link.url.to_string();
+            if direct_link.filename.is_some() {
+                resolved_suggested_filename = direct_link.filename;
             }
         }
     }

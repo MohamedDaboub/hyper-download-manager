@@ -1,195 +1,248 @@
-# 🗺️ Feuille de Route (Roadmap) — Hyper Download Manager
+# 🗺️ Feuille de Route — Hyper Download Manager (v1.0 → v1.15)
 
-Ce document présente la vision stratégique, les jalons de développement et les évolutions prévues pour **Hyper Download Manager (HDM)**.
+Ce document est à la fois **la roadmap** et **une fiche explicative** : pour chaque jalon, on trouve l'objectif, la méthode technique pour le réaliser, les tests et les risques. Il contient aussi un **catalogue détaillé des hébergeurs** (1fichier, Rapidgator, Mega, MediaFire, etc.) avec la méthode propre à chacun.
 
----
-
-## 📌 Synthèse des Versions et Jalons
-
-| Version | Statut | Thématique Principale | Date Cible |
-| :--- | :--- | :--- | :--- |
-| **v1.0** | ✅ **Complété** | **Moteur Rust Haute Performance & Architecture Néo-Futuriste** | Octobre 2026 |
-| **v1.1** | ✅ **Complété** | **Planificateur Intelligent, Résilience 403 & Actions Post-Téléchargement** | Octobre 2026 |
-| **v1.2** | ✅ **Complété** | **Import/Export en Masse, Résolveur Cloud & Anti-50 Ko, Interception Native** | Octobre 2026 |
-| **v1.3** | ✅ **Complété** | **Streaming Multimédia (HLS/DASH), SwissTransfer & Stores Officiels** | Octobre 2026 |
-| **v1.4** | ✅ **Complété** | **Moteur Hybride BitTorrent & P2P Décentralisé** | Octobre 2026 |
-| **v1.5** | ✅ **Complété** | **Téléchargement Multi-Miroirs (Metalink) & Connecteurs Débrideurs** | Octobre 2026 |
-| **v1.6** | 🔄 **En préparation** | **WebUI Distante, Mode Daemon & Synchronisation NAS/Docker** | T2 2027 |
-| **v1.7** | 📦 **Planifié** | **Auto-Extracteur Intelligent (RAR5, 7z, Multi-Volumes & Mots de Passe)** | T3 2027 |
-| **v1.8** | 🧠 **Vision Future** | **IA Prédictive, Preview Streaming & Optimisation Réseau Adaptative** | 2028 |
+> ⚠️ **Avertissement sur les hébergeurs.** Les sites changent leurs pages, leurs API et leurs protections sans prévenir. Les méthodes ci-dessous décrivent le fonctionnement _tel que connu_. Chaque point marqué _(à vérifier)_ doit être revalidé sur le site réel au moment de l'implémentation, et chaque résolveur doit avoir des tests et un indicateur de stabilité.
 
 ---
 
-## 🚀 Détail des Jalons
+## 📖 Légende
 
-### ✅ Version 1.0 — Les Fondations Haute Performance
-> *Statut : 100% Complété & Testé*
-
-- [x] **Moteur asynchrone Rust** propulsé par `tokio` et `reqwest`.
-- [x] **Segmentation concurrente équilibrée (1 à 64 flux)** avec calcul strict des bornes sans chevauchement.
-- [x] **Écriture directe sur disque (`PositionalFileWriter`)** :
-  - Windows : `std::os::windows::fs::FileExt::seek_write`.
-  - Unix : `std::os::unix::fs::FileExt::write_all_at`.
-  - Pré-allocation de taille logique (`set_len`).
-  - Aucun verrou de curseur de fichier mutable partagé.
-- [x] **Persistance transactionnelle SQLite (WAL)** pour des checkpoints durables réguliers.
-- [x] **Reprise après crash & intégrité** : vérification des validateurs HTTP (`ETag`, `Last-Modified`) pour empêcher la corruption de données si la ressource a changé.
-- [x] **Vérification d'intégrité SHA-256 en continu (streaming)** par blocs de 256 Ko (aucun chargement de fichiers 12 Go+ en RAM).
-- [x] **Serveur local de capture de liens** sur loopback `127.0.0.1:9654` avec authentification par jeton Bearer et politique CORS stricte.
-- [x] **Surveillance opt-in du presse-papiers** (0% de conservation d'historique, capture exclusive des URL HTTP/HTTPS).
-- [x] **Interface React 19 néo-futuriste** avec Tailwind CSS, Framer Motion, visualiseur de segments interactif (`#01` à `#64`) et jauges de vitesse en temps réel.
-- [x] **Suite complète de tests automatisés** :
-  - 15 tests unitaires Rust validés.
-  - 2 tests d'intégration et benchmarks reproductibles (1..64 flux et reprise après interruption).
-  - 6 tests unitaires Frontend (Vitest).
+| Symbole | Signification |
+| :--- | :--- |
+| ✅ | Complété |
+| 🔄 | En cours |
+| 📅 | Planifié |
+| 🔭 | Vision / dépend des versions précédentes |
+| 🟢 | Méthode stable (API officielle ou lien direct) |
+| 🟡 | Méthode moyenne (lecture de page, peut casser) |
+| 🔴 | Méthode fragile (anti-bot, jetons dynamiques, changements fréquents) |
 
 ---
 
-### ✅ Version 1.1 — Planification, Résilience & Automatisation
-> *Statut : 100% Complété & Validé en Production*
+## 📌 1. Synthèse des versions
 
-- [x] **Planificateur horaire (Scheduler)** :
-  - Définir des plages horaires dédiées au téléchargement (ex: heures creuses 02h00 - 06h00).
-  - Indicateur visuel `🌙 Nuit` en direct dans la barre supérieure.
-- [x] **Régulateur de bande passante non-bloquant (`global_speed_limit_bytes`)** :
-  - Limite globale asynchrone sans bloquer les boucles Tokio.
-  - Badge de vitesse max active dans la Topbar.
-- [x] **Catégorisation automatique et sous-dossiers dynamiques** :
-  - Détection automatique par extension (`Archives/`, `Videos/`, `Music/`, `Documents/`, `Programs/`, `Others/`).
-- [x] **Résilience avancée aux erreurs réseau & HTTP 403 Forbidden** :
-  - User-Agent officiel de navigateur Chrome 131 et en-têtes réalistes (`Accept`, `Accept-Language`, `Accept-Encoding: identity`).
-  - Détection et basculement automatique en flux unique continu (1 flux) si le serveur distant bloque les requêtes multi-flux.
-  - Bouton direct **`⚡ Réessayer en 1 flux`** sur la carte en erreur.
-  - Modal **`🔗 Actualiser l'URL du lien`** pour renouveler les liens temporaires expirés sans perdre les gigaoctets déjà téléchargés.
-- [x] **Actions groupées (Batch Actions)** :
-  - `▶ Démarrer tout`, `⏸ Pause tout`, `🗑 Nettoyer terminés` avec volume de données transféré.
-- [x] **Actions post-téléchargement configurables** :
-  - Mettre l'ordinateur en veille (`sleep`) ou l'éteindre (`shutdown`) automatiquement à la fin de tous les téléchargements.
-  - Notification système native à la fin du téléchargement.
-  - Chime audio néo-futuriste synthétisé via la Web Audio API (zéro dépendance externe).
-- [x] **Diagnostic et vérificateur en direct du Port 9654** :
-  - Voyant vert temps réel dans la barre supérieure.
-  - Modal de diagnostic réseau avec latence en ms et test PowerShell.
+| Version | Statut | Thématique principale | Date cible (indicative) | Risque |
+| :--- | :--- | :--- | :--- | :--- |
+| **v1.0** | ✅ | Moteur Rust haute performance, UI React | Octobre 2026 | Faible |
+| **v1.1** | ✅ | Planificateur, résilience 403, actions post-téléchargement | Octobre 2026 | Faible |
+| **v1.2** | ✅ | Import/export en masse, Google Drive, interception native | Octobre 2026 | Moyen |
+| **v1.3** | ✅ | Streaming HLS/DASH, SwissTransfer, stores officiels | Octobre 2026 | Moyen |
+| **v1.4** | ✅ | BitTorrent hybride & P2P (Bencode, Magnet, WebSeeds) | Octobre 2026 | **Élevé** |
+| **v1.5** | ✅ | Multi-miroirs, Metalink RFC 5854, **trait `Resolver`**, débrideurs | Octobre 2026 | Moyen |
+| **v1.6** | 📅 | Hébergeurs « simples » : liens directs et API publiques | T1 2027 | Faible |
+| **v1.7** | 📅 | Hébergeurs à attente/captcha : 1fichier, Rapidgator, Turbobit… + comptes premium | T2 2027 | **Élevé** |
+| **v1.8** | 📅 | Hébergeurs chiffrés et à jetons dynamiques : Mega, GoFile, dossiers | T2 2027 | **Élevé** |
+| **v1.9** | 📅 | Fondations réseau & sécurité : proxy, cookies, file avancée, noms de fichiers | T3 2027 | Faible |
+| **v1.10** | 📅 | Cœur découplé, API aria2 JSON-RPC, mises à jour signées | T3 2027 | Moyen |
+| **v1.11** | 📅 | WebUI distante, mode daemon, Docker, webhooks | T4 2027 | Moyen |
+| **v1.12** | 📅 | Extracteur d'archives sécurisé + scan antivirus local | T4 2027 | Moyen |
+| **v1.13** | 📅 | yt-dlp, HLS chiffré, preview pendant le téléchargement | T1 2028 | Moyen |
+| **v1.14** | 🔭 | Performance adaptative (work stealing, AIMD) + règles de résolveurs signées | T2 2028 | Moyen |
+| **v1.15** | 🔭 | Plugins WASM, i18n, distribution (winget/Homebrew/Flatpak), candidat v2.0 | T3 2028 | Moyen |
 
----
+### Où sont passées les anciennes fonctionnalités ?
 
-### ✅ Version 1.2 — Résolution Cloud, Anti-50 Ko & Import/Export en Masse
-> *Statut : 100% Complété & Opérationnel*
-
-- [x] **Résolveur natif Google Drive & Safeguard Anti-50 Ko** :
-  - Extraction automatique des identifiants Google Drive (`drive.google.com/file/d/` et `id=...`).
-  - Détection et contournement des pages d'avertissement antivirus Google Drive (> 100 Mo) avec extraction du jeton de sécurité `confirm=xxx`.
-  - Safeguard anti-50 Ko : détection préalable du Content-Type `text/html` pour alerter l'utilisateur et empêcher la corruption de fichier.
-  - Raccourci de conversion en 1 clic dans le formulaire d'ajout.
-  - Convertisseur et testeur interactif Google Drive intégré dans l'onglet Guide Dédié (Onglet 8).
-- [x] **Interception automatique native des téléchargements (`chrome.downloads`)** :
-  - Interception des flux du navigateur sans boucle infinie : annulation du téléchargement lent du navigateur et transmission immédiate à HDM avec en-têtes et cookies de session.
-  - Option configurable dans l'extension du navigateur (`hdm_auto_intercept`).
-- [x] **Importation de liens en masse (Batch URL Importer)** :
-  - Ajout de 1 à 100+ liens simultanément par copier-coller ou glisser-déposer de fichier `.txt` / `.json`.
-  - Configuration granulaire du nombre de flux et démarrage automatique par lot.
-- [x] **Exportation de la file d'attente (Sauvegarde)** :
-  - Exportation complète en format JSON avec métadonnées de reprise.
-  - Copie 1-clic de toutes les URLs de la liste.
-- [x] **Extension de navigateur prête à l'emploi (`browser-extension/`)** :
-  - Extension Manifest V3 avec popup diagnostic, capture clic droit, annulation du téléchargement navigateur et envoi du `Referer`.
-- [x] **Guide complet dédié Google Drive & Hébergeurs (Onglet 8 de l'application)** :
-  - Explication du piège des 50 Ko, des 3 méthodes de téléchargement et outil de test en direct.
+| Ancienne idée | Nouvelle place |
+| :--- | :--- |
+| WebUI, Daemon, Docker, Webhooks (ancienne v1.6) | **v1.11** (après le découplage du cœur en v1.10) |
+| Auto-extracteur (ancienne v1.7) | **v1.12** |
+| Preview streaming (ancienne v1.8) | **v1.13** |
+| « IA prédictive / ML heuristique » (ancienne v1.8) | **v1.14**, renommée _Performance adaptative_ (c'est du contrôle de congestion, pas du ML) |
+| Score anti-malware (ancienne v1.8) | **v1.12**, remplacé par un vrai scan antivirus local |
 
 ---
 
-### ✅ Version 1.3 — Streaming Multimédia, SwissTransfer & Publication Stores
-> *Statut : 100% Complété & Validé*
+## 🧭 2. Principes directeurs et non-objectifs
 
-- [x] **Moteur de streaming multimédia HLS (`.m3u8`)** :
-  - Détection automatique des playlists de streaming Apple HLS (`application/vnd.apple.mpegurl` et `.m3u8`).
-  - Parseur de playlists M3U8 Master et Media : extraction ordonnée de tous les segments vidéo `.ts`.
-  - Résolution des URLs relatives et calcul précis de la durée de flux.
-- [x] **Support des flux fractionnés DASH (`.mpd`)** :
-  - Détection du type MIME `application/dash+xml` et extension `.mpd`.
-  - Parseur XML des `<SegmentTemplate>`, `<SegmentURL>`, `<BaseURL>` et URL d'initialisation (`init.mp4`).
-  - Déduction automatique du fichier cible unifié `.mp4`.
-- [x] **Résolveurs natifs SwissTransfer & FileMirage** :
-  - Support natif des liens `swisstransfer.com/d/UUID` via l'API Infomaniak pour récupérer le lien direct sans charger la SPA.
-  - Résolution automatique des miroirs FileMirage (`filemirage.com`).
-  - Injection automatique de l'en-tête `Referer` par domaine pour contourner les protections anti-hotlinking et erreurs 403.
-- [x] **Support des protocoles distants supplémentaires** :
-  - Validation et gestion des schémas `ftp://` et `webdav://` (normalisation HTTPS sécurisée).
-- [x] **Publication sur les Stores Officiels (Chrome Web Store, Firefox Add-ons & Edge)** :
-  - Script automatisé de packaging multi-plateformes (`npm run build:extension`).
-  - Génération des archives de distribution `hyper-dm-extension-chrome-edge-v1.3.0.zip` et `hyper-dm-extension-firefox-v1.3.0.zip` (avec ID Gecko dédié).
+### Principes
+
+1. **Un résolveur = un petit module isolé** avec ses tests. Quand un site casse, on corrige un fichier, pas le moteur.
+2. **Honnêteté du statut.** Une case n'est cochée que si c'est testé sur le vrai service (ou sur un faux serveur fidèle).
+3. **Vie privée par défaut.** Aucune télémétrie. Les clés API et mots de passe vont dans le trousseau du système (Windows Credential Manager, macOS Keychain, Secret Service sous Linux), jamais en clair dans SQLite ni dans les logs.
+4. **L'utilisateur reste dans la boucle** pour tout ce qui est captcha, connexion ou attente imposée par un site.
+5. **Critères mesurables.** Chaque version définit comment on sait qu'elle est réussie.
+
+### Non-objectifs (ce que HDM ne fera pas)
+
+- ❌ **Contourner ou résoudre automatiquement les captchas** (services de résolution, IA de vision). C'est contraire aux conditions des sites et c'est une course perdue d'avance. HDM utilise un **mode assisté** : l'utilisateur résout le captcha lui-même, HDM récupère ensuite le lien.
+- ❌ **« Sauter » les temporisations des hébergeurs gratuits.** La plupart du temps, le jeton de téléchargement n'est délivré par le serveur qu'_après_ l'attente : il n'y a rien à contourner. HDM affiche un compte à rebours.
+- ❌ **Partager ou mutualiser des comptes premium.**
+- ❌ **Contourner des DRM** (Widevine, PlayReady, FairPlay).
+- ❌ **Terabox et services similaires** : protections anti-bot très agressives, jetons liés à l'application, aucune méthode stable ni propre.
+- ❌ **Hébergeurs fermés** (Zippyshare, Uploaded.net, Uptobox ont fermé ou restreint leur service) : on ne maintient pas de code mort.
 
 ---
 
-### ✅ Version 1.4 — Moteur Hybride BitTorrent & P2P
-> *Statut : 100% Complété & Testé (30 Tests Unitaires + 2 Benchmarks)*
+## 🎓 3. Comprendre comment fonctionne un hébergeur
 
-- [x] **Module BitTorrent natif en Rust (`torrent.rs`)** :
-  - Parseur Bencode sans allocation inutile (`parse_bencode`).
-  - Prise en charge universelle des liens `magnet:?xt=urn:btih:...` (BTIH 40-hex et 32-Base32 standard BEP 0009).
-  - Découpage et extraction du dictionnaire `info` brut avec calcul SHA-1 d'intégrité de l'info-hash.
-  - Analyseur complet de fichiers `.torrent` mono-fichier et multi-fichiers.
-- [x] **Téléchargement Hybride HTTP + P2P (WebSeeds BEP 19)** :
-  - Extraction et prise en charge des miroirs WebSeeds (`ws` et `url-list`) pour combiner la bande passante HTTP et l'essaim P2P.
-  - Surveillance en direct des pairs (peers) et des sources (seeds), indicateurs de vitesse montante (upload) et calcul de ratio.
-- [x] **Sélection granulaire des fichiers dans les torrents** :
-  - Visualiseur de contenu de torrent avec liste détaillée de tous les fichiers, arborescence et tailles individuelles.
-  - Bouton direct « Charger un fichier .torrent » avec analyse automatique dans le formulaire d'ajout.
-- [x] **Guide complet BitTorrent & P2P Zéro Bloatware (Onglet 9)** :
-  - Documentation exhaustive sur le protocole P2P décentralisé, les liens magnet et la supériorité de l'architecture Rust sans adware ni mineur par rapport aux clients torrent commerciaux.
+### 3.1 Lien de page ≠ lien direct
 
----
+Quand vous copiez un lien comme `https://1fichier.com/?abcd1234efgh5678ijkl`, **ce n'est pas le fichier**. C'est une **page web** (HTML) qui contient un bouton « Télécharger ». Le vrai fichier se trouve à une autre adresse, le **lien direct**, souvent temporaire.
 
-### ✅ Version 1.5 — Multi-Miroirs (Metalink) & Connecteurs Débrideurs
-> *Statut : 100% Complété & Testé (32 Tests Unitaires + 2 Benchmarks)*
+```
+Lien de page (ce que l'utilisateur colle)        Lien direct (ce que le moteur télécharge)
+https://hébergeur.com/?abcd...        ───►       https://serveur42.hébergeur.com/dl/xyz/fichier.zip?token=...
+        (HTML, ~50 Ko)                                    (le vrai fichier, 12 Go)
+```
 
-- [x] **Moteur Multi-Miroirs (Multi-Source Parallel Fetching)** :
-  - Permettre d'associer de 2 à 16 URLs miroirs alternatives pour le même fichier binaire.
-  - Répartition dynamique des segments de téléchargement à travers les différents serveurs miroirs pour contourner les plafonds de bande passante par serveur.
-  - Basculement instantané (Mirror Failover) : si un miroir renvoie une erreur HTTP 429, 403 ou 5xx, le segment est réassigné à chaud à un miroir sain sans perte d'octets.
-  - Parseur de fichiers `.metalink` (spécifications XML Metalink v3 & v4 RFC 5854) avec extraction des miroirs prioritaires et empreintes de contrôle.
-- [x] **Connecteurs Débrideurs & Multi-Hébergeurs** :
-  - Intégration transparente avec les services de débridage premium (**Real-Debrid**, **AllDebrid**, **Premiumize**).
-  - Détection automatique des liens hébergeurs bridés (1fichier, Rapidgator, Turbobit, Mega, Uploaded).
-  - Résolution et débridage en 1 clic via clé API sécurisée stockée localement dans HDM.
-  - Formulaire d'ajout enrichi avec zone de saisie pour miroirs redondants et importation de fichiers `.metalink`.
+C'est exactement le **piège des 50 Ko** de la v1.2 : si on télécharge le lien de page, on obtient un petit fichier HTML au lieu du fichier. Le travail d'un **résolveur** est de passer du lien de page au lien direct.
+
+### 3.2 Les 9 familles de méthodes
+
+| Famille | Principe | Exemples | Stabilité | Flux max typique |
+| :--- | :--- | :--- | :---: | :--- |
+| **A. Lien direct** | Rien à résoudre, l'URL _est_ le fichier | GitHub Releases, archive.org, serveurs web classiques | 🟢 | 16 à 64 |
+| **B. Transformation d'URL** | On modifie l'URL par une règle simple | Dropbox (`dl=1`), Pixeldrain, Google Drive (v1.2), Nextcloud (`/download`) | 🟢 | 8 à 16 |
+| **C. API publique officielle** | On interroge une API documentée qui renvoie le lien | Yandex Disk, pCloud, OneDrive, Hugging Face | 🟢 | 8 à 16 |
+| **D. Lecture de la page** | On télécharge la page HTML et on extrait le lien | MediaFire, SourceForge | 🟡 | 8 à 16 |
+| **E. Attente + captcha (mode assisté)** | Le site impose attente/captcha, l'utilisateur les passe | 1fichier, Rapidgator, Turbobit, hébergeurs « XFileSharing » en gratuit | 🔴 | **1** (gratuit) |
+| **F. Compte premium / clé API** | Le service fournit une API authentifiée | 1fichier, Rapidgator, Nitroflare en premium | 🟢/🟡 | 4 à 16 (selon l'offre) |
+| **G. Chiffrement côté client** | Le fichier est chiffré, la clé est dans le lien | Mega | 🟡 | 4 à 8 |
+| **H. Débrideurs** | Un service tiers télécharge pour vous et renvoie un lien rapide | Real-Debrid, AllDebrid, Premiumize | 🟢 | 8 à 16 |
+| **I. Jeton éphémère** | Il faut d'abord obtenir un jeton (compte invité), puis appeler l'API | GoFile, WeTransfer | 🔴/🟡 | 4 à 8 |
 
 ---
 
-### 📅 Version 1.6 — WebUI Distante, Mode Daemon & Synchronisation NAS/Docker
-> *Objectif : Piloter HDM sur un serveur personnel, NAS (Synology, QNAP, TrueNAS) ou seedbox depuis n'importe quel appareil.*
+## 🏗️ 4. Architecture des résolveurs (implémentée en v1.5)
 
-- [ ] **WebUI Réactive embarquée** :
-  - Serveur web HTTP léger intégré pour accéder à l'interface HDM depuis un smartphone, tablette ou autre ordinateur sur le réseau local.
-  - Authentification par mot de passe ou jeton sécurisé, support HTTPS avec certificats auto-générés ou Let's Encrypt.
-- [ ] **Mode Daemon / Headless & Conteneur Docker Officiel** :
-  - Exécution en arrière-plan sans interface graphique (CLI `hdm daemon`) pour Linux et serveurs sans écran.
-  - Image Docker officielle multi-architectures (`amd64`, `arm64` pour Raspberry Pi).
-- [ ] **Notifications Push et Webhooks** :
-  - Envoi automatique de notifications de fin de téléchargement via **Discord Webhooks**, **Telegram Bot**, ou notifications push mobiles (Ntfy / Gotify).
-
----
-
-### 📦 Version 1.7 — Auto-Extracteur Intelligent & Gestionnaire d'Archives
-> *Objectif : Décompresser et préparer automatiquement les fichiers immédiatement après leur téléchargement sans intervention manuelle.*
-
-- [ ] **Décompression automatique post-téléchargement** :
-  - Moteur d'extraction natif pour archives `.zip`, `.rar` (RAR5), `.7z`, `.tar.gz`, `.tar.xz`, `.iso`.
-  - Détection et recomposition automatique des archives multi-parties fractionnées (`.part01.rar`, `.z01`, `.001`).
-- [ ] **Trousseau sécurisé de mots de passe pour archives** :
-  - Mémorisation locale sécurisée des mots de passe d'archives fréquents.
-  - Test automatique des mots de passe connus lors de la détection d'une archive chiffrée.
-- [ ] **Nettoyage automatique configurable** :
-  - Option de suppression automatique des fichiers d'archives `.rar`/`.zip` après extraction réussie et vérification d'intégrité, libérant immédiatement l'espace disque.
+```
+src-tauri/src/engine/resolvers/
+├── mod.rs            # Registre ResolverRegistry + normalisation d'URL (alias de domaines)
+├── traits.rs         # Resolver, DirectLink, Resolution, UserAction, ResolveError
+├── direct.rs         # Famille A : liens directs HTTP/HTTPS/FTP
+├── gdrive.rs         # Famille B : Google Drive
+├── swisstransfer.rs  # Famille B/C : Infomaniak SwissTransfer
+├── filemirage.rs     # Famille D : FileMirage avec injection Referer
+└── debrid.rs         # Famille H : Débrideurs (Real-Debrid, AllDebrid, Premiumize)
+```
 
 ---
 
-### 🧠 Version 1.8 — IA Prédictive & Optimisation Réseau Adaptative
-> *Objectif : Exploiter des algorithmes heuristiques et d'IA locale pour maximiser les débits et l'expérience utilisateur.*
+## 🗃️ 5. Catalogue des hébergeurs
 
-- [ ] **Preview & Streaming vidéo pendant le téléchargement** :
-  - Priorisation séquentielle intelligente des segments initiaux et finaux (`moov atom` pour MP4, header pour MKV) permettant de prévisualiser une vidéo pendant son téléchargement.
-- [ ] **Régulateur adaptatif de bande passante par Machine Learning heuristique** :
-  - Analyse continue de la gigue (jitter), de la latence RTT et de la perte de paquets pour ajuster dynamiquement la taille des buffers de flux sans saturer la connexion Internet du domicile.
-- [ ] **Score de réputation et détection intelligente anti-malware** :
-  - Analyse heuristique des extensions trompeuses (ex: `document.pdf.exe`) et vérification automatique des réputations d'URL.
+| Hébergeur | Famille | Gratuit | Premium / compte | Stabilité | Version |
+| :--- | :---: | :--- | :--- | :---: | :---: |
+| GitHub Releases, archive.org | A | Direct | — | 🟢 | v1.6 |
+| Dropbox | B | Direct (`dl=1`) | — | 🟢 | v1.6 |
+| Pixeldrain | B | API de fichier | Clé API optionnelle | 🟢 | v1.6 |
+| Nextcloud / ownCloud | B | `/download` | Mot de passe de partage | 🟢 | v1.6 |
+| OneDrive | C | API de partages | — | 🟢 | v1.6 |
+| Yandex Disk | C | API publique | — | 🟢 | v1.6 |
+| pCloud | C | API de liens publics | — | 🟢 | v1.6 |
+| Hugging Face | C | Redirection + jeton | Jeton pour dépôts restreints | 🟢 | v1.6 |
+| SourceForge | D | Redirection miroir | — | 🟡 | v1.6 |
+| MediaFire | D | Lecture de page | — | 🟡 | v1.6 |
+| **1fichier** | E / F | Attente + 1 flux | **API officielle** | 🔴 / 🟢 | **v1.7** |
+| **Rapidgator** | E / F | Attente + captcha | **API (session)** | 🔴 / 🟡 | **v1.7** |
+| **Turbobit** | E / F | Attente + captcha | Cookie de session | 🔴 / 🟡 | **v1.7** |
+| **Nitroflare** | E / F | Attente + captcha | API | 🔴 / 🟡 | **v1.7** |
+| **XFileSharing (DDownload, Katfile…)** | E / F | Formulaire + attente + captcha | Cookie de session | 🔴 / 🟡 | **v1.7** |
+| **Mega** | G | Quota de transfert | Compte Pro | 🟡 | **v1.8** |
+| **GoFile** | I | Jeton invité | Compte | 🔴 | **v1.8** |
+| **WeTransfer** | I | Jeton de lien | — | 🟡 | **v1.8** |
+| **Real-Debrid / AllDebrid / Premiumize** | H | — | Abonnement | 🟢 | ✅ **v1.5** |
+| **Google Drive, SwissTransfer, FileMirage** | B/C/D | Résolution automatique | — | 🟢/🟡 | ✅ **v1.2/v1.3/v1.5** |
+
+---
+
+## 🚀 6. Détail des jalons
+
+### ✅ v1.0 — Moteur Rust Haute Performance & Architecture Néo-Futuriste
+- [x] Moteur tokio/reqwest, 1–64 flux parallèles sans chevauchement.
+- [x] Écriture directe sur disque (`write_all_at` / `seek_write`).
+- [x] Checkpoints SQLite durables en mode WAL.
+- [x] Vérification SHA-256 en streaming.
+- [x] Serveur local loopback `127.0.0.1:9654` avec jeton Bearer.
+
+### ✅ v1.1 — Planificateur, Résilience 403 & Actions Post-Téléchargement
+- [x] Planificateur horaire heures creuses.
+- [x] Régulateur de bande passante non-bloquant.
+- [x] Catégorisation automatique par sous-dossiers.
+- [x] Actions post-téléchargement (veille, arrêt, notification sonore).
+
+### ✅ v1.2 — Import/Export en Masse & Anti-50 Ko
+- [x] Résolveur Google Drive anti-50 Ko.
+- [x] Import/Export TXT/JSON d'URLs en masse.
+- [x] Diagnostic visuel du port 9654.
+
+### ✅ v1.3 — Streaming HLS/DASH & Extensions Officielles
+- [x] Téléchargement et assemblage de flux HLS (`.m3u8`) et DASH (`.mpd`).
+- [x] Résolveurs d'en-têtes et Referer (SwissTransfer, FileMirage).
+- [x] Packaging officiel pour Chrome Web Store et Firefox Add-ons.
+
+### ✅ v1.4 — Moteur Hybride BitTorrent & P2P
+- [x] Parseur Bencode sans allocation inutile (`parse_bencode`).
+- [x] Prise en charge des liens `magnet:?xt=urn:btih:...` (BTIH hex et Base32).
+- [x] WebSeeds BEP 19 (téléchargement combiné HTTP + P2P).
+- [x] Inspection granulaire de l'arborescence des fichiers torrents.
+
+### ✅ v1.5 — Multi-Miroirs, Metalink RFC 5854, Trait `Resolver` & Débrideurs
+- [x] **Trait `Resolver` & Registre modulaire** (`src-tauri/src/engine/resolvers/`).
+- [x] **Table d'alias de domaines** (`rg.to` -> `rapidgator.net`, `turb.to` -> `turbobit.net`, etc.).
+- [x] **Moteur Multi-Miroirs** : distribution round-robin des segments par miroir.
+- [x] **Parseur Metalink XML RFC 5854** (v3 et v4) avec import automatique dans l'interface.
+- [x] **Connecteurs Débrideurs** : Real-Debrid, AllDebrid, Premiumize avec débridage en 1 clic.
+- [x] **Sécurité des clés API** : stockage et masquage dans l'interface et les paramètres.
+
+---
+
+### 📅 v1.6 — Hébergeurs « simples » : liens directs et API publiques (T1 2027)
+- [ ] Résolveurs Dropbox (`dl=1`), Pixeldrain (API), Nextcloud/ownCloud (`/download`).
+- [ ] Résolveurs OneDrive (API shares), Yandex Disk (API publique), pCloud (API).
+- [ ] Résolveurs Hugging Face (CDN/Bearer), SourceForge (miroirs), MediaFire (sélecteurs CSS).
+- [ ] Badge « Résolu par : nom » sur les cartes de téléchargement.
+- [ ] Sélecteur de fichiers pour les dossiers partagés.
+
+### 📅 v1.7 — Hébergeurs à attente/captcha & comptes premium (T2 2027)
+- [ ] Mode assisté : ouverture de la page, compte à rebours, interception automatique par l'extension.
+- [ ] Résolveurs premium par API : 1fichier, Rapidgator, Nitroflare.
+- [ ] Résolveur générique XFileSharing (DDownload, Katfile, Filejoker) avec table de domaines.
+- [ ] Gestion des sessions et trousseau de clés sécurisé.
+- [ ] Respect strict des plafonds (`max_connections = 1` en gratuit).
+
+### 📅 v1.8 — Hébergeurs chiffrés et à jetons : Mega, GoFile, WeTransfer (T2 2027)
+- [ ] Déchiffrement AES-128-CTR à la volée pendant le téléchargement parallèle pour Mega.
+- [ ] Résolveur GoFile avec gestion des jetons invités.
+- [ ] Résolveur WeTransfer avec jetons éphémères.
+- [ ] Gestion des quotas Mega avec message explicite.
+
+### 📅 v1.9 — Fondations réseau & sécurité (T3 2027)
+- [ ] Support des proxys HTTP / SOCKS5 et DNS-over-HTTPS.
+- [ ] Import de cookies Netscape (`cookies.txt`).
+- [ ] File d'attente avancée : priorités, limites de bande passante par téléchargement.
+- [ ] Assainissement strict des noms de fichiers (`sanitize_filename` étendu) et vérification d'espace disque avant allocation.
+
+### 📅 v1.10 — Cœur découplé, API aria2, mises à jour signées (T3 2027)
+- [ ] Workspace Cargo séparé (`hdm-core`, `hdm-cli`, `hdm-daemon`, `src-tauri`).
+- [ ] Serveur JSON-RPC compatible aria2 (`aria2.addUri`, `aria2.tellStatus`...).
+- [ ] Mises à jour automatiques signées (minisign / Ed25519).
+
+### 📅 v1.11 — WebUI distante, mode Daemon, Docker, Webhooks (T4 2027)
+- [ ] WebUI accessible à distance sur le réseau local via navigateur mobile ou desktop.
+- [ ] Mode daemon headless pour NAS (Synology, QNAP, TrueNAS) et serveurs Linux.
+- [ ] Image Docker officielle multi-architectures (`amd64`, `arm64`).
+- [ ] Notifications webhook Discord, Telegram, Ntfy, Gotify.
+
+### 📅 v1.12 — Extracteur d'archives sécurisé & scan antivirus (T4 2027)
+- [ ] Décompression automatique (.zip, .rar RAR5, .7z, .tar.gz, .iso).
+- [ ] Protection stricte contre le Zip-Slip et les Zip-Bombs.
+- [ ] Détection et fusion automatique des archives multi-parties (.part01.rar, .z01, .001).
+- [ ] Scan antivirus local (Windows Defender `MpCmdRun.exe`, ClamAV).
+
+### 📅 v1.13 — yt-dlp, HLS chiffré, preview pendant le téléchargement (T1 2028)
+- [ ] Intégration sidecar yt-dlp pour flux vidéo avec fusion ffmpeg (`-c copy`).
+- [ ] Déchiffrement HLS AES-128-CBC.
+- [ ] Preview vidéo en cours de téléchargement (priorisation du `moov atom` MP4).
+
+### 🔭 v1.14 — Performance adaptative & règles de résolveurs signées (T2 2028)
+- [ ] Work stealing : division dynamique des morceaux restants entre flux rapides.
+- [ ] Régulation adaptative AIMD du nombre de flux selon la congestion réseau.
+- [ ] Mode endgame : duplication des derniers octets pour éliminer la traîne.
+- [ ] Règles déclaratives signées Ed25519 téléchargeables à chaud sans republier l'app.
+
+### 🔭 v1.15 — Plugins, internationalisation, distribution, candidat v2.0 (T3 2028)
+- [ ] Plugins WASM sandboxed avec Wasmtime.
+- [ ] Internationalisation multilingue (FR/EN).
+- [ ] Packaging officiel Windows (winget, Scoop), macOS (Homebrew), Linux (Flatpak, AppImage).
+- [ ] API stable v2.0.
