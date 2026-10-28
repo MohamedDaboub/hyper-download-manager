@@ -20,6 +20,27 @@ export function formatSpeed(bytesPerSec: number): string {
   return `${formatBytes(bytesPerSec)}/s`;
 }
 
+/**
+ * Formats speed in bytes per minute: e.g. "870,00 Mo/min"
+ * (calculates speed per minute: bytesPerSec * 60)
+ */
+export function formatSpeedPerMin(bytesPerSec: number): string {
+  if (!bytesPerSec || bytesPerSec <= 0) return '0 o/min';
+  const bytesPerMin = bytesPerSec * 60;
+  return `${formatBytes(bytesPerMin)}/min`;
+}
+
+/**
+ * Formats dual speed in both seconds and minutes:
+ * e.g. "14,50 Mo/s • 870,00 Mo/min"
+ */
+export function formatDualSpeed(bytesPerSec: number, separator = ' • '): string {
+  if (!bytesPerSec || bytesPerSec <= 0) return '0 o/s';
+  const sec = formatSpeed(bytesPerSec);
+  const min = formatSpeedPerMin(bytesPerSec);
+  return `${sec}${separator}${min}`;
+}
+
 export function formatDuration(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || !isFinite(seconds) || seconds <= 0) {
     return 'Calcul en cours';

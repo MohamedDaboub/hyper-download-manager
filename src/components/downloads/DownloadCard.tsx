@@ -29,6 +29,7 @@ import {
   formatDuration,
   formatPercentage,
   formatSpeed,
+  formatSpeedPerMin,
   getDomainFromUrl,
   getStatusText,
 } from '../../lib/formatters';
@@ -235,11 +236,19 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
 
         <div className="flex items-center gap-2 text-right">
           {isDownloading ? (
-            <>
-              <span className="text-cyan-300 font-semibold">{formatSpeed(item.speed)}</span>
+            <div className="flex items-center gap-2">
+              <div
+                className="flex items-center gap-1.5"
+                title={`Débit instantané : ${formatSpeed(item.speed)} • Débit par minute : ${formatSpeedPerMin(item.speed)}`}
+              >
+                <span className="text-cyan-300 font-semibold">{formatSpeed(item.speed)}</span>
+                <span className="text-purple-300/80 text-[11px] font-mono">
+                  ({formatSpeedPerMin(item.speed)})
+                </span>
+              </div>
               <span className="text-slate-500">·</span>
               <span className="text-slate-400">{formatDuration(item.eta_seconds)}</span>
-            </>
+            </div>
           ) : (
             <span
               className={`px-2 py-0.5 rounded text-[11px] font-semibold ${

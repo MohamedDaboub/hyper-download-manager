@@ -17,16 +17,73 @@ import {
   Folder,
   RefreshCw,
   ExternalLink,
+  CloudDownload,
+  Sparkles,
+  Key,
 } from 'lucide-react';
 import { formatBytes } from '../../lib/formatters';
+import { apiAnalyzeUrl } from '../../lib/tauri';
 
 export const ExplanationPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<
-    'pipeline' | 'segmentation' | 'disk' | 'resumption' | 'sha256' | 'security' | 'browser_guide'
+    'pipeline' | 'segmentation' | 'disk' | 'resumption' | 'sha256' | 'security' | 'browser_guide' | 'cloud_guide'
   >('pipeline');
 
   const [selectedBrowser, setSelectedBrowser] = useState<'chrome' | 'edge' | 'firefox'>('chrome');
   const [pathCopied, setPathCopied] = useState(false);
+
+  // Interactive Google Drive Converter state
+  const [driveInputUrl, setDriveInputUrl] = useState('');
+  const [driveConvertedResult, setDriveConvertedResult] = useState<{ id: string; directUrl: string } | null>(null);
+  const [driveCopied, setDriveCopied] = useState(false);
+  const [driveTesting, setDriveTesting] = useState(false);
+  const [driveTestStatus, setDriveTestStatus] = useState<string | null>(null);
+
+  const handleConvertDrive = (input: string) => {
+    setDriveInputUrl(input);
+    setDriveTestStatus(null);
+    try {
+      const u = new URL(input.trim());
+      let id: string | null = null;
+      if (
+        u.hostname.includes('drive.google.com') ||
+        u.hostname.includes('docs.google.com') ||
+        u.hostname.includes('drive.usercontent.google.com')
+      ) {
+        const match = u.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+        if (match && match[1]) id = match[1];
+        if (!id) {
+          id = u.searchParams.get('id');
+        }
+      }
+      if (id) {
+        const directUrl = `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
+        setDriveConvertedResult({ id, directUrl });
+      } else {
+        setDriveConvertedResult(null);
+      }
+    } catch {
+      setDriveConvertedResult(null);
+    }
+  };
+
+  const testDriveConversion = async () => {
+    if (!driveConvertedResult) return;
+    setDriveTesting(true);
+    setDriveTestStatus('Analyse en cours via le moteur Rust...');
+    try {
+      const meta = await apiAnalyzeUrl(driveConvertedResult.directUrl);
+      if (meta.is_html_landing_page) {
+        setDriveTestStatus(`⚠️ Fichier protégé par Google Drive : nécessite confirmation antivirus. Utilisez la méthode 1 (clic sur 'Télécharger quand même').`);
+      } else {
+        setDriveTestStatus(`✅ Résolution réussie ! Fichier : "${meta.file_name}" (${formatBytes(meta.total_size)}) - Multi-flux : ${meta.accepts_ranges ? 'Oui (HTTP 206)' : 'Non'}`);
+      }
+    } catch (err: any) {
+      setDriveTestStatus(`Échec : ${err.message || String(err)}`);
+    } finally {
+      setDriveTesting(false);
+    }
+  };
 
   // Interactive Segment Simulator state
   const [simFileSizeMb, setSimFileSizeMb] = useState<number>(1024); // 1 GB
@@ -111,6 +168,7 @@ export const ExplanationPage: React.FC = () => {
           { id: 'sha256', label: '5. Intégrité Cryptographique', icon: <ShieldCheck className="w-4 h-4" /> },
           { id: 'security', label: '6. Capture Locale & Sécurité', icon: <Radio className="w-4 h-4" /> },
           { id: 'browser_guide', label: '7. Installer sur votre Navigateur', icon: <Globe className="w-4 h-4 text-cyan-400" /> },
+          { id: 'cloud_guide', label: '8. Google Drive & Hébergeurs (Anti-50 Ko)', icon: <CloudDownload className="w-4 h-4 text-purple-400" /> },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -796,6 +854,213 @@ loop {
               <li>Dans les <strong>Paramètres</strong> d'Hyper DM, vérifiez que le <em>Serveur local de capture</em> est activé sur le port 9654.</li>
               <li>Copiez le <strong>Jeton Bearer</strong> depuis les paramètres d'Hyper DM et collez-le dans le popup de l'extension du navigateur en cliquant sur « Enregistrer & Tester ».</li>
             </ul>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 8: GOOGLE DRIVE & CLOUD (ANTI-50 KO) */}
+      {activeTab === 'cloud_guide' && (
+        <div className="space-y-6">
+          {/* Main Hero Card */}
+          <div className="glass-card rounded-2xl p-6 border border-purple-500/30 space-y-4 relative overflow-hidden">
+            <div className="absolute right-0 top-0 bottom-0 w-80 bg-gradient-to-l from-purple-600/10 to-transparent pointer-events-none" />
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <CloudDownload className="w-5 h-5 text-purple-400" />
+              <span>Pourquoi certains téléchargements font 50 Ko au lieu du vrai fichier ?</span>
+            </h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              C'est le piège n°1 des gestionnaires de téléchargement sur le web moderne : lorsque vous faites clic droit sur un bouton de téléchargement ou que vous collez un lien de partage, de nombreux hébergeurs renvoient une <strong>page web HTML d'avertissement (~50 Ko)</strong> et non le fichier binaire !
+            </p>
+
+            {/* Diagnostic Diagram: What happens vs What HDM does */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              <div className="p-4 rounded-xl border border-rose-500/40 bg-rose-950/20 space-y-2">
+                <div className="flex items-center gap-2 text-rose-300 font-bold text-xs">
+                  <AlertTriangle className="w-4 h-4 text-rose-400" />
+                  <span>Le problème classique (Téléchargement de 50 Ko)</span>
+                </div>
+                <p className="text-[11px] text-slate-300 leading-snug">
+                  Sur <strong>Google Drive</strong>, les fichiers supérieurs à 100 Mo ne peuvent pas être scannés automatiquement par l'antivirus de Google. Google affiche alors une page web HTML disant :
+                </p>
+                <div className="p-2 rounded bg-black/40 border border-rose-500/20 text-[10px] font-mono text-rose-200 italic">
+                  « Google Drive ne peut pas analyser ce fichier contre les virus. Souhaitez-vous le télécharger quand même ? »
+                </div>
+                <p className="text-[11px] text-slate-400 leading-snug">
+                  Si un téléchargeur tente de sauvegarder cette URL, le serveur répond avec succès en HTTP 200, mais le contenu est du texte HTML pesant <strong>~50 Ko</strong>. Le fichier téléchargé est donc inutilisable.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl border border-emerald-500/40 bg-emerald-950/20 space-y-2">
+                <div className="flex items-center gap-2 text-emerald-300 font-bold text-xs">
+                  <Sparkles className="w-4 h-4 text-emerald-400" />
+                  <span>La solution Hyper Download Manager</span>
+                </div>
+                <p className="text-[11px] text-slate-300 leading-snug">
+                  Hyper DM intègre une triple protection conçue pour éliminer ce piège :
+                </p>
+                <ul className="text-[11px] text-slate-300 space-y-1.5 list-disc pl-4">
+                  <li><strong>Résolveur natif Google Drive :</strong> Conversion automatique des URLs de partage en requêtes de confirmation directe.</li>
+                  <li><strong>Safeguard Anti-50 Ko :</strong> Détection préalable du Content-Type HTML avec avertissement bloquant immédiat avant l'enregistrement.</li>
+                  <li><strong>Interception de flux du navigateur :</strong> Capture automatique du vrai flux de données lorsque vous cliquez sur « Télécharger quand même ».</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Google Drive Converter Tool */}
+          <div className="glass-card rounded-2xl p-6 border border-cyan-500/30 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-cyan-400" />
+                <span>Convertisseur & Testeur de Liens Google Drive en direct</span>
+              </h3>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                Outil intégré
+              </span>
+            </div>
+            <p className="text-xs text-slate-300">
+              Collez n'importe quelle URL Google Drive ci-dessous (lien de partage, lien d'affichage ou lien de prévisualisation) pour extraire instantanément son identifiant et générer le lien de téléchargement direct :
+            </p>
+
+            <div className="space-y-3">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={driveInputUrl}
+                  onChange={(e) => handleConvertDrive(e.target.value)}
+                  placeholder="https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs/view?usp=sharing"
+                  className="flex-1 glass-input rounded-lg px-3 py-2 text-xs font-mono text-slate-100 placeholder-slate-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleConvertDrive(driveInputUrl)}
+                  className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Résoudre</span>
+                </button>
+              </div>
+
+              {driveConvertedResult && (
+                <div className="p-3.5 rounded-xl bg-slate-900/90 border border-cyan-500/40 space-y-2 animate-in fade-in duration-150">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-400">Identifiant extrait :</span>
+                    <span className="font-mono text-cyan-300 font-bold bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
+                      {driveConvertedResult.id}
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-[11px] text-slate-400">Lien direct généré :</span>
+                    <div className="p-2 rounded bg-slate-950 border border-slate-800 text-[11px] font-mono text-purple-300 break-all select-all flex items-center justify-between gap-2">
+                      <span>{driveConvertedResult.directUrl}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(driveConvertedResult.directUrl);
+                          setDriveCopied(true);
+                          setTimeout(() => setDriveCopied(false), 2000);
+                        }}
+                        className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 flex-shrink-0"
+                        title="Copier le lien"
+                      >
+                        {driveCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 flex items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={driveTesting}
+                      onClick={testDriveConversion}
+                      className="px-3 py-1.5 rounded-lg bg-purple-600/40 hover:bg-purple-600/60 border border-purple-500/40 text-purple-200 text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                    >
+                      {driveTesting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Activity className="w-3.5 h-3.5" />}
+                      <span>Tester avec le moteur Rust HDM</span>
+                    </button>
+                    {driveTestStatus && (
+                      <span className="text-xs text-slate-200 font-medium">
+                        {driveTestStatus}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Step-by-Step Practical Solutions */}
+          <div className="space-y-4">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Key className="w-4 h-4 text-purple-400" />
+              <span>Les 3 Méthodes Infaillibles pour Télécharger sur Google Drive</span>
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Method 1 */}
+              <div className="glass-card rounded-2xl p-5 border border-cyan-500/30 flex flex-col justify-between space-y-3">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-300 flex items-center justify-center font-bold text-xs">1</span>
+                    <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-500/30">
+                      Recommandée
+                    </span>
+                  </div>
+                  <h4 className="text-xs font-bold text-white">Interception Automatique Extension</h4>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    1. Ouvrez le lien Google Drive dans votre navigateur (Chrome / Edge).<br />
+                    2. Cliquez sur le bouton <strong>« Télécharger quand même »</strong>.<br />
+                    3. L'extension HDM intercepte automatiquement le flux avec vos cookies de session et lance le multi-flux haute vitesse dans HDM.
+                  </p>
+                </div>
+                <div className="p-2 rounded bg-cyan-950/30 border border-cyan-500/30 text-[10px] text-cyan-300">
+                  ✓ 100% automatique, aucun copier-coller requis.
+                </div>
+              </div>
+
+              {/* Method 2 */}
+              <div className="glass-card rounded-2xl p-5 border border-purple-500/30 flex flex-col justify-between space-y-3">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="w-6 h-6 rounded-full bg-purple-500/20 text-purple-300 flex items-center justify-center font-bold text-xs">2</span>
+                    <span className="text-[10px] font-semibold text-purple-300 bg-purple-950/40 px-2 py-0.5 rounded-full border border-purple-500/30">
+                      Manuel rapide
+                    </span>
+                  </div>
+                  <h4 className="text-xs font-bold text-white">Clic droit sur le bouton de confirmation</h4>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    1. Sur la page d'avertissement Google Drive, faites un <strong>clic droit</strong> directement sur le bouton <em>« Télécharger quand même »</em>.<br />
+                    2. Choisissez <em>« Copier l'adresse du lien »</em> ou <em>« Télécharger avec Hyper DM »</em>.<br />
+                    3. Cette URL contient le jeton de sécurité <code className="text-purple-300">confirm=xxx</code> et fonctionne directement.
+                  </p>
+                </div>
+                <div className="p-2 rounded bg-purple-950/30 border border-purple-500/30 text-[10px] text-purple-300">
+                  ✓ Contourne l'avertissement immédiatement.
+                </div>
+              </div>
+
+              {/* Method 3 */}
+              <div className="glass-card rounded-2xl p-5 border border-blue-500/30 flex flex-col justify-between space-y-3">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="w-6 h-6 rounded-full bg-blue-500/20 text-blue-300 flex items-center justify-center font-bold text-xs">3</span>
+                    <span className="text-[10px] font-semibold text-blue-300 bg-blue-950/40 px-2 py-0.5 rounded-full border border-blue-500/30">
+                      Autres Hébergeurs
+                    </span>
+                  </div>
+                  <h4 className="text-xs font-bold text-white">MediaFire, 1fichier, WeTransfer</h4>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Pour les hébergeurs avec compte à rebours ou captchas :<br />
+                    1. Patientez sur la page jusqu'à l'affichage du bouton final.<br />
+                    2. Cliquez sur le bouton final : l'extension HDM capture le flux binaire.<br />
+                    3. Si vous copiez le lien, copiez toujours le lien du bouton final, jamais l'URL de la page web !
+                  </p>
+                </div>
+                <div className="p-2 rounded bg-blue-950/30 border border-blue-500/30 text-[10px] text-blue-300">
+                  ✓ Évite de sauvegarder la page de compte à rebours.
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

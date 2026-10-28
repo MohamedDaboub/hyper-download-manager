@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   formatBytes,
   formatSpeed,
+  formatSpeedPerMin,
+  formatDualSpeed,
   formatDuration,
   formatPercentage,
   getDomainFromUrl,
@@ -18,9 +20,13 @@ describe('formatters', () => {
     expect(formatBytes(null)).toBe('Taille inconnue');
   });
 
-  it('formats speeds cleanly', () => {
+  it('formats speeds cleanly in seconds and minutes', () => {
     expect(formatSpeed(0)).toBe('0 o/s');
     expect(formatSpeed(84600000)).toBe('80,68 Mo/s');
+    expect(formatSpeedPerMin(0)).toBe('0 o/min');
+    // 1048576 bytes/s = 1 Mo/s -> * 60 = 60 Mo/min
+    expect(formatSpeedPerMin(1048576)).toBe('60,00 Mo/min');
+    expect(formatDualSpeed(1048576)).toBe('1,00 Mo/s • 60,00 Mo/min');
   });
 
   it('formats durations in human-readable French', () => {

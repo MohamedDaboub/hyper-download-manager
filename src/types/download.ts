@@ -33,6 +33,8 @@ export interface ResourceMetadata {
   etag: string | null;
   last_modified: string | null;
   content_type: string | null;
+  is_html_landing_page?: boolean;
+  warning?: string | null;
 }
 
 export interface DownloadItem {

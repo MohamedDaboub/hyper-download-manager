@@ -103,6 +103,101 @@ pub fn extract_filename_from_content_disposition(value: &str) -> Option<String> 
     None
 }
 
+/// Extracts the Google Drive file ID from various Drive URL formats.
+pub fn extract_google_drive_id(url_str: &str) -> Option<String> {
+    if !url_str.contains("drive.google.com")
+        && !url_str.contains("docs.google.com")
+        && !url_str.contains("drive.usercontent.google.com")
+    {
+        return None;
+    }
+
+    if let Ok(parsed) = Url::parse(url_str) {
+        // 1. Check path: /file/d/{ID}
+        let path = parsed.path();
+        if let Some(pos) = path.find("/file/d/") {
+            let remainder = &path[pos + "/file/d/".len()..];
+            let id = remainder.split('/').next().unwrap_or("").trim();
+            if !id.is_empty() {
+                return Some(id.to_string());
+            }
+        }
+
+        // 2. Check query param `id`
+        for (k, v) in parsed.query_pairs() {
+            if k == "id" && !v.is_empty() {
+                return Some(v.to_string());
+            }
+        }
+    }
+
+    None
+}
+
+/// Tries to resolve a Google Drive URL into a direct download URL,
+/// automatically handling virus scan confirmation warnings for files > 100MB.
+pub async fn resolve_google_drive_url(client: &reqwest::Client, raw_url: &str) -> Option<(String, Option<String>)> {
+    let drive_id = extract_google_drive_id(raw_url)?;
+
+    // Primary direct export URL
+    let direct_url = format!("https://drive.usercontent.google.com/download?id={}&export=download&confirm=t", drive_id);
+
+    // Make a test request to see if Google Drive returns a confirmation page (file > 100MB)
+    if let Ok(res) = client.get(&direct_url).send().await {
+        let status = res.status();
+        let ct = res.headers().get(CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_lowercase();
+        let final_req_url = res.url().to_string();
+
+        if status.is_success() && ct.contains("text/html") {
+            // It's a Google Drive virus scan confirmation page!
+            if let Ok(body) = res.text().await {
+                // Look for confirm token: e.g., name="confirm" value="xxxx" or confirm=xxxx
+                let mut confirm_token: Option<String> = None;
+                if let Some(pos) = body.find("name=\"confirm\" value=\"") {
+                    let rem = &body[pos + "name=\"confirm\" value=\"".len()..];
+                    if let Some(end) = rem.find('"') {
+                        confirm_token = Some(rem[..end].to_string());
+                    }
+                } else if let Some(pos) = body.find("confirm=") {
+                    let rem = &body[pos + "confirm=".len()..];
+                    let token: String = rem.chars().take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '-').collect();
+                    if !token.is_empty() {
+                        confirm_token = Some(token);
+                    }
+                }
+
+                // Look for suggested filename in the confirmation page HTML
+                let mut filename: Option<String> = None;
+                if let Some(pos) = body.find("<span class=\"uc-name-size\">") {
+                    let rem = &body[pos..];
+                    if let Some(a_start) = rem.find('>') {
+                        let inner = &rem[a_start + 1..];
+                        if let Some(a_end) = inner.find('<') {
+                            let name = inner[..a_end].trim();
+                            if !name.is_empty() {
+                                filename = Some(sanitize_filename(name));
+                            }
+                        }
+                    }
+                }
+
+                if let Some(token) = confirm_token {
+                    let confirmed_url = format!(
+                        "https://drive.usercontent.google.com/download?id={}&export=download&confirm={}",
+                        drive_id, token
+                    );
+                    return Some((confirmed_url, filename));
+                }
+            }
+        } else if status.is_success() {
+            // Direct binary download or redirect
+            return Some((final_req_url, None));
+        }
+    }
+
+    Some((direct_url, None))
+}
+
 /// Creates a production-grade reqwest HTTP client with standard browser User-Agent and headers.
 pub fn create_default_client(timeout_secs: u64) -> Result<reqwest::Client, reqwest::Error> {
     let mut default_headers = reqwest::header::HeaderMap::new();
@@ -140,16 +235,29 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
 
     let client = create_default_client(15)?;
 
-    // 1. First attempt: HEAD request
-    let head_result = client.head(validated.as_str()).send().await;
+    let mut target_url = validated.to_string();
+    let mut drive_suggested_filename: Option<String> = None;
 
-    let mut final_url = validated.to_string();
+    // Check if the URL is from Google Drive and try to resolve direct download
+    if extract_google_drive_id(&target_url).is_some() {
+        if let Some((resolved_url, maybe_name)) = resolve_google_drive_url(&client, &target_url).await {
+            target_url = resolved_url;
+            if maybe_name.is_some() {
+                drive_suggested_filename = maybe_name;
+            }
+        }
+    }
+
+    // 1. First attempt: HEAD request
+    let head_result = client.head(target_url.as_str()).send().await;
+
+    let mut final_url = target_url;
     let mut total_size: Option<u64> = None;
     let mut accepts_ranges = false;
     let mut etag: Option<String> = None;
     let mut last_modified: Option<String> = None;
     let mut content_type: Option<String> = None;
-    let mut suggested_filename: Option<String> = None;
+    let mut suggested_filename: Option<String> = drive_suggested_filename;
 
     let mut need_range_probe = true;
 
@@ -169,8 +277,10 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
                 last_modified = Some(lm.to_string());
             }
 
-            if let Some(cd) = res.headers().get(CONTENT_DISPOSITION).and_then(|v| v.to_str().ok()) {
-                suggested_filename = extract_filename_from_content_disposition(cd);
+            if suggested_filename.is_none() {
+                if let Some(cd) = res.headers().get(CONTENT_DISPOSITION).and_then(|v| v.to_str().ok()) {
+                    suggested_filename = extract_filename_from_content_disposition(cd);
+                }
             }
 
             if let Some(ar) = res.headers().get(ACCEPT_RANGES).and_then(|v| v.to_str().ok()) {
@@ -264,6 +374,22 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
         }
     };
 
+    // Anti-50KB Safeguard: Detect if the target is an HTML landing page instead of a real file
+    let is_html = content_type
+        .as_ref()
+        .map(|ct| ct.to_lowercase().contains("text/html"))
+        .unwrap_or(false);
+
+    let is_explicit_html_extension = file_name.ends_with(".html") || file_name.ends_with(".htm");
+
+    let is_html_landing_page = is_html && (!is_explicit_html_extension || total_size.unwrap_or(0) < 500_000);
+
+    let warning = if is_html_landing_page {
+        Some("⚠️ Attention : Cette URL renvoie une page web HTML (~50 Ko) et non le fichier binaire attendu. S'il s'agit d'un lien Google Drive (>100 Mo) ou d'un hébergeur, consultez l'onglet 'Google Drive & Hébergeurs' du guide pour obtenir le lien direct sans passer par la page de confirmation.".to_string())
+    } else {
+        None
+    };
+
     Ok(ResourceMetadata {
         url: raw_url.to_string(),
         final_url,
@@ -273,12 +399,29 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
         etag,
         last_modified,
         content_type,
+        is_html_landing_page,
+        warning,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_extract_google_drive_id() {
+        let u1 = "https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs/view?usp=sharing";
+        assert_eq!(extract_google_drive_id(u1), Some("1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs".to_string()));
+
+        let u2 = "https://drive.google.com/open?id=1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs";
+        assert_eq!(extract_google_drive_id(u2), Some("1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs".to_string()));
+
+        let u3 = "https://docs.google.com/uc?id=1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs&export=download";
+        assert_eq!(extract_google_drive_id(u3), Some("1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs".to_string()));
+
+        let u4 = "https://example.com/file.zip";
+        assert_eq!(extract_google_drive_id(u4), None);
+    }
 
     #[test]
     fn test_validate_url() {

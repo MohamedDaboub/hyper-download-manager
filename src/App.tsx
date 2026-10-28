@@ -207,6 +207,7 @@ export const App: React.FC = () => {
         defaultDir={settings.download_dir}
         defaultStreams={settings.default_streams}
         initialUrl={clipboardPrefillUrl}
+        onOpenGuide={() => setActiveView('guide')}
       />
 
       {/* Settings Modal */}

@@ -10,10 +10,11 @@ Ce document présente la vision stratégique, les jalons de développement et le
 | :--- | :--- | :--- | :--- |
 | **v1.0** | ✅ **Complété** | **Moteur Rust Haute Performance & Architecture Néo-Futuriste** | Octobre 2026 |
 | **v1.1** | ✅ **Complété** | **Planificateur Intelligent, Résilience 403 & Actions Post-Téléchargement** | Octobre 2026 |
-| **v1.2** | 🔄 **En cours** | **Import/Export en Masse, Écosystème Web & Streaming Multimédia** | T1 2027 |
-| **v1.3** | 📅 **Planifié** | **Moteur Hybride BitTorrent & P2P Décentralisé** | T2 2027 |
-| **v1.4** | 📅 **Planifié** | **Téléchargement Multi-Miroirs & Connecteurs Cloud** | T3 2027 |
-| **v1.5** | 🚀 **Vision Future** | **WebUI Distante & Synchronisation Haute Disponibilité** | 2028 |
+| **v1.2** | ✅ **Complété** | **Import/Export en Masse, Résolveur Cloud & Anti-50 Ko, Interception Native** | Octobre 2026 |
+| **v1.3** | 🔄 **En cours** | **Streaming Multimédia (HLS/DASH) & Protocoles Avancés (FTP/SFTP)** | T1 2027 |
+| **v1.4** | 📅 **Planifié** | **Moteur Hybride BitTorrent & P2P Décentralisé** | T2 2027 |
+| **v1.5** | 📅 **Planifié** | **Téléchargement Multi-Miroirs & Connecteurs Cloud Avancés** | T3 2027 |
+| **v1.6** | 🚀 **Vision Future** | **WebUI Distante & Synchronisation Haute Disponibilité** | 2028 |
 
 ---
 
@@ -36,7 +37,7 @@ Ce document présente la vision stratégique, les jalons de développement et le
 - [x] **Surveillance opt-in du presse-papiers** (0% de conservation d'historique, capture exclusive des URL HTTP/HTTPS).
 - [x] **Interface React 19 néo-futuriste** avec Tailwind CSS, Framer Motion, visualiseur de segments interactif (`#01` à `#64`) et jauges de vitesse en temps réel.
 - [x] **Suite complète de tests automatisés** :
-  - 14 tests unitaires Rust validés.
+  - 15 tests unitaires Rust validés.
   - 2 tests d'intégration et benchmarks reproductibles (1..64 flux et reprise après interruption).
   - 6 tests unitaires Frontend (Vitest).
 
@@ -70,9 +71,18 @@ Ce document présente la vision stratégique, les jalons de développement et le
 
 ---
 
-### 🔄 Version 1.2 — Import/Export en Masse & Streaming Multimédia
-> *Statut : En cours de déploiement (50% réalisé)*
+### ✅ Version 1.2 — Résolution Cloud, Anti-50 Ko & Import/Export en Masse
+> *Statut : 100% Complété & Opérationnel*
 
+- [x] **Résolveur natif Google Drive & Safeguard Anti-50 Ko** :
+  - Extraction automatique des identifiants Google Drive (`drive.google.com/file/d/` et `id=...`).
+  - Détection et contournement des pages d'avertissement antivirus Google Drive (> 100 Mo) avec extraction du jeton de sécurité `confirm=xxx`.
+  - Safeguard anti-50 Ko : détection préalable du Content-Type `text/html` pour alerter l'utilisateur et empêcher la corruption de fichier.
+  - Raccourci de conversion en 1 clic dans le formulaire d'ajout.
+  - Convertisseur et testeur interactif Google Drive intégré dans l'onglet Guide Dédié (Onglet 8).
+- [x] **Interception automatique native des téléchargements (`chrome.downloads`)** :
+  - Interception des flux du navigateur sans boucle infinie : annulation du téléchargement lent du navigateur et transmission immédiate à HDM avec en-têtes et cookies de session.
+  - Option configurable dans l'extension du navigateur (`hdm_auto_intercept`).
 - [x] **Importation de liens en masse (Batch URL Importer)** :
   - Ajout de 1 à 100+ liens simultanément par copier-coller ou glisser-déposer de fichier `.txt` / `.json`.
   - Configuration granulaire du nombre de flux et démarrage automatique par lot.
@@ -80,18 +90,26 @@ Ce document présente la vision stratégique, les jalons de développement et le
   - Exportation complète en format JSON avec métadonnées de reprise.
   - Copie 1-clic de toutes les URLs de la liste.
 - [x] **Extension de navigateur prête à l'emploi (`browser-extension/`)** :
-  - Extension Manifest V3 avec popup diagnostic, capture clic droit et envoi du `Referer`.
-- [ ] **Publication sur les Stores Officiels** :
-  - Chrome Web Store, Firefox Add-ons et Edge Add-ons.
+  - Extension Manifest V3 avec popup diagnostic, capture clic droit, annulation du téléchargement navigateur et envoi du `Referer`.
+- [x] **Guide complet dédié Google Drive & Hébergeurs (Onglet 8 de l'application)** :
+  - Explication du piège des 50 Ko, des 3 méthodes de téléchargement et outil de test en direct.
+
+---
+
+### 🔄 Version 1.3 — Streaming Multimédia & Protocoles Avancés
+> *Statut : En cours de conception*
+
 - [ ] **Téléchargement de flux vidéo en streaming** :
   - Prise en charge des manifestes **HLS** (`.m3u8`) et **DASH** (`.mpd`).
   - Téléchargement parallèle des segments vidéo/audio et multiplexage automatique.
 - [ ] **Support des protocoles distants supplémentaires** :
   - Prise en charge de FTP, SFTP et WebDAV avec reprise sur erreur.
+- [ ] **Publication sur les Stores Officiels** :
+  - Chrome Web Store, Firefox Add-ons et Edge Add-ons.
 
 ---
 
-### 📅 Version 1.3 — Moteur Hybride BitTorrent & P2P
+### 📅 Version 1.4 — Moteur Hybride BitTorrent & P2P
 > *Objectif : Intégrer la puissance du réseau pair-à-pair dans la même interface épurée sans bloatware.*
 
 - [ ] **Module BitTorrent natif en Rust** :
@@ -105,7 +123,7 @@ Ce document présente la vision stratégique, les jalons de développement et le
 
 ---
 
-### 📅 Version 1.4 — Multi-Miroirs & Connecteurs Cloud
+### 📅 Version 1.5 — Multi-Miroirs & Connecteurs Cloud
 > *Objectif : Maximiser la vitesse en téléchargeant simultanément depuis plusieurs serveurs miroirs et services de stockage.*
 
 - [ ] **Téléchargement Multi-Miroirs (Multi-Source)** :
@@ -117,7 +135,7 @@ Ce document présente la vision stratégique, les jalons de développement et le
 
 ---
 
-### 🚀 Version 1.5 — WebUI & Téléchargement Distant
+### 🚀 Version 1.6 — WebUI & Téléchargement Distant
 > *Objectif : Piloter HDM sur un serveur personnel, NAS ou seedbox depuis n'importe quel appareil.*
 
 - [ ] **WebUI Réactive embarquée** :

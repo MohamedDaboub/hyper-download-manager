@@ -6,8 +6,11 @@ import {
   ShieldCheck,
   Download,
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   RotateCw,
+  BookOpen,
+  Sparkles,
 } from 'lucide-react';
 import { ResourceMetadata } from '../../types/download';
 import { apiAnalyzeUrl } from '../../lib/tauri';
@@ -26,6 +29,7 @@ interface AddDownloadModalProps {
   defaultDir: string;
   defaultStreams: number;
   initialUrl?: string;
+  onOpenGuide?: () => void;
 }
 
 export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
@@ -35,6 +39,7 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
   defaultDir,
   defaultStreams,
   initialUrl,
+  onOpenGuide,
 }) => {
   const [url, setUrl] = useState(initialUrl || '');
   const [destDir, setDestDir] = useState(defaultDir);
@@ -110,6 +115,32 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
     !expectedSha256.trim() ||
     (expectedSha256.trim().length === 64 && /^[0-9a-fA-F]+$/.test(expectedSha256.trim()));
 
+  const extractDriveId = (rawUrl: string): string | null => {
+    try {
+      const u = new URL(rawUrl.trim());
+      if (u.hostname.includes('drive.google.com') || u.hostname.includes('docs.google.com')) {
+        const match = u.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+        if (match && match[1]) return match[1];
+        const idParam = u.searchParams.get('id');
+        if (idParam) return idParam;
+      }
+    } catch {
+      // ignore parsing error
+    }
+    return null;
+  };
+
+  const isDriveUrl = Boolean(extractDriveId(url));
+
+  const handleConvertDriveUrl = () => {
+    const id = extractDriveId(url);
+    if (id) {
+      const directUrl = `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
+      setUrl(directUrl);
+      handleAnalyze(directUrl);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm select-none">
       <div className="glass-card w-full max-w-xl rounded-2xl border border-slate-700/80 shadow-2xl p-6 relative animate-in fade-in zoom-in-95 duration-200">
@@ -171,7 +202,56 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
                 <span>Analyser</span>
               </button>
             </div>
+
+            {/* Google Drive Direct Link Converter Shortcut */}
+            {isDriveUrl && !url.includes('confirm=') && (
+              <div className="mt-2 flex items-center justify-between p-2 rounded-lg bg-purple-950/30 border border-purple-500/30 text-xs">
+                <span className="text-purple-300 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+                  <span>Lien Google Drive détecté</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleConvertDriveUrl}
+                  className="px-2.5 py-1 rounded bg-purple-600/40 hover:bg-purple-600/60 border border-purple-400/50 text-white font-semibold text-[11px] transition-colors"
+                >
+                  Convertir en lien direct
+                </button>
+              </div>
+            )}
           </div>
+
+          {/* Warning for HTML Landing Page (50 KB trap) */}
+          {analysis && analysis.is_html_landing_page && (
+            <div className="p-3.5 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-200 text-xs space-y-2">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="font-bold text-amber-300">
+                    Avertissement : Page web HTML détectée (~50 Ko)
+                  </div>
+                  <p className="text-[11px] text-amber-200/90 leading-relaxed">
+                    Le serveur ne renvoie pas le fichier binaire mais une page web. Si vous téléchargez depuis <strong>Google Drive</strong> (&gt;100 Mo) ou un hébergeur, ceci est la page de confirmation ou de compte à rebours, et non votre fichier réel.
+                  </p>
+                </div>
+              </div>
+              {onOpenGuide && (
+                <div className="pt-1 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenGuide();
+                    }}
+                    className="px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Consulter le Guide Google Drive & Hébergeurs</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Analysis Result Banner */}
           {analysis && (

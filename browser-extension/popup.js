@@ -1,6 +1,7 @@
 document.addEventListener('DOMContentLoaded', async () => {
   const portInput = document.getElementById('portInput');
   const tokenInput = document.getElementById('tokenInput');
+  const autoInterceptCheckbox = document.getElementById('autoInterceptCheckbox');
   const saveBtn = document.getElementById('saveBtn');
   const testPortBtn = document.getElementById('testPortBtn');
   const copyPsCmdBtn = document.getElementById('copyPsCmdBtn');
@@ -13,14 +14,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   const diagDesc = document.getElementById('diagDesc');
 
   // Load saved settings from Chrome storage
-  const stored = await chrome.storage.local.get(['hdm_port', 'hdm_token']);
+  const stored = await chrome.storage.local.get(['hdm_port', 'hdm_token', 'hdm_auto_intercept']);
   const currentPort = stored.hdm_port || 9654;
   portInput.value = currentPort;
   if (stored.hdm_token) {
     tokenInput.value = stored.hdm_token;
   }
+  if (stored.hdm_auto_intercept !== undefined) {
+    autoInterceptCheckbox.checked = stored.hdm_auto_intercept;
+  }
 
   updateLinkHref(currentPort);
+
+  // Auto-intercept toggle listener
+  autoInterceptCheckbox.addEventListener('change', async () => {
+    await chrome.storage.local.set({
+      hdm_auto_intercept: autoInterceptCheckbox.checked,
+    });
+  });
 
   // Initial connection check
   await runPortDiagnosis(currentPort);
@@ -38,10 +49,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   saveBtn.addEventListener('click', async () => {
     const newPort = parseInt(portInput.value, 10) || 9654;
     const newToken = tokenInput.value.trim();
+    const newAutoIntercept = autoInterceptCheckbox.checked;
 
     await chrome.storage.local.set({
       hdm_port: newPort,
       hdm_token: newToken,
+      hdm_auto_intercept: newAutoIntercept,
     });
 
     updateLinkHref(newPort);

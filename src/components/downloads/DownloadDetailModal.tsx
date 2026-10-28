@@ -11,7 +11,7 @@ import {
   Pause,
 } from 'lucide-react';
 import { DownloadItem } from '../../types/download';
-import { formatBytes, formatSpeed, formatDuration } from '../../lib/formatters';
+import { formatBytes, formatSpeed, formatSpeedPerMin, formatDuration } from '../../lib/formatters';
 
 interface DownloadDetailModalProps {
   item: DownloadItem | null;
@@ -91,8 +91,14 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
             />
           </div>
           <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
-            <span>Débit actuel : {formatSpeed(item.speed)}</span>
-            <span>Moyenne : {formatSpeed(item.avg_speed)}</span>
+            <span>
+              Débit actuel : <span className="text-cyan-300 font-bold">{formatSpeed(item.speed)}</span>{' '}
+              <span className="text-purple-300 font-semibold">({formatSpeedPerMin(item.speed)})</span>
+            </span>
+            <span>
+              Moyenne : <span className="text-slate-200">{formatSpeed(item.avg_speed)}</span>{' '}
+              <span className="text-slate-500">({formatSpeedPerMin(item.avg_speed)})</span>
+            </span>
             <span>Temps restant : {formatDuration(item.eta_seconds)}</span>
           </div>
         </div>

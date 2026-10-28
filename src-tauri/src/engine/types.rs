@@ -43,6 +43,10 @@ pub struct ResourceMetadata {
     pub etag: Option<String>,
     pub last_modified: Option<String>,
     pub content_type: Option<String>,
+    #[serde(default)]
+    pub is_html_landing_page: bool,
+    #[serde(default)]
+    pub warning: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

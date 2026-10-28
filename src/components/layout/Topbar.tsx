@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Search,
   Plus,
@@ -8,7 +8,7 @@ import {
   Moon,
   Gauge,
 } from 'lucide-react';
-import { formatSpeed } from '../../lib/formatters';
+import { formatSpeed, formatSpeedPerMin } from '../../lib/formatters';
 
 interface TopbarProps {
   searchQuery: string;
@@ -43,6 +43,13 @@ export const Topbar: React.FC<TopbarProps> = ({
   serverOnline = true,
   onOpenServerDiag,
 }) => {
+  const [speedDisplayMode, setSpeedDisplayMode] = useState<'both' | 'sec' | 'min'>('both');
+
+  const toggleSpeedMode = () => {
+    if (speedDisplayMode === 'both') setSpeedDisplayMode('sec');
+    else if (speedDisplayMode === 'sec') setSpeedDisplayMode('min');
+    else setSpeedDisplayMode('both');
+  };
   return (
     <header className="h-16 border-b border-slate-800/80 bg-[#0B0F17]/80 backdrop-blur-md px-6 flex items-center justify-between gap-4 select-none">
       {/* Search Bar */}
@@ -109,18 +116,32 @@ export const Topbar: React.FC<TopbarProps> = ({
           </div>
         )}
 
-        {/* Real-time speed indicator */}
+        {/* Real-time speed indicator (seconds & minutes) */}
         {activeDownloadsCount > 0 && (
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 text-xs">
-            <Activity className="w-4 h-4 text-cyan-400 animate-pulse" />
-            <span className="text-slate-400">Vitesse :</span>
-            <span className="font-mono font-semibold text-cyan-300">
-              {formatSpeed(totalSpeed)}
-            </span>
-            <span className="text-slate-500 text-[10px]">
+          <button
+            onClick={toggleSpeedMode}
+            title={`Débit instantané : ${formatSpeed(totalSpeed)} • Débit par minute : ${formatSpeedPerMin(totalSpeed)} (Cliquer pour basculer d'affichage)`}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800/90 border border-slate-700/80 text-xs transition-colors cursor-pointer group"
+          >
+            <Activity className="w-4 h-4 text-cyan-400 group-hover:scale-110 transition-transform animate-pulse" />
+            <span className="text-slate-400">Débit :</span>
+            {(speedDisplayMode === 'both' || speedDisplayMode === 'sec') && (
+              <span className="font-mono font-semibold text-cyan-300">
+                {formatSpeed(totalSpeed)}
+              </span>
+            )}
+            {speedDisplayMode === 'both' && (
+              <span className="text-slate-600 font-mono">/</span>
+            )}
+            {(speedDisplayMode === 'both' || speedDisplayMode === 'min') && (
+              <span className="font-mono font-semibold text-purple-300">
+                {formatSpeedPerMin(totalSpeed)}
+              </span>
+            )}
+            <span className="text-slate-500 text-[10px] pl-1">
               ({activeDownloadsCount} actif{activeDownloadsCount > 1 ? 's' : ''})
             </span>
-          </div>
+          </button>
         )}
 
         {/* Clipboard Watcher pill */}
