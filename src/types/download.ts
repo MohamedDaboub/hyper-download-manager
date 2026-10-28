@@ -87,6 +87,8 @@ export interface AppSettings {
   schedule_enabled: boolean;
   schedule_start_time: string;
   schedule_end_time: string;
+  post_download_action: 'none' | 'notify' | 'sleep' | 'shutdown';
+  play_sound_on_complete: boolean;
 }
 
 export interface ServerPortStatus {

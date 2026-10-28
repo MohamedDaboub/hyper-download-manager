@@ -99,9 +99,16 @@ export async function apiGetSettings(): Promise<AppSettings> {
       schedule_enabled: false,
       schedule_start_time: '02:00',
       schedule_end_time: '06:00',
+      post_download_action: 'notify',
+      play_sound_on_complete: true,
     };
   }
   return await invoke<AppSettings>('get_settings');
+}
+
+export async function apiTriggerSystemAction(action: string): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('trigger_system_action', { action });
 }
 
 export async function apiUpdateSettings(settings: AppSettings): Promise<void> {

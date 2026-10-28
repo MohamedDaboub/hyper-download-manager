@@ -79,6 +79,7 @@ pub fn run() {
             commands::get_settings,
             commands::update_settings,
             commands::open_download_folder,
+            commands::trigger_system_action,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

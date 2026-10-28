@@ -2,7 +2,7 @@ import React from 'react';
 import { DownloadItem } from '../../types/download';
 import { DownloadCard } from './DownloadCard';
 import { CategoryFilter } from '../layout/Sidebar';
-import { Download, Inbox, SearchX, Plus, Play, Pause, Trash2 } from 'lucide-react';
+import { Download, Inbox, SearchX, Plus, Play, Pause, Trash2, ListPlus } from 'lucide-react';
 import { formatBytes } from '../../lib/formatters';
 
 interface DownloadListProps {
@@ -22,6 +22,7 @@ interface DownloadListProps {
   onPauseAll?: () => void;
   onResumeAll?: () => void;
   onClearCompleted?: () => void;
+  onOpenBatchModal?: () => void;
 }
 
 export const DownloadList: React.FC<DownloadListProps> = ({
@@ -41,6 +42,7 @@ export const DownloadList: React.FC<DownloadListProps> = ({
   onPauseAll,
   onResumeAll,
   onClearCompleted,
+  onOpenBatchModal,
 }) => {
   // Filter by category
   const categoryFiltered = downloads.filter((d) => {
@@ -130,6 +132,18 @@ export const DownloadList: React.FC<DownloadListProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Import / Export Batch */}
+          {onOpenBatchModal && (
+            <button
+              onClick={onOpenBatchModal}
+              title="Importer ou exporter des liens en masse (TXT / JSON)"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-950/40 hover:bg-purple-900/60 border border-purple-500/30 text-purple-300 text-xs font-semibold transition-colors"
+            >
+              <ListPlus className="w-3.5 h-3.5" />
+              <span>Import / Export</span>
+            </button>
+          )}
+
           {/* Resume All */}
           {pausedCount > 0 && onResumeAll && (
             <button

@@ -100,6 +100,18 @@ pub struct AppSettings {
     pub schedule_enabled: bool,
     pub schedule_start_time: String,
     pub schedule_end_time: String,
+    #[serde(default = "default_post_download_action")]
+    pub post_download_action: String,
+    #[serde(default = "default_true")]
+    pub play_sound_on_complete: bool,
+}
+
+fn default_post_download_action() -> String {
+    "notify".to_string()
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for AppSettings {
@@ -129,6 +141,8 @@ impl Default for AppSettings {
             schedule_enabled: false,
             schedule_start_time: "02:00".to_string(),
             schedule_end_time: "06:00".to_string(),
+            post_download_action: "notify".to_string(),
+            play_sound_on_complete: true,
         }
     }
 }

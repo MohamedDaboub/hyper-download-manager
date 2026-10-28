@@ -12,9 +12,12 @@ import {
   RefreshCw,
   ExternalLink,
   Save,
+  Bell,
+  Volume2,
 } from 'lucide-react';
 import { AppSettings } from '../../types/download';
 import { ExtensionSnippetModal } from './ExtensionSnippetModal';
+import { playDownloadCompleteChime } from '../../lib/audio';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -348,7 +351,64 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </p>
             </div>
 
-            {/* Section 4: Privacy & Security Guarantee */}
+            {/* Section 4: Post-Download Automation */}
+            <div className="space-y-3 pt-3 border-t border-slate-800">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+                <Bell className="w-4 h-4" />
+                <span>Automatisation & Actions Post-Téléchargement</span>
+              </h3>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+                  <label className="block text-slate-300 font-semibold">
+                    Action à la fin de tous les téléchargements :
+                  </label>
+                  <select
+                    value={form.post_download_action || 'notify'}
+                    onChange={(e) => setForm({ ...form, post_download_action: e.target.value as any })}
+                    className="w-full glass-input rounded-lg px-2.5 py-1.5 text-xs text-slate-200"
+                  >
+                    <option value="notify" className="bg-slate-900">Notification système uniquement</option>
+                    <option value="sleep" className="bg-slate-900">Mettre l'ordinateur en veille</option>
+                    <option value="shutdown" className="bg-slate-900">Éteindre l'ordinateur (après 60s)</option>
+                    <option value="none" className="bg-slate-900">Ne rien faire</option>
+                  </select>
+                  <p className="text-[10px] text-slate-500">
+                    S'exécute automatiquement lorsque tous les téléchargements actifs sont terminés.
+                  </p>
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-col justify-between">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-300 font-semibold flex items-center gap-1.5">
+                      <Volume2 className="w-3.5 h-3.5 text-cyan-400" />
+                      <span>Son de fin de téléchargement</span>
+                    </span>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={form.play_sound_on_complete ?? true}
+                        onChange={(e) => setForm({ ...form, play_sound_on_complete: e.target.checked })}
+                        className="sr-only peer"
+                      />
+                      <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-500"></div>
+                    </label>
+                  </div>
+                  <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-800/60">
+                    <span className="text-[10px] text-slate-400">Chime néo-futuriste doux</span>
+                    <button
+                      type="button"
+                      onClick={() => playDownloadCompleteChime()}
+                      className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-cyan-300 transition-colors"
+                    >
+                      Tester le son
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Section 5: Privacy & Security Guarantee */}
             <div className="p-3.5 rounded-xl bg-slate-900/50 border border-slate-800 space-y-1.5 text-[11px] text-slate-400">
               <div className="flex items-center gap-2 text-slate-200 font-semibold">
                 <Shield className="w-4 h-4 text-emerald-400" />

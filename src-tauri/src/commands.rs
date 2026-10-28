@@ -227,3 +227,52 @@ pub async fn open_download_folder(file_or_dir_path: String) -> Result<(), String
 
     Ok(())
 }
+
+#[tauri::command]
+pub async fn trigger_system_action(action: String) -> Result<(), String> {
+    match action.as_str() {
+        "sleep" => {
+            #[cfg(target_os = "windows")]
+            {
+                let _ = std::process::Command::new("rundll32.exe")
+                    .args(["powrprof.dll,SetSuspendState", "0,1,0"])
+                    .spawn();
+            }
+            #[cfg(target_os = "macos")]
+            {
+                let _ = std::process::Command::new("pmset")
+                    .args(["sleepnow"])
+                    .spawn();
+            }
+            #[cfg(target_os = "linux")]
+            {
+                let _ = std::process::Command::new("systemctl")
+                    .args(["suspend"])
+                    .spawn();
+            }
+            Ok(())
+        }
+        "shutdown" => {
+            #[cfg(target_os = "windows")]
+            {
+                let _ = std::process::Command::new("shutdown")
+                    .args(["/s", "/t", "60"])
+                    .spawn();
+            }
+            #[cfg(target_os = "macos")]
+            {
+                let _ = std::process::Command::new("shutdown")
+                    .args(["-h", "+1"])
+                    .spawn();
+            }
+            #[cfg(target_os = "linux")]
+            {
+                let _ = std::process::Command::new("shutdown")
+                    .args(["+1"])
+                    .spawn();
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}

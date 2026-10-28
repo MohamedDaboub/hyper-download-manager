@@ -8,12 +8,14 @@ import { Sha256Modal } from './components/downloads/Sha256Modal';
 import { ServerDiagnosticModal } from './components/settings/ServerDiagnosticModal';
 import { DownloadDetailModal } from './components/downloads/DownloadDetailModal';
 import { UpdateUrlModal } from './components/downloads/UpdateUrlModal';
+import { BatchImportExportModal } from './components/downloads/BatchImportExportModal';
 import { ExplanationPage } from './components/guide/ExplanationPage';
 import { RoadmapPage } from './components/roadmap/RoadmapPage';
 import { useDownloads } from './hooks/useDownloads';
 import { useClipboardMonitor } from './hooks/useClipboardMonitor';
 import { AppSettings, DownloadItem } from './types/download';
-import { apiGetSettings, apiUpdateSettings } from './lib/tauri';
+import { apiGetSettings, apiUpdateSettings, apiTriggerSystemAction } from './lib/tauri';
+import { playDownloadCompleteChime } from './lib/audio';
 
 export const App: React.FC = () => {
   const [activeView, setActiveView] = useState<ActiveView>('downloads');
@@ -26,6 +28,7 @@ export const App: React.FC = () => {
   const [sha256Item, setSha256Item] = useState<DownloadItem | null>(null);
   const [inspectItem, setInspectItem] = useState<DownloadItem | null>(null);
   const [updateUrlItem, setUpdateUrlItem] = useState<DownloadItem | null>(null);
+  const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
 
   const [settings, setSettings] = useState<AppSettings>({
     download_dir: '',
@@ -41,6 +44,8 @@ export const App: React.FC = () => {
     schedule_enabled: false,
     schedule_start_time: '02:00',
     schedule_end_time: '06:00',
+    post_download_action: 'notify',
+    play_sound_on_complete: true,
   });
 
   const {
@@ -103,6 +108,32 @@ export const App: React.FC = () => {
   );
   const activeCount = downloads.filter((d) => d.status === 'downloading').length;
 
+  // Batch add handler
+  const handleBatchAdd = async (urls: string[], batchStreams: number, autoStart: boolean) => {
+    for (const url of urls) {
+      await addDownload(url, settings.download_dir, batchStreams, undefined, autoStart);
+    }
+  };
+
+  // Play chime and trigger post-download action on completion
+  const prevCompletedCountRef = React.useRef(0);
+  useEffect(() => {
+    const completedCount = downloads.filter((d) => d.status === 'completed').length;
+    const runningCount = downloads.filter((d) => d.status === 'downloading' || d.status === 'queued').length;
+
+    if (completedCount > prevCompletedCountRef.current && prevCompletedCountRef.current > 0) {
+      if (settings.play_sound_on_complete) {
+        playDownloadCompleteChime();
+      }
+
+      // If all active downloads are finished
+      if (runningCount === 0 && settings.post_download_action && settings.post_download_action !== 'none' && settings.post_download_action !== 'notify') {
+        apiTriggerSystemAction(settings.post_download_action).catch(console.error);
+      }
+    }
+    prevCompletedCountRef.current = completedCount;
+  }, [downloads, settings.play_sound_on_complete, settings.post_download_action]);
+
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[#0B0F17] text-slate-100 font-sans">
       {/* Sidebar navigation */}
@@ -156,6 +187,7 @@ export const App: React.FC = () => {
             onPauseAll={pauseAll}
             onResumeAll={resumeAll}
             onClearCompleted={clearCompleted}
+            onOpenBatchModal={() => setIsBatchModalOpen(true)}
           />
         )}
 
@@ -222,6 +254,16 @@ export const App: React.FC = () => {
         isOpen={Boolean(updateUrlItem)}
         onClose={() => setUpdateUrlItem(null)}
         onUpdateUrl={updateDownloadUrl}
+      />
+
+      {/* Batch URL Import & Export Modal */}
+      <BatchImportExportModal
+        isOpen={isBatchModalOpen}
+        onClose={() => setIsBatchModalOpen(false)}
+        downloads={downloads}
+        defaultDir={settings.download_dir}
+        defaultStreams={settings.default_streams}
+        onAddBatch={handleBatchAdd}
       />
     </div>
   );
