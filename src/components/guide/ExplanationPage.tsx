@@ -993,71 +993,85 @@ loop {
           <div className="space-y-4">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <Key className="w-4 h-4 text-purple-400" />
-              <span>Les 3 Méthodes Infaillibles pour Télécharger sur Google Drive</span>
+              <span>Guides Spécifiques : Google Drive, SwissTransfer & FileMirage</span>
             </h3>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Method 1 */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Method 1: Google Drive */}
               <div className="glass-card rounded-2xl p-5 border border-cyan-500/30 flex flex-col justify-between space-y-3">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-300 flex items-center justify-center font-bold text-xs">1</span>
                     <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-500/30">
-                      Recommandée
+                      Google Drive
                     </span>
                   </div>
-                  <h4 className="text-xs font-bold text-white">Interception Automatique Extension</h4>
+                  <h4 className="text-xs font-bold text-white">Drive (&gt;100 Mo)</h4>
                   <p className="text-[11px] text-slate-300 leading-relaxed">
-                    1. Ouvrez le lien Google Drive dans votre navigateur (Chrome / Edge).<br />
-                    2. Cliquez sur le bouton <strong>« Télécharger quand même »</strong>.<br />
-                    3. L'extension HDM intercepte automatiquement le flux avec vos cookies de session et lance le multi-flux haute vitesse dans HDM.
+                    1. Ouvrez le lien Drive dans votre navigateur.<br />
+                    2. Cliquez sur <strong>« Télécharger quand même »</strong>.<br />
+                    3. L'extension HDM capture le flux et le jeton <code className="text-cyan-300">confirm=t</code> pour démarrer en multi-flux.
                   </p>
                 </div>
                 <div className="p-2 rounded bg-cyan-950/30 border border-cyan-500/30 text-[10px] text-cyan-300">
-                  ✓ 100% automatique, aucun copier-coller requis.
+                  ✓ Contournement de l'alerte antivirus.
                 </div>
               </div>
 
-              {/* Method 2 */}
+              {/* Method 2: SwissTransfer */}
+              <div className="glass-card rounded-2xl p-5 border border-emerald-500/30 flex flex-col justify-between space-y-3">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-bold text-xs">2</span>
+                    <span className="text-[10px] font-semibold text-emerald-300 bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-500/30">
+                      SwissTransfer
+                    </span>
+                  </div>
+                  <h4 className="text-xs font-bold text-white">Infomaniak SwissTransfer</h4>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Les liens <code className="text-emerald-300">swisstransfer.com/d/UUID</code> sont des pages web SPA. HDM interroge l'API Infomaniak pour extraire le lien de stockage direct avec le <code className="text-emerald-300">Referer</code> requis.
+                  </p>
+                </div>
+                <div className="p-2 rounded bg-emerald-950/30 border border-emerald-500/30 text-[10px] text-emerald-300">
+                  ✓ Résolution automatique API intégrée.
+                </div>
+              </div>
+
+              {/* Method 3: FileMirage */}
               <div className="glass-card rounded-2xl p-5 border border-purple-500/30 flex flex-col justify-between space-y-3">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="w-6 h-6 rounded-full bg-purple-500/20 text-purple-300 flex items-center justify-center font-bold text-xs">2</span>
+                    <span className="w-6 h-6 rounded-full bg-purple-500/20 text-purple-300 flex items-center justify-center font-bold text-xs">3</span>
                     <span className="text-[10px] font-semibold text-purple-300 bg-purple-950/40 px-2 py-0.5 rounded-full border border-purple-500/30">
-                      Manuel rapide
+                      FileMirage
                     </span>
                   </div>
-                  <h4 className="text-xs font-bold text-white">Clic droit sur le bouton de confirmation</h4>
+                  <h4 className="text-xs font-bold text-white">FileMirage & Miroirs</h4>
                   <p className="text-[11px] text-slate-300 leading-relaxed">
-                    1. Sur la page d'avertissement Google Drive, faites un <strong>clic droit</strong> directement sur le bouton <em>« Télécharger quand même »</em>.<br />
-                    2. Choisissez <em>« Copier l'adresse du lien »</em> ou <em>« Télécharger avec Hyper DM »</em>.<br />
-                    3. Cette URL contient le jeton de sécurité <code className="text-purple-300">confirm=xxx</code> et fonctionne directement.
+                    Les serveurs FileMirage bloquent en HTTP 403 si l'en-tête <code className="text-purple-300">Referer: filemirage.com</code> n'est pas envoyé. HDM injecte le Referer et résout le miroir binaire direct automatiquement.
                   </p>
                 </div>
                 <div className="p-2 rounded bg-purple-950/30 border border-purple-500/30 text-[10px] text-purple-300">
-                  ✓ Contourne l'avertissement immédiatement.
+                  ✓ En-tête anti-hotlink Referer actif.
                 </div>
               </div>
 
-              {/* Method 3 */}
+              {/* Method 4: Autres Hébergeurs */}
               <div className="glass-card rounded-2xl p-5 border border-blue-500/30 flex flex-col justify-between space-y-3">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="w-6 h-6 rounded-full bg-blue-500/20 text-blue-300 flex items-center justify-center font-bold text-xs">3</span>
+                    <span className="w-6 h-6 rounded-full bg-blue-500/20 text-blue-300 flex items-center justify-center font-bold text-xs">4</span>
                     <span className="text-[10px] font-semibold text-blue-300 bg-blue-950/40 px-2 py-0.5 rounded-full border border-blue-500/30">
-                      Autres Hébergeurs
+                      MediaFire & Autres
                     </span>
                   </div>
-                  <h4 className="text-xs font-bold text-white">MediaFire, 1fichier, WeTransfer</h4>
+                  <h4 className="text-xs font-bold text-white">Compte à rebours & Captchas</h4>
                   <p className="text-[11px] text-slate-300 leading-relaxed">
-                    Pour les hébergeurs avec compte à rebours ou captchas :<br />
-                    1. Patientez sur la page jusqu'à l'affichage du bouton final.<br />
-                    2. Cliquez sur le bouton final : l'extension HDM capture le flux binaire.<br />
-                    3. Si vous copiez le lien, copiez toujours le lien du bouton final, jamais l'URL de la page web !
+                    Attendez toujours que le compte à rebours se termine dans le navigateur. Cliquez sur le bouton final : l'extension HDM intercepte le téléchargement sans passer par la page web d'attente.
                   </p>
                 </div>
                 <div className="p-2 rounded bg-blue-950/30 border border-blue-500/30 text-[10px] text-blue-300">
-                  ✓ Évite de sauvegarder la page de compte à rebours.
+                  ✓ Interception native après captcha.
                 </div>
               </div>
             </div>

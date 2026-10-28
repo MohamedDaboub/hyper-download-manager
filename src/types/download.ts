@@ -35,6 +35,8 @@ export interface ResourceMetadata {
   content_type: string | null;
   is_html_landing_page?: boolean;
   warning?: string | null;
+  is_hls?: boolean;
+  hls_segments_count?: number | null;
 }
 
 export interface DownloadItem {

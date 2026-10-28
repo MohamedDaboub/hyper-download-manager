@@ -131,6 +131,8 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
   };
 
   const isDriveUrl = Boolean(extractDriveId(url));
+  const isSwissTransfer = url.includes('swisstransfer.com');
+  const isFileMirage = url.includes('filemirage.com');
 
   const handleConvertDriveUrl = () => {
     const id = extractDriveId(url);
@@ -219,7 +221,41 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
                 </button>
               </div>
             )}
+
+            {/* SwissTransfer Auto-Resolve Badge */}
+            {isSwissTransfer && (
+              <div className="mt-2 flex items-center justify-between p-2 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-xs">
+                <span className="text-emerald-300 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Lien SwissTransfer détecté : Résolution automatique via l'API Infomaniak</span>
+                </span>
+                <span className="text-[10px] text-emerald-400/80 font-mono">Infomaniak OK</span>
+              </div>
+            )}
+
+            {/* FileMirage Auto-Resolve Badge */}
+            {isFileMirage && (
+              <div className="mt-2 flex items-center justify-between p-2 rounded-lg bg-cyan-950/30 border border-cyan-500/30 text-xs">
+                <span className="text-cyan-300 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Lien FileMirage détecté : Résolution directe & Referer automatique</span>
+                </span>
+                <span className="text-[10px] text-cyan-400/80 font-mono">Miroir direct</span>
+              </div>
+            )}
           </div>
+
+          {/* HLS Video Stream Notice */}
+          {analysis && analysis.is_hls && (
+            <div className="p-3 rounded-xl bg-purple-950/40 border border-purple-500/40 text-purple-200 text-xs space-y-1">
+              <div className="font-bold text-purple-300 flex items-center gap-1.5">
+                <span>🎬 Flux Vidéo HLS (.m3u8) Détecté</span>
+              </div>
+              <p className="text-[11px] text-purple-200/90 leading-relaxed">
+                Le moteur téléchargera les {analysis.hls_segments_count ? `${analysis.hls_segments_count} segments vidéo` : 'segments vidéo'} en parallèle et les assemblera automatiquement dans un fichier vidéo <strong>{analysis.file_name}</strong> sans perte de qualité.
+              </p>
+            </div>
+          )}
 
           {/* Warning for HTML Landing Page (50 KB trap) */}
           {analysis && analysis.is_html_landing_page && (

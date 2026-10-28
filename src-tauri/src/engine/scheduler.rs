@@ -6,10 +6,10 @@ use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
 use parking_lot::RwLock;
-use reqwest::header::RANGE;
+use reqwest::header::{RANGE, REFERER};
 use tokio::sync::{broadcast, mpsc};
 
-use super::analyzer::{analyze_resource, create_default_client, validate_url};
+use super::analyzer::{analyze_resource, create_default_client, get_default_referer, validate_url};
 use super::hasher::{compute_file_sha256, is_valid_sha256_format};
 use super::segment::calculate_segments;
 use super::storage::Storage;
@@ -806,6 +806,9 @@ async fn download_segment_worker(
         }
 
         let mut req = client.get(&url);
+        if let Some(ref_val) = get_default_referer(&url) {
+            req = req.header(REFERER, ref_val);
+        }
         if range_supported {
             req = req.header(RANGE, format!("bytes={}-{}", current_offset, seg_end));
         }

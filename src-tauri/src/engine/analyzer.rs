@@ -1,14 +1,18 @@
 use std::time::Duration;
-use reqwest::header::{ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, ETAG, LAST_MODIFIED, RANGE};
+use reqwest::header::{
+    ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, ETAG,
+    LAST_MODIFIED, RANGE, REFERER,
+};
 use url::Url;
 
+use super::hls::{is_dash_stream, is_hls_stream, parse_dash_mpd, parse_m3u8};
 use super::types::ResourceMetadata;
 
 #[derive(Debug, thiserror::Error)]
 pub enum AnalyzerError {
     #[error("URL non valide : {0}")]
     InvalidUrl(String),
-    #[error("Protocole non supporté : seuls HTTP et HTTPS sont autorisés")]
+    #[error("Protocole non supporté : seuls HTTP, HTTPS, FTP et WebDAV sont autorisés")]
     UnsupportedScheme,
     #[error("Erreur réseau HTTP : {0}")]
     Network(#[from] reqwest::Error),
@@ -16,13 +20,20 @@ pub enum AnalyzerError {
     ServerError(String),
 }
 
-/// Validates that the URL uses HTTP or HTTPS and is well-formed.
+/// Validates that the URL uses HTTP, HTTPS, FTP, or WebDAV and is well-formed.
 pub fn validate_url(raw_url: &str) -> Result<Url, AnalyzerError> {
-    let parsed = Url::parse(raw_url.trim())
+    let trimmed = raw_url.trim();
+    let normalized = if let Some(stripped) = trimmed.strip_prefix("webdav://") {
+        format!("https://{}", stripped)
+    } else {
+        trimmed.to_string()
+    };
+
+    let parsed = Url::parse(&normalized)
         .map_err(|e| AnalyzerError::InvalidUrl(e.to_string()))?;
 
     match parsed.scheme() {
-        "http" | "https" => Ok(parsed),
+        "http" | "https" | "ftp" => Ok(parsed),
         _ => Err(AnalyzerError::UnsupportedScheme),
     }
 }
@@ -198,6 +209,156 @@ pub async fn resolve_google_drive_url(client: &reqwest::Client, raw_url: &str) -
     Some((direct_url, None))
 }
 
+/// Computes the default Referer header for a given URL (e.g., https://example.com/)
+pub fn get_default_referer(url_str: &str) -> Option<String> {
+    if let Ok(parsed) = Url::parse(url_str) {
+        if let Some(host) = parsed.host_str() {
+            let scheme = parsed.scheme();
+            return Some(format!("{}://{}/", scheme, host));
+        }
+    }
+    None
+}
+
+/// Extracts the SwissTransfer link ID from URL formats like https://www.swisstransfer.com/d/UUID
+pub fn extract_swisstransfer_id(url_str: &str) -> Option<String> {
+    if !url_str.contains("swisstransfer.com") {
+        return None;
+    }
+
+    if let Ok(parsed) = Url::parse(url_str) {
+        let path = parsed.path();
+        if let Some(pos) = path.find("/d/") {
+            let remainder = &path[pos + "/d/".len()..];
+            let id = remainder.split('/').next().unwrap_or("").trim();
+            if !id.is_empty() {
+                return Some(id.to_string());
+            }
+        }
+    }
+
+    None
+}
+
+/// Resolves a SwissTransfer link to its direct binary download endpoint.
+pub async fn resolve_swisstransfer_url(client: &reqwest::Client, raw_url: &str) -> Option<(String, Option<String>)> {
+    let link_id = extract_swisstransfer_id(raw_url)?;
+
+    // 1. Try to query the SwissTransfer API for metadata
+    let api_url = format!("https://www.swisstransfer.com/api/links/{}", link_id);
+    let mut suggested_name: Option<String> = None;
+
+    if let Ok(res) = client
+        .get(&api_url)
+        .header(REFERER, "https://www.swisstransfer.com/")
+        .header(reqwest::header::ACCEPT, "application/json")
+        .send()
+        .await
+    {
+        if res.status().is_success() {
+            if let Ok(json_val) = res.json::<serde_json::Value>().await {
+                // Look for filename in container: data.container.files[0].name or data.title
+                if let Some(first_file) = json_val
+                    .pointer("/data/container/files/0/name")
+                    .and_then(|v| v.as_str())
+                {
+                    suggested_name = Some(sanitize_filename(first_file));
+                } else if let Some(title) = json_val.pointer("/data/title").and_then(|v| v.as_str()) {
+                    suggested_name = Some(sanitize_filename(title));
+                }
+            }
+        }
+    }
+
+    // Direct download endpoint from Infomaniak SwissTransfer
+    let direct_download_url = format!("https://www.swisstransfer.com/api/links/{}/download", link_id);
+
+    // Follow redirect to obtain the ultimate direct storage download URL
+    if let Ok(res) = client
+        .get(&direct_download_url)
+        .header(REFERER, format!("https://www.swisstransfer.com/d/{}", link_id))
+        .send()
+        .await
+    {
+        if res.status().is_success() {
+            let final_url = res.url().to_string();
+            return Some((final_url, suggested_name));
+        }
+    }
+
+    Some((direct_download_url, suggested_name))
+}
+
+/// Checks if an URL belongs to FileMirage
+pub fn is_filemirage_url(url_str: &str) -> bool {
+    url_str.contains("filemirage.com")
+}
+
+/// Resolves a FileMirage link to its direct binary mirror or download stream.
+pub async fn resolve_filemirage_url(client: &reqwest::Client, raw_url: &str) -> Option<(String, Option<String>)> {
+    if !is_filemirage_url(raw_url) {
+        return None;
+    }
+
+    // If it's already a direct download subdomain (e.g. dl.filemirage.com), return as-is
+    if raw_url.contains("dl.filemirage.com") {
+        return None;
+    }
+
+    let res = client
+        .get(raw_url)
+        .header(REFERER, "https://filemirage.com/")
+        .send()
+        .await
+        .ok()?;
+
+    if !res.status().is_success() {
+        return None;
+    }
+
+    let body = res.text().await.ok()?;
+
+    // 1. Try to extract filename from title
+    let mut file_name: Option<String> = None;
+    if let Some(start) = body.find("<title>") {
+        let rem = &body[start + 7..];
+        if let Some(end) = rem.find("</title>") {
+            let title = &rem[..end];
+            let cleaned = title.replace(" - FileMirage", "").replace("FileMirage", "");
+            let trimmed = cleaned.trim();
+            if !trimmed.is_empty() {
+                file_name = Some(sanitize_filename(trimmed));
+            }
+        }
+    }
+
+    // 2. Look for direct download link: dl.filemirage.com or download button href
+    let mut direct_candidate: Option<String> = None;
+
+    if let Some(pos) = body.find("href=\"https://dl.filemirage.com") {
+        let rem = &body[pos + 6..];
+        if let Some(end) = rem.find('"') {
+            direct_candidate = Some(rem[..end].to_string());
+        }
+    } else if let Some(pos) = body.find("href=\"http://dl.filemirage.com") {
+        let rem = &body[pos + 6..];
+        if let Some(end) = rem.find('"') {
+            direct_candidate = Some(rem[..end].to_string());
+        }
+    } else if let Some(pos) = body.find("href=\"/download/") {
+        let rem = &body[pos + 6..];
+        if let Some(end) = rem.find('"') {
+            direct_candidate = Some(format!("https://filemirage.com{}", &rem[..end]));
+        }
+    }
+
+    if let Some(direct) = direct_candidate {
+        return Some((direct, file_name));
+    }
+
+    None
+}
+
 /// Creates a production-grade reqwest HTTP client with standard browser User-Agent and headers.
 pub fn create_default_client(timeout_secs: u64) -> Result<reqwest::Client, reqwest::Error> {
     let mut default_headers = reqwest::header::HeaderMap::new();
@@ -236,28 +397,52 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
     let client = create_default_client(15)?;
 
     let mut target_url = validated.to_string();
-    let mut drive_suggested_filename: Option<String> = None;
+    let mut resolved_suggested_filename: Option<String> = None;
 
-    // Check if the URL is from Google Drive and try to resolve direct download
+    // A. Check if the URL is from Google Drive and try to resolve direct download
     if extract_google_drive_id(&target_url).is_some() {
         if let Some((resolved_url, maybe_name)) = resolve_google_drive_url(&client, &target_url).await {
             target_url = resolved_url;
             if maybe_name.is_some() {
-                drive_suggested_filename = maybe_name;
+                resolved_suggested_filename = maybe_name;
+            }
+        }
+    }
+    // B. Check if the URL is from SwissTransfer (Infomaniak)
+    else if extract_swisstransfer_id(&target_url).is_some() {
+        if let Some((resolved_url, maybe_name)) = resolve_swisstransfer_url(&client, &target_url).await {
+            target_url = resolved_url;
+            if maybe_name.is_some() {
+                resolved_suggested_filename = maybe_name;
+            }
+        }
+    }
+    // C. Check if the URL is from FileMirage
+    else if is_filemirage_url(&target_url) {
+        if let Some((resolved_url, maybe_name)) = resolve_filemirage_url(&client, &target_url).await {
+            target_url = resolved_url;
+            if maybe_name.is_some() {
+                resolved_suggested_filename = maybe_name;
             }
         }
     }
 
-    // 1. First attempt: HEAD request
-    let head_result = client.head(target_url.as_str()).send().await;
+    let default_referer = get_default_referer(&target_url);
 
-    let mut final_url = target_url;
+    // 1. First attempt: HEAD request with proper Referer
+    let mut head_req = client.head(target_url.as_str());
+    if let Some(ref r) = default_referer {
+        head_req = head_req.header(REFERER, r);
+    }
+    let head_result = head_req.send().await;
+
+    let mut final_url = target_url.clone();
     let mut total_size: Option<u64> = None;
     let mut accepts_ranges = false;
     let mut etag: Option<String> = None;
     let mut last_modified: Option<String> = None;
     let mut content_type: Option<String> = None;
-    let mut suggested_filename: Option<String> = drive_suggested_filename;
+    let mut suggested_filename: Option<String> = resolved_suggested_filename;
 
     let mut need_range_probe = true;
 
@@ -301,13 +486,15 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
         }
     }
 
-    // 2. Second attempt: GET probe with Range: bytes=0-0 if HEAD was rejected or incomplete
+    // 2. Second attempt: GET probe with Range: bytes=0-0 and Referer if HEAD was rejected or incomplete
     if need_range_probe {
-        let probe_res = client
+        let mut probe_req = client
             .get(final_url.as_str())
-            .header(RANGE, "bytes=0-0")
-            .send()
-            .await;
+            .header(RANGE, "bytes=0-0");
+        if let Some(ref r) = default_referer {
+            probe_req = probe_req.header(REFERER, r);
+        }
+        let probe_res = probe_req.send().await;
 
         if let Ok(res) = probe_res {
             final_url = res.url().to_string();
@@ -349,6 +536,42 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
             }
             if content_type.is_none() {
                 content_type = res.headers().get(CONTENT_TYPE).and_then(|v| v.to_str().ok()).map(|s| s.to_string());
+            }
+        }
+    }
+
+    // Check for HLS (.m3u8) or DASH (.mpd) video streaming (v1.3 feature)
+    let mut is_hls = false;
+    let mut hls_segments_count: Option<usize> = None;
+
+    if is_hls_stream(&final_url, content_type.as_deref()) {
+        is_hls = true;
+        // Fetch playlist content to parse segment count
+        if let Ok(res) = client.get(&final_url).send().await {
+            if let Ok(body) = res.text().await {
+                if let Ok(parsed_u) = Url::parse(&final_url) {
+                    if let Ok(playlist) = parse_m3u8(&body, &parsed_u) {
+                        hls_segments_count = Some(playlist.segments.len());
+                        if suggested_filename.is_none() {
+                            suggested_filename = Some(playlist.target_filename);
+                        }
+                    }
+                }
+            }
+        }
+    } else if is_dash_stream(&final_url, content_type.as_deref()) {
+        is_hls = true;
+        // Fetch DASH MPD manifest to parse segment count
+        if let Ok(res) = client.get(&final_url).send().await {
+            if let Ok(body) = res.text().await {
+                if let Ok(parsed_u) = Url::parse(&final_url) {
+                    if let Ok(manifest) = parse_dash_mpd(&body, &parsed_u) {
+                        hls_segments_count = Some(manifest.segments.len());
+                        if suggested_filename.is_none() {
+                            suggested_filename = Some(manifest.target_filename);
+                        }
+                    }
+                }
             }
         }
     }
@@ -401,12 +624,39 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
         content_type,
         is_html_landing_page,
         warning,
+        is_hls,
+        hls_segments_count,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_extract_swisstransfer_id() {
+        let u1 = "https://www.swisstransfer.com/d/4b998a4e-d069-450f-a36c-92b158ee6916";
+        assert_eq!(extract_swisstransfer_id(u1), Some("4b998a4e-d069-450f-a36c-92b158ee6916".to_string()));
+
+        let u2 = "https://swisstransfer.com/d/abc-123";
+        assert_eq!(extract_swisstransfer_id(u2), Some("abc-123".to_string()));
+
+        let u3 = "https://example.com/d/xyz";
+        assert_eq!(extract_swisstransfer_id(u3), None);
+    }
+
+    #[test]
+    fn test_is_filemirage_url() {
+        assert!(is_filemirage_url("https://filemirage.com/file/p0oldzq3"));
+        assert!(is_filemirage_url("https://dl.filemirage.com/get/12345"));
+        assert!(!is_filemirage_url("https://google.com"));
+    }
+
+    #[test]
+    fn test_get_default_referer() {
+        assert_eq!(get_default_referer("https://filemirage.com/file/123"), Some("https://filemirage.com/".to_string()));
+        assert_eq!(get_default_referer("https://www.swisstransfer.com/d/abc"), Some("https://www.swisstransfer.com/".to_string()));
+    }
 
     #[test]
     fn test_extract_google_drive_id() {
@@ -427,7 +677,8 @@ mod tests {
     fn test_validate_url() {
         assert!(validate_url("https://example.com/file.zip").is_ok());
         assert!(validate_url("http://localhost:8080/data").is_ok());
-        assert!(validate_url("ftp://example.com/file.zip").is_err());
+        assert!(validate_url("ftp://example.com/file.zip").is_ok());
+        assert!(validate_url("webdav://cloud.example.com/remote.php/webdav/file.pdf").is_ok());
         assert!(validate_url("file:///etc/passwd").is_err());
         assert!(validate_url("javascript:alert(1)").is_err());
     }

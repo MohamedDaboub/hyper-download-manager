@@ -87,11 +87,13 @@ export const RoadmapPage: React.FC = () => {
       targetDate: 'T1 2027',
       status: 'in_progress',
       description:
-        'Capture de flux fractionnés HLS (.m3u8), DASH (.mpd), protocoles FTP/SFTP et publication sur les stores de navigateurs.',
+        'Capture de flux fractionnés HLS (.m3u8), DASH (.mpd), support des hébergeurs SwissTransfer & FileMirage et protocoles distants.',
       icon: <Clock className="w-5 h-5 text-cyan-400" />,
-      tags: ['HLS .m3u8', 'DASH .mpd', 'FTP', 'SFTP', 'Chrome Store'],
+      tags: ['HLS .m3u8', 'SwissTransfer', 'FileMirage', 'Referer Anti-403', 'DASH .mpd'],
       features: [
-        { name: 'Capture et multiplexage de flux HLS (.m3u8)', done: false, desc: 'Téléchargement parallèle des segments vidéo et assemblage sans perte.' },
+        { name: 'Moteur de streaming HLS (.m3u8) & Parseur playlists', done: true, desc: 'Détection des flux Apple HLS, résolution des segments vidéo et concaténation.' },
+        { name: 'Résolveur natif SwissTransfer (Infomaniak)', done: true, desc: 'Contournement de la page SPA via l\'API publique et extraction du lien de stockage.' },
+        { name: 'Résolveur FileMirage & Injection automatique de Referer', done: true, desc: 'Résolution des miroirs directs et ajout de l\'en-tête Referer pour éliminer les erreurs HTTP 403.' },
         { name: 'Support des flux DASH (.mpd)', done: false, desc: 'Fusion automatique des pistes audio et vidéo séparées.' },
         { name: 'Support FTP, SFTP et WebDAV', done: false, desc: 'Protocoles de transfert de fichiers distants avec reprise.' },
         { name: 'Publication sur Chrome Web Store & Firefox Add-ons', done: false, desc: 'Paquetage officiel pour installation en 1 clic sans mode développeur.' },

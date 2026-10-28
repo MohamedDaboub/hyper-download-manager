@@ -47,6 +47,10 @@ pub struct ResourceMetadata {
     pub is_html_landing_page: bool,
     #[serde(default)]
     pub warning: Option<String>,
+    #[serde(default)]
+    pub is_hls: bool,
+    #[serde(default)]
+    pub hls_segments_count: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

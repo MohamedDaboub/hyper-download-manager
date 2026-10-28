@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hyper DM Connector</title>
+  <style>
+    body {
+      width: 340px;
+      margin: 0;
+      padding: 16px;
+      background-color: #0B0F17;
+      color: #F3F4F6;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 12px;
+      box-sizing: border-box;
+      line-height: 1.4;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #22d3ee;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-online {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+    .badge-offline {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    .dot-online {
+      background-color: #10b981;
+      box-shadow: 0 0 8px #10b981;
+    }
+    .dot-offline {
+      background-color: #ef4444;
+      box-shadow: 0 0 8px #ef4444;
+    }
+
+    /* Diagnosis card */
+    .diagnosis-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .diagnosis-header {
+      font-weight: 600;
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .diagnosis-desc {
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-bottom: 8px;
+    }
+    .action-links {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .action-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      box-sizing: border-box;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(30, 41, 59, 0.7);
+      color: #e2e8f0;
+      transition: all 0.2s;
+    }
+    .action-btn:hover {
+      background: rgba(51, 65, 85, 0.9);
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .action-btn-primary {
+      background: linear-gradient(135deg, #0284c7, #06b6d4);
+      border: none;
+      color: #fff;
+      font-weight: 600;
+    }
+    .action-btn-primary:hover {
+      opacity: 0.95;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.4);
+    }
+
+    .form-group {
+      margin-bottom: 10px;
+    }
+    label {
+      display: block;
+      color: #94a3b8;
+      font-size: 10px;
+      text-transform: uppercase;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 6px 8px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 6px;
+      color: #fff;
+      font-size: 11px;
+      font-family: monospace;
+      outline: none;
+    }
+    input:focus {
+      border-color: #22d3ee;
+    }
+    .footer-tip {
+      font-size: 10px;
+      color: #64748b;
+      margin-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      padding-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">⚡ Hyper DM</div>
+    <div id="statusBadge" class="badge badge-offline">
+      <span id="statusDot" class="dot dot-offline"></span>
+      <span id="statusText">Vérification...</span>
+    </div>
+  </div>
+
+  <!-- Live Port Diagnosis Section -->
+  <div class="diagnosis-card">
+    <div class="diagnosis-header" id="diagTitle">
+      🔍 Diagnostic du Port 9654
+    </div>
+    <div class="diagnosis-desc" id="diagDesc">
+      Le port 9654 permet à votre navigateur de dialoguer en direct avec le moteur Hyper Download Manager.
+    </div>
+
+    <div class="action-links">
+      <button id="testPortBtn" class="action-btn action-btn-primary">
+        🔄 Tester le port 9654 maintenant
+      </button>
+
+      <a id="openStatusLink" href="http://127.0.0.1:9654/status" target="_blank" class="action-btn">
+        🌐 Ouvrir http://127.0.0.1:9654/status
+      </a>
+
+      <button id="copyPsCmdBtn" class="action-btn">
+        📋 Copier la commande de test Windows
+      </button>
+    </div>
+  </div>
+
+  <!-- Automatic Interception Switch -->
+  <div class="form-group" style="background: rgba(30, 41, 59, 0.4); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.08);">
+    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; text-transform: none; color: #e2e8f0; font-size: 11px; margin-bottom: 0;">
+      <input type="checkbox" id="autoInterceptCheckbox" style="width: 14px; height: 14px; margin: 0; cursor: pointer;" checked />
+      <span><strong>Interception automatique</strong></span>
+    </label>
+    <div style="font-size: 10px; color: #94a3b8; margin-top: 4px; padding-left: 22px;">
+      Capture les clics de téléchargement et les boutons <em>« Télécharger quand même »</em> (Google Drive, Mega, MediaFire).
+    </div>
+  </div>
+
+  <!-- Port & Token Settings -->
+  <div class="form-group">
+    <label>Port local configuré :</label>
+    <input type="number" id="portInput" value="9654" />
+  </div>
+
+  <div class="form-group">
+    <label>Jeton Bearer (copié depuis l'app HDM) :</label>
+    <input type="password" id="tokenInput" placeholder="Collez le jeton ici..." />
+  </div>
+
+  <button id="saveBtn" class="action-btn action-btn-primary" style="margin-top: 4px;">
+    💾 Enregistrer la configuration
+  </button>
+
+  <div class="footer-tip">
+    💡 <strong>Comment ouvrir le port 9654 ?</strong> Lancez l'application Hyper Download Manager sur votre PC. Le port s'ouvre automatiquement à l'ouverture de l'application !
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

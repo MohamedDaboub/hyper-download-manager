@@ -1,6 +1,7 @@
 pub mod analyzer;
 pub mod capture_server;
 pub mod hasher;
+pub mod hls;
 pub mod scheduler;
 pub mod segment;
 pub mod storage;

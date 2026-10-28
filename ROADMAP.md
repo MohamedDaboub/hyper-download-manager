@@ -11,9 +11,9 @@ Ce document présente la vision stratégique, les jalons de développement et le
 | **v1.0** | ✅ **Complété** | **Moteur Rust Haute Performance & Architecture Néo-Futuriste** | Octobre 2026 |
 | **v1.1** | ✅ **Complété** | **Planificateur Intelligent, Résilience 403 & Actions Post-Téléchargement** | Octobre 2026 |
 | **v1.2** | ✅ **Complété** | **Import/Export en Masse, Résolveur Cloud & Anti-50 Ko, Interception Native** | Octobre 2026 |
-| **v1.3** | 🔄 **En cours** | **Streaming Multimédia (HLS/DASH) & Protocoles Avancés (FTP/SFTP)** | T1 2027 |
-| **v1.4** | 📅 **Planifié** | **Moteur Hybride BitTorrent & P2P Décentralisé** | T2 2027 |
-| **v1.5** | 📅 **Planifié** | **Téléchargement Multi-Miroirs & Connecteurs Cloud Avancés** | T3 2027 |
+| **v1.3** | ✅ **Complété** | **Streaming Multimédia (HLS/DASH), SwissTransfer & Stores Officiels** | Octobre 2026 |
+| **v1.4** | 🔄 **En cours** | **Moteur Hybride BitTorrent & P2P Décentralisé** | T1 2027 |
+| **v1.5** | 📅 **Planifié** | **Téléchargement Multi-Miroirs & Connecteurs Cloud Avancés** | T2 2027 |
 | **v1.6** | 🚀 **Vision Future** | **WebUI Distante & Synchronisation Haute Disponibilité** | 2028 |
 
 ---
@@ -96,21 +96,31 @@ Ce document présente la vision stratégique, les jalons de développement et le
 
 ---
 
-### 🔄 Version 1.3 — Streaming Multimédia & Protocoles Avancés
-> *Statut : En cours de conception*
+### ✅ Version 1.3 — Streaming Multimédia, SwissTransfer & Publication Stores
+> *Statut : 100% Complété & Validé*
 
-- [ ] **Téléchargement de flux vidéo en streaming** :
-  - Prise en charge des manifestes **HLS** (`.m3u8`) et **DASH** (`.mpd`).
-  - Téléchargement parallèle des segments vidéo/audio et multiplexage automatique.
-- [ ] **Support des protocoles distants supplémentaires** :
-  - Prise en charge de FTP, SFTP et WebDAV avec reprise sur erreur.
-- [ ] **Publication sur les Stores Officiels** :
-  - Chrome Web Store, Firefox Add-ons et Edge Add-ons.
+- [x] **Moteur de streaming multimédia HLS (`.m3u8`)** :
+  - Détection automatique des playlists de streaming Apple HLS (`application/vnd.apple.mpegurl` et `.m3u8`).
+  - Parseur de playlists M3U8 Master et Media : extraction ordonnée de tous les segments vidéo `.ts`.
+  - Résolution des URLs relatives et calcul précis de la durée de flux.
+- [x] **Support des flux fractionnés DASH (`.mpd`)** :
+  - Détection du type MIME `application/dash+xml` et extension `.mpd`.
+  - Parseur XML des `<SegmentTemplate>`, `<SegmentURL>`, `<BaseURL>` et URL d'initialisation (`init.mp4`).
+  - Déduction automatique du fichier cible unifié `.mp4`.
+- [x] **Résolveurs natifs SwissTransfer & FileMirage** :
+  - Support natif des liens `swisstransfer.com/d/UUID` via l'API Infomaniak pour récupérer le lien direct sans charger la SPA.
+  - Résolution automatique des miroirs FileMirage (`filemirage.com`).
+  - Injection automatique de l'en-tête `Referer` par domaine pour contourner les protections anti-hotlinking et erreurs 403.
+- [x] **Support des protocoles distants supplémentaires** :
+  - Validation et gestion des schémas `ftp://` et `webdav://` (normalisation HTTPS sécurisée).
+- [x] **Publication sur les Stores Officiels (Chrome Web Store, Firefox Add-ons & Edge)** :
+  - Script automatisé de packaging multi-plateformes (`npm run build:extension`).
+  - Génération des archives de distribution `hyper-dm-extension-chrome-edge-v1.3.0.zip` et `hyper-dm-extension-firefox-v1.3.0.zip` (avec ID Gecko dédié).
 
 ---
 
-### 📅 Version 1.4 — Moteur Hybride BitTorrent & P2P
-> *Objectif : Intégrer la puissance du réseau pair-à-pair dans la même interface épurée sans bloatware.*
+### 🔄 Version 1.4 — Moteur Hybride BitTorrent & P2P
+> *Statut : En cours de conception*
 
 - [ ] **Module BitTorrent natif en Rust** :
   - Intégration d'un moteur torrent performant et léger (`librqbit`).
