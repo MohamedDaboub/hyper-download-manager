@@ -71,6 +71,7 @@ impl Resolver for DebridResolver {
                     max_connections: 32,
                     expires_at: None,
                     ip_bound: true,
+                    resolver_id: "debrid",
                 }))
             }
             Err(err) => {

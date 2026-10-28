@@ -202,6 +202,7 @@ impl DownloadEngine {
             uploaded_bytes: 0,
             ratio: 0.0,
             mirrors: final_mirrors,
+            resolved_by: meta.resolved_by,
         };
 
         self.storage.save_download(&item).map_err(|e| e.to_string())?;

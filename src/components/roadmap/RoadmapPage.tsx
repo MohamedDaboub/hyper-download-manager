@@ -6,7 +6,6 @@ import {
   Calendar,
   Sparkles,
   Zap,
-  Globe,
   Package,
   Cpu,
   Shield,
@@ -141,17 +140,17 @@ export const RoadmapPage: React.FC = () => {
     {
       version: 'v1.6',
       title: 'Hébergeurs « Simples » : Liens Directs & API Publiques',
-      targetDate: 'T1 2027',
-      status: 'planned',
+      targetDate: 'Octobre 2026',
+      status: 'completed',
       description:
         'Prise en charge native des clouds et hébergeurs à API publique ou transformations d\'URLs sans captcha.',
-      icon: <Globe className="w-5 h-5 text-cyan-400" />,
+      icon: <CheckCircle2 className="w-5 h-5 text-emerald-400" />,
       tags: ['Dropbox', 'OneDrive', 'Pixeldrain', 'Nextcloud', 'Yandex Disk', 'pCloud', 'MediaFire'],
       features: [
-        { name: 'Résolveurs Dropbox (dl=1), Pixeldrain (API) et Nextcloud (/download)', done: false, desc: 'Transformation directe de lien pour obtenir le flux binaire sans page HTML.' },
-        { name: 'Résolveurs OneDrive, Yandex Disk, pCloud et Hugging Face', done: false, desc: 'Interrogation des APIs publiques officielles pour récupérer le lien direct haut débit.' },
-        { name: 'Résolveurs MediaFire et SourceForge avec extraction sélecteurs CSS', done: false, desc: 'Lecture de page HTML avec extraction robuste du bouton de téléchargement.' },
-        { name: 'Badge « Résolu par : nom » et sélecteur de dossiers partagés', done: false, desc: 'Indicateur visuel sur la carte et sélection granulaire des fichiers dans les répertoires.' },
+        { name: 'Résolveurs Dropbox (dl=1), Pixeldrain (API) et Nextcloud (/download)', done: true, desc: 'Transformation directe de lien pour obtenir le flux binaire sans page HTML.' },
+        { name: 'Résolveurs OneDrive, Yandex Disk, pCloud et Hugging Face', done: true, desc: 'Interrogation des APIs publiques officielles pour récupérer le lien direct haut débit.' },
+        { name: 'Résolveurs MediaFire et SourceForge avec extraction sélecteurs CSS', done: true, desc: 'Lecture de page HTML avec extraction robuste du bouton de téléchargement.' },
+        { name: 'Badge « ⚡ Résolu par : {id} » et sélecteur de dossiers partagés', done: true, desc: 'Indicateur visuel sur la carte et sélection granulaire des fichiers dans les répertoires.' },
       ],
     },
     {

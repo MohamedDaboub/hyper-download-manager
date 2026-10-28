@@ -67,6 +67,8 @@ pub struct ResourceMetadata {
     pub seeds_count: Option<usize>,
     #[serde(default)]
     pub mirrors: Option<Vec<String>>,
+    #[serde(default)]
+    pub resolved_by: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -110,6 +112,8 @@ pub struct DownloadItem {
     pub ratio: f32,
     #[serde(default)]
     pub mirrors: Option<Vec<String>>,
+    #[serde(default)]
+    pub resolved_by: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

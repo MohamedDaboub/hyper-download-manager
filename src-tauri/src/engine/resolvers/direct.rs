@@ -26,6 +26,7 @@ impl Resolver for DirectResolver {
             max_connections: 64,
             expires_at: None,
             ip_bound: false,
+            resolver_id: "direct",
         }))
     }
 }

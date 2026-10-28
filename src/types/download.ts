@@ -80,6 +80,7 @@ export interface ResourceMetadata {
   peers_count?: number | null;
   seeds_count?: number | null;
   mirrors?: string[] | null;
+  resolved_by?: string | null;
 }
 
 export interface DownloadItem {
@@ -113,6 +114,7 @@ export interface DownloadItem {
   uploaded_bytes?: number;
   ratio?: number;
   mirrors?: string[] | null;
+  resolved_by?: string | null;
 }
 
 export interface DownloadProgressEvent {
@@ -132,6 +134,7 @@ export interface DownloadProgressEvent {
   seeds_count?: number | null;
   upload_speed?: number | null;
   ratio?: number | null;
+  resolved_by?: string | null;
 }
 
 export interface AppSettings {

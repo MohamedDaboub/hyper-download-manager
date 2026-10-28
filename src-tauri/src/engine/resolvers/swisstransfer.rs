@@ -46,6 +46,7 @@ impl Resolver for SwissTransferResolver {
                     max_connections: 16,
                     expires_at: None,
                     ip_bound: false,
+                    resolver_id: "swisstransfer",
                 }))
             }
         };
@@ -92,6 +93,7 @@ impl Resolver for SwissTransferResolver {
             max_connections: 16,
             expires_at: None,
             ip_bound: false,
+            resolver_id: "swisstransfer",
         }))
     }
 }

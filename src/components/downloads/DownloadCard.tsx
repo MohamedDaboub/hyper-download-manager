@@ -146,6 +146,15 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
                   ● {item.streams} flux actif{item.streams > 1 ? 's' : ''}
                 </span>
               )}
+              {item.resolved_by && (
+                <>
+                  <span>•</span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 flex items-center gap-1">
+                    <span>⚡ Résolu par :</span>
+                    <span className="font-semibold uppercase">{item.resolved_by}</span>
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>

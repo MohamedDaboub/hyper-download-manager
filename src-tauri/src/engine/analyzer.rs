@@ -421,6 +421,7 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
             peers_count: Some(18),
             seeds_count: Some(7),
             mirrors: None,
+            resolved_by: Some("bittorrent".to_string()),
         });
     }
 
@@ -430,6 +431,7 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
 
     let mut target_url = validated.to_string();
     let mut resolved_suggested_filename: Option<String> = None;
+    let mut resolved_by_name: Option<String> = None;
 
     // Use unified ResolverRegistry to resolve URL transformations (GDrive, SwissTransfer, FileMirage, etc.)
     let registry = super::resolvers::ResolverRegistry::new();
@@ -444,6 +446,9 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
             target_url = direct_link.url.to_string();
             if direct_link.filename.is_some() {
                 resolved_suggested_filename = direct_link.filename;
+            }
+            if direct_link.resolver_id != "direct" {
+                resolved_by_name = Some(direct_link.resolver_id.to_string());
             }
         }
     }
@@ -684,6 +689,7 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
         peers_count,
         seeds_count,
         mirrors: None,
+        resolved_by: resolved_by_name,
     })
 }
 

@@ -63,6 +63,7 @@ impl Resolver for GDriveResolver {
                 max_connections: 16,
                 expires_at: None,
                 ip_bound: false,
+                resolver_id: "gdrive",
             }))
         } else {
             // Already direct or non-matching path
@@ -74,6 +75,7 @@ impl Resolver for GDriveResolver {
                 max_connections: 16,
                 expires_at: None,
                 ip_bound: false,
+                resolver_id: "gdrive",
             }))
         }
     }

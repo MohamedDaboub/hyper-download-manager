@@ -91,11 +91,12 @@ impl Storage {
             );"
         )?;
 
-        // Non-destructive migrations for v1.4 P2P & v1.5 Multi-Mirrors
+        // Non-destructive migrations for v1.4 P2P & v1.5 Multi-Mirrors & v1.6 Resolvers
         let _ = conn.execute("ALTER TABLE downloads ADD COLUMN is_p2p INTEGER DEFAULT 0;", []);
         let _ = conn.execute("ALTER TABLE downloads ADD COLUMN info_hash TEXT;", []);
         let _ = conn.execute("ALTER TABLE downloads ADD COLUMN torrent_files_json TEXT;", []);
         let _ = conn.execute("ALTER TABLE downloads ADD COLUMN mirrors_json TEXT;", []);
+        let _ = conn.execute("ALTER TABLE downloads ADD COLUMN resolved_by TEXT;", []);
 
         Ok(())
     }
@@ -124,8 +125,8 @@ impl Storage {
                 id, url, file_name, dest_path, total_size, downloaded_bytes,
                 status, streams, resumable, expected_sha256, computed_sha256,
                 etag, last_modified, created_at, updated_at, error_message,
-                is_p2p, info_hash, torrent_files_json, mirrors_json
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
+                is_p2p, info_hash, torrent_files_json, mirrors_json, resolved_by
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)
             ON CONFLICT(id) DO UPDATE SET
                 url = excluded.url,
                 downloaded_bytes = excluded.downloaded_bytes,
@@ -139,7 +140,8 @@ impl Storage {
                 is_p2p = excluded.is_p2p,
                 info_hash = excluded.info_hash,
                 torrent_files_json = excluded.torrent_files_json,
-                mirrors_json = excluded.mirrors_json;",
+                mirrors_json = excluded.mirrors_json,
+                resolved_by = excluded.resolved_by;",
             params![
                 item.id,
                 item.url,
@@ -161,6 +163,7 @@ impl Storage {
                 item.info_hash,
                 torrent_files_json,
                 mirrors_json,
+                item.resolved_by,
             ],
         )?;
 
@@ -218,7 +221,7 @@ impl Storage {
             "SELECT id, url, file_name, dest_path, total_size, downloaded_bytes,
                     status, streams, resumable, expected_sha256, computed_sha256,
                     etag, last_modified, created_at, updated_at, error_message,
-                    is_p2p, info_hash, torrent_files_json, mirrors_json
+                    is_p2p, info_hash, torrent_files_json, mirrors_json, resolved_by
              FROM downloads ORDER BY created_at DESC;"
         )?;
 
@@ -234,6 +237,7 @@ impl Storage {
             let torrent_files = torrent_files_json.and_then(|s| serde_json::from_str(&s).ok());
             let mirrors_json: Option<String> = row.get(19)?;
             let mirrors = mirrors_json.and_then(|s| serde_json::from_str(&s).ok());
+            let resolved_by: Option<String> = row.get(20)?;
 
             let status = match status_raw.as_str() {
                 "downloading" | "queued" | "analyzing" => {
@@ -298,6 +302,7 @@ impl Storage {
                 uploaded_bytes: 0,
                 ratio: 0.0,
                 mirrors,
+                resolved_by,
             })
         })?;
 
@@ -427,6 +432,7 @@ mod tests {
             uploaded_bytes: 0,
             ratio: 0.0,
             mirrors: None,
+            resolved_by: None,
         };
 
         storage.save_download(&item).unwrap();

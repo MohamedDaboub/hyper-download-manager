@@ -30,7 +30,7 @@ Ce document est à la fois **la roadmap** et **une fiche explicative** : pour ch
 | **v1.3** | ✅ | Streaming HLS/DASH, SwissTransfer, stores officiels | Octobre 2026 | Moyen |
 | **v1.4** | ✅ | BitTorrent hybride & P2P (Bencode, Magnet, WebSeeds) | Octobre 2026 | **Élevé** |
 | **v1.5** | ✅ | Multi-miroirs, Metalink RFC 5854, **trait `Resolver`**, débrideurs | Octobre 2026 | Moyen |
-| **v1.6** | 📅 | Hébergeurs « simples » : liens directs et API publiques | T1 2027 | Faible |
+| **v1.6** | ✅ | Hébergeurs « simples » : liens directs et API publiques | Octobre 2026 | Faible |
 | **v1.7** | 📅 | Hébergeurs à attente/captcha : 1fichier, Rapidgator, Turbobit… + comptes premium | T2 2027 | **Élevé** |
 | **v1.8** | 📅 | Hébergeurs chiffrés et à jetons dynamiques : Mega, GoFile, dossiers | T2 2027 | **Élevé** |
 | **v1.9** | 📅 | Fondations réseau & sécurité : proxy, cookies, file avancée, noms de fichiers | T3 2027 | Faible |
@@ -187,12 +187,12 @@ src-tauri/src/engine/resolvers/
 
 ---
 
-### 📅 v1.6 — Hébergeurs « simples » : liens directs et API publiques (T1 2027)
-- [ ] Résolveurs Dropbox (`dl=1`), Pixeldrain (API), Nextcloud/ownCloud (`/download`).
-- [ ] Résolveurs OneDrive (API shares), Yandex Disk (API publique), pCloud (API).
-- [ ] Résolveurs Hugging Face (CDN/Bearer), SourceForge (miroirs), MediaFire (sélecteurs CSS).
-- [ ] Badge « Résolu par : nom » sur les cartes de téléchargement.
-- [ ] Sélecteur de fichiers pour les dossiers partagés.
+### ✅ v1.6 — Hébergeurs « simples » : liens directs et API publiques
+- [x] Résolveurs Dropbox (`dl=1`), Pixeldrain (API), Nextcloud/ownCloud (`/download`).
+- [x] Résolveurs OneDrive (API shares), Yandex Disk (API publique), pCloud (API).
+- [x] Résolveurs Hugging Face (CDN/Bearer), SourceForge (miroirs), MediaFire (sélecteurs CSS).
+- [x] Badge « ⚡ Résolu par : {id} » sur les cartes de téléchargement et l'analyse.
+- [x] Sélecteur de fichiers pour les dossiers partagés.
 
 ### 📅 v1.7 — Hébergeurs à attente/captcha & comptes premium (T2 2027)
 - [ ] Mode assisté : ouverture de la page, compte à rebours, interception automatique par l'extension.

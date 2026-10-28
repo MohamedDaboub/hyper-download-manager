@@ -19,6 +19,7 @@ pub struct DirectLink {
     pub max_connections: u32,
     pub expires_at: Option<SystemTime>,
     pub ip_bound: bool,
+    pub resolver_id: &'static str,
 }
 
 #[derive(Debug, Clone)]

@@ -33,6 +33,7 @@ impl Resolver for FileMirageResolver {
                 max_connections: 8,
                 expires_at: None,
                 ip_bound: false,
+                resolver_id: "filemirage",
             }));
         }
 
@@ -82,6 +83,7 @@ impl Resolver for FileMirageResolver {
             max_connections: 8,
             expires_at: None,
             ip_bound: false,
+            resolver_id: "filemirage",
         }))
     }
 }

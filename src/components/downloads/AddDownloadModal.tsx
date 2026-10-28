@@ -741,6 +741,11 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
                     {analysis.content_type}
                   </span>
                 )}
+                {analysis.resolved_by && (
+                  <span className="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono text-[10px] border border-purple-500/30">
+                    ⚡ Résolu par : {analysis.resolved_by.toUpperCase()}
+                  </span>
+                )}
               </div>
             </div>
           )}
