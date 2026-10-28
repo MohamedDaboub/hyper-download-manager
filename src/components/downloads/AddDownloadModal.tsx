@@ -17,6 +17,8 @@ import {
   Trash2,
   Zap,
   FileCode,
+  Clock,
+  ExternalLink,
 } from 'lucide-react';
 import { ResourceMetadata } from '../../types/download';
 import { apiAnalyzeUrl, apiParseTorrentBytes, apiParseMetalink, apiResolveDebridLink } from '../../lib/tauri';
@@ -102,7 +104,7 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
     try {
       const meta = await apiAnalyzeUrl(targetUrl);
       setAnalysis(meta);
-      if (!meta.accepts_ranges) {
+      if (!meta.accepts_ranges || meta.needs_user_action) {
         setStreams(1);
       }
     } catch (err: any) {
@@ -663,6 +665,53 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
                   <span>Lien FileMirage détecté : Résolution directe & Referer automatique</span>
                 </span>
                 <span className="text-[10px] text-cyan-400/80 font-mono">Miroir direct</span>
+              </div>
+            )}
+
+            {/* Mode Assisté v1.7 — Hébergeurs à attente / Captcha */}
+            {analysis && analysis.needs_user_action && (
+              <div className="mt-2 p-3 rounded-xl bg-gradient-to-r from-amber-950/60 to-orange-950/50 border border-amber-500/40 text-amber-200 text-xs space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-amber-400 shrink-0 animate-pulse" />
+                    <span className="font-bold text-amber-300">
+                      {analysis.needs_user_action.action_type === 'wait'
+                        ? `Mode Assisté : Attente imposée de ${analysis.needs_user_action.seconds || 60}s`
+                        : analysis.needs_user_action.action_type === 'captcha'
+                        ? 'Mode Assisté : Résolution de Captcha requise'
+                        : 'Compte ou Clé API Hébergeur Requis'}
+                    </span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[10px] border border-amber-500/30 shrink-0">
+                    v1.7 1 Flux Max
+                  </span>
+                </div>
+
+                <p className="text-[11px] text-amber-200/90 leading-relaxed">
+                  {analysis.needs_user_action.message}
+                  {analysis.needs_user_action.action_type === 'wait' && (
+                    <span>
+                      {' '}Pour préserver votre adresse IP contre les bannissements temporaires, ce téléchargement est automatiquement restreint à <strong>1 flux unique</strong>.
+                    </span>
+                  )}
+                </p>
+
+                {analysis.needs_user_action.page_url && (
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-amber-500/20">
+                    <span className="text-[10px] text-amber-300/80">
+                      Ouvrez la page dans votre navigateur pour valider :
+                    </span>
+                    <a
+                      href={analysis.needs_user_action.page_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-2.5 py-1 rounded bg-amber-600/30 hover:bg-amber-600/50 text-amber-200 border border-amber-400/40 text-[11px] font-semibold flex items-center gap-1.5 transition-colors"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      <span>Ouvrir dans le navigateur</span>
+                    </a>
+                  </div>
+                )}
               </div>
             )}
           </div>

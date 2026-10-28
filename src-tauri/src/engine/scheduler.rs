@@ -9,7 +9,9 @@ use parking_lot::RwLock;
 use reqwest::header::{RANGE, REFERER};
 use tokio::sync::{broadcast, mpsc};
 
-use super::analyzer::{analyze_resource, create_default_client, get_default_referer, validate_url};
+use super::analyzer::{
+    create_default_client, get_default_referer, sanitize_filename, validate_url,
+};
 use super::hasher::{compute_file_sha256, is_valid_sha256_format};
 use super::segment::calculate_segments;
 use super::storage::Storage;
@@ -116,10 +118,16 @@ impl DownloadEngine {
         let id = uuid::Uuid::new_v4().to_string();
         let default_settings = self.get_settings();
         let num_streams = streams.unwrap_or(default_settings.default_streams).clamp(1, 64);
-        let target_dir = dest_dir.unwrap_or(default_settings.download_dir);
+        let target_dir = dest_dir.unwrap_or_else(|| default_settings.download_dir.clone());
 
-        // Analyze URL to determine filename and size
-        let meta = analyze_resource(&url).await.map_err(|e| e.to_string())?;
+        // Analyze URL to determine filename and size using hoster credentials if configured
+        let mut meta = super::analyzer::analyze_resource_with_settings(&url, Some(&default_settings))
+            .await
+            .map_err(|e| e.to_string())?;
+
+        // Double-check filename sanitization for Windows filesystem safety
+        let safe_name = sanitize_filename(&meta.file_name);
+        meta.file_name = safe_name;
 
         let category_dir = if default_settings.auto_categorize {
             PathBuf::from(&target_dir).join(super::types::get_category_subfolder(&meta.file_name))
@@ -142,9 +150,16 @@ impl DownloadEngine {
             None
         };
 
+        // Enforce max_connections = 1 for free hosters requiring user action or unauthenticated
+        let effective_streams = if meta.needs_user_action.is_some() {
+            1
+        } else {
+            num_streams
+        };
+
         let segments = if let Some(size) = meta.total_size {
-            if meta.accepts_ranges && num_streams > 1 {
-                calculate_segments(size, num_streams)
+            if meta.accepts_ranges && effective_streams > 1 {
+                calculate_segments(size, effective_streams)
             } else {
                 calculate_segments(size, 1)
             }

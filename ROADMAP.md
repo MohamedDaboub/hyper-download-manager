@@ -31,7 +31,7 @@ Ce document est à la fois **la roadmap** et **une fiche explicative** : pour ch
 | **v1.4** | ✅ | BitTorrent hybride & P2P (Bencode, Magnet, WebSeeds) | Octobre 2026 | **Élevé** |
 | **v1.5** | ✅ | Multi-miroirs, Metalink RFC 5854, **trait `Resolver`**, débrideurs | Octobre 2026 | Moyen |
 | **v1.6** | ✅ | Hébergeurs « simples » : liens directs et API publiques | Octobre 2026 | Faible |
-| **v1.7** | 📅 | Hébergeurs à attente/captcha : 1fichier, Rapidgator, Turbobit… + comptes premium | T2 2027 | **Élevé** |
+| **v1.7** | ✅ | Hébergeurs à attente/captcha : 1fichier, Rapidgator, Turbobit… + comptes premium | Octobre 2026 | Faible |
 | **v1.8** | 📅 | Hébergeurs chiffrés et à jetons dynamiques : Mega, GoFile, dossiers | T2 2027 | **Élevé** |
 | **v1.9** | 📅 | Fondations réseau & sécurité : proxy, cookies, file avancée, noms de fichiers | T3 2027 | Faible |
 | **v1.10** | 📅 | Cœur découplé, API aria2 JSON-RPC, mises à jour signées | T3 2027 | Moyen |
@@ -194,12 +194,12 @@ src-tauri/src/engine/resolvers/
 - [x] Badge « ⚡ Résolu par : {id} » sur les cartes de téléchargement et l'analyse.
 - [x] Sélecteur de fichiers pour les dossiers partagés.
 
-### 📅 v1.7 — Hébergeurs à attente/captcha & comptes premium (T2 2027)
-- [ ] Mode assisté : ouverture de la page, compte à rebours, interception automatique par l'extension.
-- [ ] Résolveurs premium par API : 1fichier, Rapidgator, Nitroflare.
-- [ ] Résolveur générique XFileSharing (DDownload, Katfile, Filejoker) avec table de domaines.
-- [ ] Gestion des sessions et trousseau de clés sécurisé.
-- [ ] Respect strict des plafonds (`max_connections = 1` en gratuit).
+### ✅ v1.7 — Hébergeurs à attente/captcha & comptes premium
+- [x] Mode assisté : ouverture de la page, compte à rebours, limitation stricte à 1 flux et interception automatique par l'extension.
+- [x] Résolveurs officiels premium par API : 1fichier (API get_token Bearer), Rapidgator (Session v2 login/token), Turbobit (API v2), Nitroflare (API v2).
+- [x] Résolveur générique XFileSharing (DDownload, Katfile, Rapidrar, Filejoker) avec table de domaines et compte à rebours.
+- [x] Gestion des sessions et trousseau de clés sécurisé dans les Paramètres de l'application.
+- [x] Respect strict des plafonds (`max_connections = 1` en gratuit pour préserver l'IP).
 
 ### 📅 v1.8 — Hébergeurs chiffrés et à jetons : Mega, GoFile, WeTransfer (T2 2027)
 - [ ] Déchiffrement AES-128-CTR à la volée pendant le téléchargement parallèle pour Mega.

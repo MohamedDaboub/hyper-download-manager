@@ -59,6 +59,14 @@ export interface MetalinkMetadata {
   mirrors: string[];
 }
 
+export interface UserActionInfo {
+  action_type: 'wait' | 'captcha' | 'login' | 'apikey';
+  seconds?: number | null;
+  page_url?: string | null;
+  provider?: string | null;
+  message: string;
+}
+
 export interface ResourceMetadata {
   url: string;
   final_url: string;
@@ -81,6 +89,7 @@ export interface ResourceMetadata {
   seeds_count?: number | null;
   mirrors?: string[] | null;
   resolved_by?: string | null;
+  needs_user_action?: UserActionInfo | null;
 }
 
 export interface DownloadItem {
@@ -155,6 +164,12 @@ export interface AppSettings {
   play_sound_on_complete: boolean;
   debrid_provider?: string;
   debrid_api_key?: string;
+  onefichier_api_key?: string;
+  rapidgator_login?: string;
+  rapidgator_password?: string;
+  turbobit_api_key?: string;
+  nitroflare_user?: string;
+  nitroflare_key?: string;
 }
 
 export interface ServerPortStatus {

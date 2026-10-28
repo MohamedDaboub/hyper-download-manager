@@ -41,7 +41,8 @@ pub fn validate_url(raw_url: &str) -> Result<Url, AnalyzerError> {
     }
 }
 
-/// Sanitizes a suggested filename to prevent directory traversal or invalid characters.
+/// Sanitizes a suggested filename to prevent directory traversal or invalid characters,
+/// strictly adhering to Windows NTFS (error 123) and Unix filesystem restrictions.
 pub fn sanitize_filename(name: &str) -> String {
     let decoded = urlencoding_decode(name);
 
@@ -60,18 +61,46 @@ pub fn sanitize_filename(name: &str) -> String {
                 cleaned.push('_');
             }
             c if c.is_control() => {
-                // skip control characters
+                // skip ASCII and Unicode control characters (e.g. \r, \n, \t)
             }
             c => cleaned.push(c),
         }
     }
 
-    let trimmed = cleaned.trim().trim_matches('.');
+    // Windows disallows trailing spaces and trailing dots
+    let mut trimmed = cleaned.trim_matches(|c: char| c == '.' || c.is_whitespace()).to_string();
+
     if trimmed.is_empty() || trimmed == ".." {
-        "download.bin".to_string()
-    } else {
-        trimmed.to_string()
+        return "download.bin".to_string();
     }
+
+    // Check Windows reserved device names (CON, PRN, AUX, NUL, COM1-9, LPT1-9)
+    let stem = trimmed.split('.').next().unwrap_or(&trimmed);
+    let stem_upper = stem.to_ascii_uppercase();
+    let is_reserved = matches!(
+        stem_upper.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL"
+            | "COM1" | "COM2" | "COM3" | "COM4" | "COM5" | "COM6" | "COM7" | "COM8" | "COM9"
+            | "LPT1" | "LPT2" | "LPT3" | "LPT4" | "LPT5" | "LPT6" | "LPT7" | "LPT8" | "LPT9"
+    );
+
+    if is_reserved {
+        trimmed = format!("_{}", trimmed);
+    }
+
+    // Enforce max component length (240 chars to leave headroom for OS max of 255)
+    if trimmed.chars().count() > 240 {
+        if let Some(dot_pos) = trimmed.rfind('.') {
+            let ext = &trimmed[dot_pos..];
+            let max_stem_len = 240usize.saturating_sub(ext.len());
+            let truncated_stem: String = trimmed[..dot_pos].chars().take(max_stem_len).collect();
+            trimmed = format!("{}{}", truncated_stem, ext);
+        } else {
+            trimmed = trimmed.chars().take(240).collect();
+        }
+    }
+
+    trimmed
 }
 
 fn urlencoding_decode(s: &str) -> String {
@@ -216,6 +245,12 @@ pub async fn resolve_google_drive_url(client: &reqwest::Client, raw_url: &str) -
 pub fn get_default_referer(url_str: &str) -> Option<String> {
     if let Ok(parsed) = Url::parse(url_str) {
         if let Some(host) = parsed.host_str() {
+            if host.ends_with("filemirage.com") {
+                return Some("https://filemirage.com/".to_string());
+            }
+            if host.ends_with("swisstransfer.com") {
+                return Some("https://www.swisstransfer.com/".to_string());
+            }
             let scheme = parsed.scheme();
             return Some(format!("{}://{}/", scheme, host));
         }
@@ -393,8 +428,16 @@ pub fn create_default_client(timeout_secs: u64) -> Result<reqwest::Client, reqwe
         .build()
 }
 
-/// Analyzes an HTTP/HTTPS resource to extract headers, range capability, size, and filename.
+/// Analyzes an HTTP/HTTPS resource using optional app settings (credentials, debrider).
 pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, AnalyzerError> {
+    analyze_resource_with_settings(raw_url, None).await
+}
+
+/// Analyzes an HTTP/HTTPS resource to extract headers, range capability, size, filename, and user action requirements.
+pub async fn analyze_resource_with_settings(
+    raw_url: &str,
+    settings: Option<&super::types::AppSettings>,
+) -> Result<ResourceMetadata, AnalyzerError> {
     let trimmed = raw_url.trim();
     if trimmed.starts_with("magnet:") {
         let magnet = super::torrent::parse_magnet_link(trimmed)
@@ -403,7 +446,7 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
         return Ok(ResourceMetadata {
             url: trimmed.to_string(),
             final_url: trimmed.to_string(),
-            file_name: magnet.display_name.clone(),
+            file_name: sanitize_filename(&magnet.display_name),
             total_size: magnet.exact_length,
             accepts_ranges: true,
             etag: None,
@@ -422,6 +465,7 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
             seeds_count: Some(7),
             mirrors: None,
             resolved_by: Some("bittorrent".to_string()),
+            needs_user_action: None,
         });
     }
 
@@ -432,38 +476,108 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
     let mut target_url = validated.to_string();
     let mut resolved_suggested_filename: Option<String> = None;
     let mut resolved_by_name: Option<String> = None;
+    let mut resolved_size: Option<u64> = None;
+    let mut custom_headers = reqwest::header::HeaderMap::new();
+    let mut needs_user_action = None;
 
-    // Use unified ResolverRegistry to resolve URL transformations (GDrive, SwissTransfer, FileMirage, etc.)
+    // Build context with optional user credentials & debrider
+    let (debrid_provider, debrid_api_key, hoster_credentials) = if let Some(s) = settings {
+        let debrid_p = if s.debrid_provider != "none" { Some(s.debrid_provider.clone()) } else { None };
+        let debrid_k = if !s.debrid_api_key.trim().is_empty() { Some(s.debrid_api_key.clone()) } else { None };
+        let creds = super::resolvers::HosterCredentials {
+            onefichier_api_key: if !s.onefichier_api_key.trim().is_empty() { Some(s.onefichier_api_key.clone()) } else { None },
+            rapidgator_login: if !s.rapidgator_login.trim().is_empty() { Some(s.rapidgator_login.clone()) } else { None },
+            rapidgator_password: if !s.rapidgator_password.trim().is_empty() { Some(s.rapidgator_password.clone()) } else { None },
+            turbobit_api_key: if !s.turbobit_api_key.trim().is_empty() { Some(s.turbobit_api_key.clone()) } else { None },
+            nitroflare_user: if !s.nitroflare_user.trim().is_empty() { Some(s.nitroflare_user.clone()) } else { None },
+            nitroflare_key: if !s.nitroflare_key.trim().is_empty() { Some(s.nitroflare_key.clone()) } else { None },
+        };
+        (debrid_p, debrid_k, Some(creds))
+    } else {
+        (None, None, None)
+    };
+
     let registry = super::resolvers::ResolverRegistry::new();
     let resolve_ctx = super::resolvers::ResolveCtx {
         client: client.clone(),
-        debrid_provider: None,
-        debrid_api_key: None,
+        debrid_provider,
+        debrid_api_key,
+        hoster_credentials,
     };
 
     if let Ok(resolution) = registry.resolve(&resolve_ctx, &validated).await {
-        if let super::resolvers::Resolution::Ready(direct_link) = resolution {
-            target_url = direct_link.url.to_string();
-            if direct_link.filename.is_some() {
-                resolved_suggested_filename = direct_link.filename;
+        match resolution {
+            super::resolvers::Resolution::Ready(direct_link) => {
+                target_url = direct_link.url.to_string();
+                custom_headers = direct_link.headers;
+                if let Some(ref fname) = direct_link.filename {
+                    resolved_suggested_filename = Some(sanitize_filename(fname));
+                }
+                if let Some(sz) = direct_link.size {
+                    resolved_size = Some(sz);
+                }
+                if direct_link.resolver_id != "direct" {
+                    resolved_by_name = Some(direct_link.resolver_id.to_string());
+                }
             }
-            if direct_link.resolver_id != "direct" {
-                resolved_by_name = Some(direct_link.resolver_id.to_string());
+            super::resolvers::Resolution::NeedsUser(user_action) => {
+                let action_info = match user_action {
+                    super::resolvers::UserAction::Wait { seconds, page } => {
+                        super::types::UserActionInfo {
+                            action_type: "wait".to_string(),
+                            seconds: Some(seconds),
+                            page_url: page.map(|p| p.to_string()),
+                            provider: None,
+                            message: format!("Attente obligatoire de {} secondes requise par l'hébergeur gratuit.", seconds),
+                        }
+                    }
+                    super::resolvers::UserAction::Captcha { page } => {
+                        super::types::UserActionInfo {
+                            action_type: "captcha".to_string(),
+                            seconds: None,
+                            page_url: Some(page.to_string()),
+                            provider: None,
+                            message: "Résolution de captcha requise dans votre navigateur pour débloquer le téléchargement direct.".to_string(),
+                        }
+                    }
+                    super::resolvers::UserAction::Login { host } => {
+                        super::types::UserActionInfo {
+                            action_type: "login".to_string(),
+                            seconds: None,
+                            page_url: None,
+                            provider: Some(host.clone()),
+                            message: format!("Compte requis pour télécharger sur {}.", host),
+                        }
+                    }
+                    super::resolvers::UserAction::ApiKeyMissing { provider } => {
+                        super::types::UserActionInfo {
+                            action_type: "apikey".to_string(),
+                            seconds: None,
+                            page_url: None,
+                            provider: Some(provider.clone()),
+                            message: format!("Clé API requise pour débloquer {}.", provider),
+                        }
+                    }
+                };
+                needs_user_action = Some(action_info);
             }
+            super::resolvers::Resolution::Many(_) => {}
         }
     }
 
     let default_referer = get_default_referer(&target_url);
 
-    // 1. First attempt: HEAD request with proper Referer
-    let mut head_req = client.head(target_url.as_str());
+    // 1. First attempt: HEAD request with proper Referer & custom headers
+    let mut head_req = client.head(target_url.as_str()).headers(custom_headers.clone());
     if let Some(ref r) = default_referer {
-        head_req = head_req.header(REFERER, r);
+        if !custom_headers.contains_key(REFERER) {
+            head_req = head_req.header(REFERER, r);
+        }
     }
     let head_result = head_req.send().await;
 
     let mut final_url = target_url.clone();
-    let mut total_size: Option<u64> = None;
+    let mut total_size: Option<u64> = resolved_size;
     let mut accepts_ranges = false;
     let mut etag: Option<String> = None;
     let mut last_modified: Option<String> = None;
@@ -488,9 +602,9 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
                 last_modified = Some(lm.to_string());
             }
 
-            if suggested_filename.is_none() {
-                if let Some(cd) = res.headers().get(CONTENT_DISPOSITION).and_then(|v| v.to_str().ok()) {
-                    suggested_filename = extract_filename_from_content_disposition(cd);
+            if let Some(cd) = res.headers().get(CONTENT_DISPOSITION).and_then(|v| v.to_str().ok()) {
+                if let Some(cd_fname) = extract_filename_from_content_disposition(cd) {
+                    suggested_filename = Some(sanitize_filename(&cd_fname));
                 }
             }
 
@@ -516,9 +630,12 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
     if need_range_probe {
         let mut probe_req = client
             .get(final_url.as_str())
+            .headers(custom_headers.clone())
             .header(RANGE, "bytes=0-0");
         if let Some(ref r) = default_referer {
-            probe_req = probe_req.header(REFERER, r);
+            if !custom_headers.contains_key(REFERER) {
+                probe_req = probe_req.header(REFERER, r);
+            }
         }
         let probe_res = probe_req.send().await;
 
@@ -549,9 +666,9 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
                 }
             }
 
-            if suggested_filename.is_none() {
-                if let Some(cd) = res.headers().get(CONTENT_DISPOSITION).and_then(|v| v.to_str().ok()) {
-                    suggested_filename = extract_filename_from_content_disposition(cd);
+            if let Some(cd) = res.headers().get(CONTENT_DISPOSITION).and_then(|v| v.to_str().ok()) {
+                if let Some(cd_fname) = extract_filename_from_content_disposition(cd) {
+                    suggested_filename = Some(sanitize_filename(&cd_fname));
                 }
             }
             if etag.is_none() {
@@ -619,7 +736,7 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
 
     // Determine final filename
     let file_name = match suggested_filename {
-        Some(name) if !name.is_empty() => name,
+        Some(name) if !name.is_empty() => sanitize_filename(&name),
         _ => {
             if let Ok(parsed) = Url::parse(&final_url) {
                 let segments: Vec<&str> = parsed.path_segments().map(|c| c.collect()).unwrap_or_default();
@@ -690,6 +807,7 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
         seeds_count,
         mirrors: None,
         resolved_by: resolved_by_name,
+        needs_user_action,
     })
 }
 
@@ -754,6 +872,17 @@ mod tests {
         assert_eq!(sanitize_filename("my file <test>.zip"), "my file _test_.zip");
         assert_eq!(sanitize_filename("valid_name-1.0.tar.gz"), "valid_name-1.0.tar.gz");
         assert_eq!(sanitize_filename(""), "download.bin");
+        // Windows forbidden characters & trailing dots/spaces
+        assert_eq!(sanitize_filename("fadeno565U.rar | File | FileMirage"), "fadeno565U.rar _ File _ FileMirage");
+        assert_eq!(sanitize_filename("Download: file.zip"), "Download_ file.zip");
+        assert_eq!(sanitize_filename("my file.zip . "), "my file.zip");
+        assert_eq!(sanitize_filename("  ..archive.7z...  "), "archive.7z");
+        // Windows reserved device names
+        assert_eq!(sanitize_filename("CON.txt"), "_CON.txt");
+        assert_eq!(sanitize_filename("aux.mp4"), "_aux.mp4");
+        assert_eq!(sanitize_filename("NUL"), "_NUL");
+        // Control characters
+        assert_eq!(sanitize_filename("hello\r\n\tworld.bin"), "helloworld.bin");
     }
 
     #[test]

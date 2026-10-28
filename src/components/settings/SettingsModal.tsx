@@ -49,6 +49,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [showApiKey, setShowApiKey] = useState(false);
+  const [showOneFichierKey, setShowOneFichierKey] = useState(false);
+  const [showRapidgatorPass, setShowRapidgatorPass] = useState(false);
+  const [showTurbobitKey, setShowTurbobitKey] = useState(false);
+  const [showNitroflareKey, setShowNitroflareKey] = useState(false);
   const [testingDebrid, setTestingDebrid] = useState(false);
   const [debridTestResult, setDebridTestResult] = useState<{ success: boolean; message: string } | null>(null);
 
@@ -587,7 +591,149 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
 
-            {/* Section 6: Privacy & Security Guarantee */}
+            {/* Section 6: Hébergeurs Premium & Clés API (v1.7) */}
+            <div className="space-y-3 pt-3 border-t border-slate-800">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+                  <Key className="w-4 h-4 text-amber-400" />
+                  <span>Comptes Hébergeurs & Clés API Premium</span>
+                </h3>
+                <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[10px] border border-amber-500/30">
+                  v1.7 Hébergeurs Direct
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                Renseignez vos identifiants ou clés API pour télécharger directement sans temps d'attente, sans captcha et à vitesse multi-flux maximale (16 flux). Si laissé vide, le <strong>mode assisté</strong> s'activera automatiquement (1 flux + compte à rebours).
+              </p>
+
+              <div className="space-y-3 p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+                {/* 1fichier API Key */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-medium text-slate-300 flex items-center gap-1.5">
+                      <span>1fichier.com (Clé API)</span>
+                    </label>
+                    <span className="text-[10px] text-slate-500 font-mono">16 flux • API officielle</span>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type={showOneFichierKey ? 'text' : 'password'}
+                      value={form.onefichier_api_key || ''}
+                      onChange={(e) => setForm({ ...form, onefichier_api_key: e.target.value })}
+                      placeholder="Ex: pk_1fichier_... (disponible dans votre console 1fichier)"
+                      className="w-full glass-input rounded-lg pl-3 pr-8 py-1.5 font-mono text-xs text-slate-200 placeholder-slate-600"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowOneFichierKey(!showOneFichierKey)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors"
+                      title={showOneFichierKey ? 'Masquer la clé' : 'Afficher la clé'}
+                    >
+                      {showOneFichierKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Rapidgator Login / Password */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-medium text-slate-300 flex items-center gap-1.5">
+                      <span>Rapidgator.net (Compte Premium)</span>
+                    </label>
+                    <span className="text-[10px] text-slate-500 font-mono">8 flux • Session v2</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={form.rapidgator_login || ''}
+                      onChange={(e) => setForm({ ...form, rapidgator_login: e.target.value })}
+                      placeholder="Email ou Identifiant"
+                      className="glass-input rounded-lg px-3 py-1.5 font-mono text-xs text-slate-200 placeholder-slate-600"
+                    />
+                    <div className="relative">
+                      <input
+                        type={showRapidgatorPass ? 'text' : 'password'}
+                        value={form.rapidgator_password || ''}
+                        onChange={(e) => setForm({ ...form, rapidgator_password: e.target.value })}
+                        placeholder="Mot de passe"
+                        className="w-full glass-input rounded-lg pl-3 pr-8 py-1.5 font-mono text-xs text-slate-200 placeholder-slate-600"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowRapidgatorPass(!showRapidgatorPass)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors"
+                      >
+                        {showRapidgatorPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Turbobit & Nitroflare in 2 columns */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                  {/* Turbobit API Key */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[11px] font-medium text-slate-300">
+                        Turbobit.net (Clé API)
+                      </label>
+                    </div>
+                    <div className="relative">
+                      <input
+                        type={showTurbobitKey ? 'text' : 'password'}
+                        value={form.turbobit_api_key || ''}
+                        onChange={(e) => setForm({ ...form, turbobit_api_key: e.target.value })}
+                        placeholder="Clé API Turbobit"
+                        className="w-full glass-input rounded-lg pl-3 pr-8 py-1.5 font-mono text-xs text-slate-200 placeholder-slate-600"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowTurbobitKey(!showTurbobitKey)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors"
+                      >
+                        {showTurbobitKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Nitroflare Premium Key */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[11px] font-medium text-slate-300">
+                        Nitroflare (User & Clé)
+                      </label>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={form.nitroflare_user || ''}
+                        onChange={(e) => setForm({ ...form, nitroflare_user: e.target.value })}
+                        placeholder="User"
+                        className="w-1/3 glass-input rounded-lg px-2 py-1.5 font-mono text-xs text-slate-200 placeholder-slate-600"
+                      />
+                      <div className="relative flex-1">
+                        <input
+                          type={showNitroflareKey ? 'text' : 'password'}
+                          value={form.nitroflare_key || ''}
+                          onChange={(e) => setForm({ ...form, nitroflare_key: e.target.value })}
+                          placeholder="Premium Key"
+                          className="w-full glass-input rounded-lg pl-2 pr-7 py-1.5 font-mono text-xs text-slate-200 placeholder-slate-600"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNitroflareKey(!showNitroflareKey)}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors"
+                        >
+                          {showNitroflareKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Section 7: Privacy & Security Guarantee */}
             <div className="p-3.5 rounded-xl bg-slate-900/50 border border-slate-800 space-y-1.5 text-[11px] text-slate-400">
               <div className="flex items-center gap-2 text-slate-200 font-semibold">
                 <Shield className="w-4 h-4 text-emerald-400" />

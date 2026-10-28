@@ -1,13 +1,25 @@
 use async_trait::async_trait;
 use reqwest::header::HeaderMap;
+use serde::{Deserialize, Serialize};
 use std::time::SystemTime;
 use url::Url;
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct HosterCredentials {
+    pub onefichier_api_key: Option<String>,
+    pub rapidgator_login: Option<String>,
+    pub rapidgator_password: Option<String>,
+    pub turbobit_api_key: Option<String>,
+    pub nitroflare_user: Option<String>,
+    pub nitroflare_key: Option<String>,
+}
 
 #[derive(Debug, Clone)]
 pub struct ResolveCtx {
     pub client: reqwest::Client,
     pub debrid_provider: Option<String>,
     pub debrid_api_key: Option<String>,
+    pub hoster_credentials: Option<HosterCredentials>,
 }
 
 #[derive(Debug, Clone)]
@@ -29,11 +41,11 @@ pub enum Resolution {
     NeedsUser(UserAction),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum UserAction {
     Captcha { page: Url },
     Login { host: String },
-    Wait { seconds: u32 },
+    Wait { seconds: u32, page: Option<Url> },
     ApiKeyMissing { provider: String },
 }
 

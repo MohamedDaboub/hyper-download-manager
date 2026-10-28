@@ -2,8 +2,7 @@ use std::path::PathBuf;
 use tauri::State;
 
 use crate::engine::{
-    analyze_resource, start_capture_server, validate_url, AppSettings, DownloadItem,
-    ResourceMetadata,
+    start_capture_server, validate_url, AppSettings, DownloadItem, ResourceMetadata,
 };
 use crate::state::AppState;
 
@@ -17,9 +16,12 @@ pub struct ServerPortStatus {
 }
 
 #[tauri::command]
-pub async fn analyze_url(url: String) -> Result<ResourceMetadata, String> {
+pub async fn analyze_url(state: State<'_, AppState>, url: String) -> Result<ResourceMetadata, String> {
     validate_url(&url).map_err(|e| e.to_string())?;
-    analyze_resource(&url).await.map_err(|e| e.to_string())
+    let settings = state.engine.get_settings();
+    super::engine::analyzer::analyze_resource_with_settings(&url, Some(&settings))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

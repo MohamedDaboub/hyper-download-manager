@@ -69,6 +69,17 @@ pub struct ResourceMetadata {
     pub mirrors: Option<Vec<String>>,
     #[serde(default)]
     pub resolved_by: Option<String>,
+    #[serde(default)]
+    pub needs_user_action: Option<UserActionInfo>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UserActionInfo {
+    pub action_type: String, // "wait" | "captcha" | "login" | "apikey"
+    pub seconds: Option<u32>,
+    pub page_url: Option<String>,
+    pub provider: Option<String>,
+    pub message: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -164,6 +175,18 @@ pub struct AppSettings {
     pub debrid_provider: String,
     #[serde(default)]
     pub debrid_api_key: String,
+    #[serde(default)]
+    pub onefichier_api_key: String,
+    #[serde(default)]
+    pub rapidgator_login: String,
+    #[serde(default)]
+    pub rapidgator_password: String,
+    #[serde(default)]
+    pub turbobit_api_key: String,
+    #[serde(default)]
+    pub nitroflare_user: String,
+    #[serde(default)]
+    pub nitroflare_key: String,
 }
 
 fn default_debrid_provider() -> String {
@@ -209,6 +232,12 @@ impl Default for AppSettings {
             play_sound_on_complete: true,
             debrid_provider: "none".to_string(),
             debrid_api_key: String::new(),
+            onefichier_api_key: String::new(),
+            rapidgator_login: String::new(),
+            rapidgator_password: String::new(),
+            turbobit_api_key: String::new(),
+            nitroflare_user: String::new(),
+            nitroflare_key: String::new(),
         }
     }
 }

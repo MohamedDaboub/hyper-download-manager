@@ -105,6 +105,12 @@ export async function apiGetSettings(): Promise<AppSettings> {
       play_sound_on_complete: true,
       debrid_provider: 'none',
       debrid_api_key: '',
+      onefichier_api_key: '',
+      rapidgator_login: '',
+      rapidgator_password: '',
+      turbobit_api_key: '',
+      nitroflare_user: '',
+      nitroflare_key: '',
     };
   }
   return await invoke<AppSettings>('get_settings');

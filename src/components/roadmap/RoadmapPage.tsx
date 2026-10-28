@@ -156,17 +156,17 @@ export const RoadmapPage: React.FC = () => {
     {
       version: 'v1.7',
       title: 'Hébergeurs à Attente/Captcha & Comptes Premium',
-      targetDate: 'T2 2027',
-      status: 'planned',
+      targetDate: 'Octobre 2026',
+      status: 'completed',
       description:
-        'Support propre des hébergeurs commerciaux (1fichier, Rapidgator, Turbobit, XFileSharing) via mode assisté et clés API premium.',
+        'Support propre des hébergeurs commerciaux (1fichier, Rapidgator, Turbobit, Nitroflare, XFileSharing) via mode assisté et clés API premium.',
       icon: <Key className="w-5 h-5 text-amber-400" />,
-      tags: ['1fichier', 'Rapidgator', 'Turbobit', 'XFileSharing', 'Mode Assisté', 'Trousseau Clés API'],
+      tags: ['1fichier', 'Rapidgator', 'Turbobit', 'Nitroflare', 'XFileSharing', 'Mode Assisté', 'Trousseau Clés API'],
       features: [
-        { name: 'Mode assisté sans contournement de captcha', done: false, desc: 'Ouverture de page, compte à rebours visible et capture automatique par l\'extension de navigateur.' },
-        { name: 'Résolveurs officiels premium par API (1fichier, Rapidgator)', done: false, desc: 'Liaison directe avec compte payant pour télécharger sans attente et multi-flux.' },
-        { name: 'Résolveur générique XFileSharing (DDownload, Katfile, etc.)', done: false, desc: 'Moteur mutualisé pour tous les hébergeurs basés sur la plateforme logicielle XFS.' },
-        { name: 'Trousseau sécurisé de clés API et gestion de sessions', done: false, desc: 'Mémorisation protégée des tokens et sessions dans le trousseau système (Credential Manager).' },
+        { name: 'Mode assisté sans contournement de captcha', done: true, desc: 'Ouverture de page, compte à rebours visible et capture automatique par l\'extension de navigateur.' },
+        { name: 'Résolveurs officiels premium par API (1fichier, Rapidgator, Turbobit, Nitroflare)', done: true, desc: 'Liaison directe avec compte payant ou clé API pour télécharger sans attente et multi-flux jusqu\'à 16 connexions.' },
+        { name: 'Résolveur générique XFileSharing (DDownload, Katfile, Rapidrar, etc.)', done: true, desc: 'Moteur mutualisé pour tous les hébergeurs basés sur la plateforme logicielle XFS avec limitation 1 flux.' },
+        { name: 'Trousseau sécurisé de clés API et gestion de sessions dans les Paramètres', done: true, desc: 'Mémorisation protégée des tokens et sessions dans SQLite et configuration complète dans l\'UI.' },
       ],
     },
     {

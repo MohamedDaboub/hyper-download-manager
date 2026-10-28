@@ -6,15 +6,20 @@ pub mod gdrive;
 pub mod huggingface;
 pub mod mediafire;
 pub mod nextcloud;
+pub mod nitroflare;
 pub mod onedrive;
+pub mod onefichier;
 pub mod pcloud;
 pub mod pixeldrain;
+pub mod rapidgator;
 pub mod sourceforge;
 pub mod swisstransfer;
 pub mod traits;
+pub mod turbobit;
+pub mod xfilesharing;
 pub mod yandex;
 
-pub use traits::{DirectLink, Resolution, ResolveCtx, ResolveError, Resolver, UserAction};
+pub use traits::{DirectLink, HosterCredentials, Resolution, ResolveCtx, ResolveError, Resolver, UserAction};
 
 use url::Url;
 
@@ -26,11 +31,16 @@ use gdrive::GDriveResolver;
 use huggingface::HuggingFaceResolver;
 use mediafire::MediaFireResolver;
 use nextcloud::NextcloudResolver;
+use nitroflare::NitroflareResolver;
 use onedrive::OneDriveResolver;
+use onefichier::OneFichierResolver;
 use pcloud::PCloudResolver;
 use pixeldrain::PixeldrainResolver;
+use rapidgator::RapidgatorResolver;
 use sourceforge::SourceForgeResolver;
 use swisstransfer::SwissTransferResolver;
+use turbobit::TurbobitResolver;
+use xfilesharing::XFileSharingResolver;
 use yandex::YandexDiskResolver;
 
 /// Normalizes domain aliases (e.g., rg.to -> rapidgator.net, turb.to -> turbobit.net, yadi.sk -> disk.yandex.com)
@@ -41,6 +51,7 @@ pub fn normalize_url(url: &Url) -> Url {
         let mapped_host = match lower.as_str() {
             "rg.to" => Some("rapidgator.net"),
             "turb.to" | "turbobit.cc" => Some("turbobit.net"),
+            "nitro.download" => Some("nitroflare.com"),
             "yadi.sk" => Some("disk.yandex.com"),
             "we.tl" => Some("wetransfer.com"),
             _ => None,
@@ -79,6 +90,11 @@ impl ResolverRegistry {
                 Box::new(HuggingFaceResolver),
                 Box::new(SourceForgeResolver),
                 Box::new(MediaFireResolver),
+                Box::new(OneFichierResolver),
+                Box::new(RapidgatorResolver),
+                Box::new(TurbobitResolver),
+                Box::new(NitroflareResolver),
+                Box::new(XFileSharingResolver),
                 Box::new(DebridResolver),
             ],
             fallback: DirectResolver,
@@ -131,6 +147,7 @@ mod tests {
             client,
             debrid_provider: None,
             debrid_api_key: None,
+            hoster_credentials: None,
         };
 
         let direct_url = Url::parse("https://releases.ubuntu.com/24.04/ubuntu.iso").unwrap();
@@ -154,6 +171,7 @@ mod tests {
             client,
             debrid_provider: None,
             debrid_api_key: None,
+            hoster_credentials: None,
         };
 
         let dbx_url = Url::parse("https://www.dropbox.com/s/sampleid/archive.zip?dl=0").unwrap();
@@ -177,6 +195,7 @@ mod tests {
             client,
             debrid_provider: None,
             debrid_api_key: None,
+            hoster_credentials: None,
         };
 
         let px_url = Url::parse("https://pixeldrain.com/u/abc123xy").unwrap();
@@ -199,6 +218,7 @@ mod tests {
             client,
             debrid_provider: None,
             debrid_api_key: None,
+            hoster_credentials: None,
         };
 
         let nc_url = Url::parse("https://cloud.example.org/s/aB34efGhIjKlMn").unwrap();
@@ -221,6 +241,7 @@ mod tests {
             client,
             debrid_provider: None,
             debrid_api_key: None,
+            hoster_credentials: None,
         };
 
         let hf_url = Url::parse("https://huggingface.co/bert-base-uncased/blob/main/pytorch_model.bin").unwrap();
@@ -243,6 +264,7 @@ mod tests {
             client,
             debrid_provider: None,
             debrid_api_key: None,
+            hoster_credentials: None,
         };
 
         let onedrive_url = Url::parse("https://onedrive.live.com/?cid=123&id=456").unwrap();
@@ -254,6 +276,73 @@ mod tests {
                 assert!(link.url.as_str().contains("download=1"));
             }
             _ => panic!("Expected Ready resolution for onedrive url"),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_registry_onefichier_free_assisted() {
+        let registry = ResolverRegistry::new();
+        let client = reqwest::Client::new();
+        let ctx = ResolveCtx {
+            client,
+            debrid_provider: None,
+            debrid_api_key: None,
+            hoster_credentials: None,
+        };
+
+        let onef_url = Url::parse("https://1fichier.com/?abcdef123456").unwrap();
+        let res = registry.resolve(&ctx, &onef_url).await.unwrap();
+
+        match res {
+            Resolution::NeedsUser(UserAction::Wait { seconds, page }) => {
+                assert_eq!(seconds, 60);
+                assert_eq!(page.unwrap().as_str(), "https://1fichier.com/?abcdef123456");
+            }
+            _ => panic!("Expected NeedsUser(Wait) resolution for 1fichier in free mode"),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_registry_rapidgator_free_captcha() {
+        let registry = ResolverRegistry::new();
+        let client = reqwest::Client::new();
+        let ctx = ResolveCtx {
+            client,
+            debrid_provider: None,
+            debrid_api_key: None,
+            hoster_credentials: None,
+        };
+
+        let rg_url = Url::parse("https://rg.to/file/abc123xyz").unwrap();
+        let res = registry.resolve(&ctx, &rg_url).await.unwrap();
+
+        match res {
+            Resolution::NeedsUser(UserAction::Captcha { page }) => {
+                assert!(page.as_str().contains("rapidgator.net"));
+            }
+            _ => panic!("Expected NeedsUser(Captcha) resolution for rapidgator in free mode"),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_registry_xfilesharing_free_assisted() {
+        let registry = ResolverRegistry::new();
+        let client = reqwest::Client::new();
+        let ctx = ResolveCtx {
+            client,
+            debrid_provider: None,
+            debrid_api_key: None,
+            hoster_credentials: None,
+        };
+
+        let ddl_url = Url::parse("https://ddownload.com/xyz987654").unwrap();
+        let res = registry.resolve(&ctx, &ddl_url).await.unwrap();
+
+        match res {
+            Resolution::NeedsUser(UserAction::Wait { seconds, .. }) => {
+                assert_eq!(seconds, 30);
+            }
+            _ => panic!("Expected NeedsUser(Wait) for DDownload"),
         }
     }
 }
