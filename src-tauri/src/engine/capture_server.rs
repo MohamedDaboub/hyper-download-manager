@@ -16,6 +16,17 @@ impl CaptureServerHandle {
     }
 }
 
+fn spawn_async<F>(future: F)
+where
+    F: std::future::Future<Output = ()> + Send + 'static,
+{
+    if let Ok(handle) = tokio::runtime::Handle::try_current() {
+        handle.spawn(future);
+    } else {
+        tauri::async_runtime::spawn(future);
+    }
+}
+
 pub fn start_capture_server(
     engine: Arc<DownloadEngine>,
     port: u16,
@@ -24,7 +35,7 @@ pub fn start_capture_server(
     let stop_flag = Arc::new(AtomicBool::new(false));
     let stop_flag_clone = Arc::clone(&stop_flag);
 
-    tokio::spawn(async move {
+    spawn_async(async move {
         // Enforce strictly 127.0.0.1 loopback binding for security
         let addr = SocketAddr::from(([127, 0, 0, 1], port));
         let listener = match TcpListener::bind(addr).await {
@@ -48,7 +59,7 @@ pub fn start_capture_server(
                         let engine_c = Arc::clone(&engine);
                         let token_c = auth_token.clone();
 
-                        tokio::spawn(async move {
+                        spawn_async(async move {
                             let mut buffer = [0u8; 8192];
                             let n = match stream.read(&mut buffer).await {
                                 Ok(n) if n > 0 => n,

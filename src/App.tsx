@@ -1,16 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { Sidebar, CategoryFilter } from './components/layout/Sidebar';
+import { Sidebar, CategoryFilter, ActiveView } from './components/layout/Sidebar';
 import { Topbar } from './components/layout/Topbar';
 import { DownloadList } from './components/downloads/DownloadList';
 import { AddDownloadModal } from './components/downloads/AddDownloadModal';
 import { SettingsModal } from './components/settings/SettingsModal';
 import { Sha256Modal } from './components/downloads/Sha256Modal';
+import { ExplanationPage } from './components/guide/ExplanationPage';
+import { RoadmapPage } from './components/roadmap/RoadmapPage';
 import { useDownloads } from './hooks/useDownloads';
 import { useClipboardMonitor } from './hooks/useClipboardMonitor';
 import { AppSettings, DownloadItem } from './types/download';
 import { apiGetSettings, apiUpdateSettings } from './lib/tauri';
 
 export const App: React.FC = () => {
+  const [activeView, setActiveView] = useState<ActiveView>('downloads');
   const [currentFilter, setCurrentFilter] = useState<CategoryFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -28,6 +31,10 @@ export const App: React.FC = () => {
     local_server_token: '',
     clipboard_watch_enabled: false,
     auto_verify_sha256: true,
+    auto_categorize: true,
+    schedule_enabled: false,
+    schedule_start_time: '02:00',
+    schedule_end_time: '06:00',
   });
 
   const {
@@ -89,6 +96,8 @@ export const App: React.FC = () => {
     <div className="flex h-screen w-screen overflow-hidden bg-[#0B0F17] text-slate-100 font-sans">
       {/* Sidebar navigation */}
       <Sidebar
+        activeView={activeView}
+        onSelectView={setActiveView}
         currentFilter={currentFilter}
         onSelectFilter={setCurrentFilter}
         downloads={downloads}
@@ -108,21 +117,31 @@ export const App: React.FC = () => {
           activeDownloadsCount={activeCount}
           clipboardMonitoring={settings.clipboard_watch_enabled}
           onToggleClipboard={handleToggleClipboard}
+          scheduleEnabled={settings.schedule_enabled}
+          scheduleStartTime={settings.schedule_start_time}
+          scheduleEndTime={settings.schedule_end_time}
+          globalSpeedLimitBytes={settings.global_speed_limit_bytes}
         />
 
-        {/* Download items list */}
-        <DownloadList
-          downloads={downloads}
-          currentFilter={currentFilter}
-          searchQuery={searchQuery}
-          onPause={pauseDownload}
-          onResume={resumeDownload}
-          onCancel={cancelDownload}
-          onRemove={removeDownload}
-          onOpenFolder={openFolder}
-          onOpenSha256Modal={(item) => setSha256Item(item)}
-          onOpenAddModal={() => setIsAddModalOpen(true)}
-        />
+        {/* Dynamic Views */}
+        {activeView === 'downloads' && (
+          <DownloadList
+            downloads={downloads}
+            currentFilter={currentFilter}
+            searchQuery={searchQuery}
+            onPause={pauseDownload}
+            onResume={resumeDownload}
+            onCancel={cancelDownload}
+            onRemove={removeDownload}
+            onOpenFolder={openFolder}
+            onOpenSha256Modal={(item) => setSha256Item(item)}
+            onOpenAddModal={() => setIsAddModalOpen(true)}
+          />
+        )}
+
+        {activeView === 'guide' && <ExplanationPage />}
+
+        {activeView === 'roadmap' && <RoadmapPage />}
       </div>
 
       {/* Add Download Modal */}
@@ -144,6 +163,7 @@ export const App: React.FC = () => {
         onClose={() => setIsSettingsModalOpen(false)}
         settings={settings}
         onSave={handleSaveSettings}
+        onOpenGuide={() => setActiveView('guide')}
       />
 
       {/* SHA-256 Verification Modal */}

@@ -9,13 +9,18 @@ import {
   Radio,
   ClipboardCheck,
   Zap,
+  BookOpen,
+  Compass,
 } from 'lucide-react';
 import { DownloadItem } from '../../types/download';
 import { formatSpeed } from '../../lib/formatters';
 
 export type CategoryFilter = 'all' | 'downloading' | 'paused' | 'completed' | 'failed';
+export type ActiveView = 'downloads' | 'guide' | 'roadmap';
 
 interface SidebarProps {
+  activeView: ActiveView;
+  onSelectView: (view: ActiveView) => void;
   currentFilter: CategoryFilter;
   onSelectFilter: (filter: CategoryFilter) => void;
   downloads: DownloadItem[];
@@ -25,6 +30,8 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
+  activeView,
+  onSelectView,
   currentFilter,
   onSelectFilter,
   downloads,
@@ -54,8 +61,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <aside className="w-64 flex flex-col justify-between border-r border-slate-800/80 bg-[#0B0F17]/95 p-4 select-none">
       <div>
         {/* Brand Logo */}
-        <div className="flex items-center gap-3 px-2 py-3 mb-6">
-          <div className="w-9 h-9 rounded-xl gradient-accent flex items-center justify-center shadow-glow-accent">
+        <div
+          onClick={() => onSelectView('downloads')}
+          className="flex items-center gap-3 px-2 py-3 mb-5 cursor-pointer group"
+        >
+          <div className="w-9 h-9 rounded-xl gradient-accent flex items-center justify-center shadow-glow-accent group-hover:scale-105 transition-transform">
             <Zap className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -68,45 +78,85 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
 
-        {/* Navigation Categories */}
-        <nav className="space-y-1.5">
-          {navItems.map((item) => {
-            const active = currentFilter === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => onSelectFilter(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
-                  active
-                    ? 'bg-slate-800/90 text-white border border-cyan-500/30 shadow-glow-cyan/20'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className={active ? 'text-cyan-400' : item.colorClass}>
-                    {item.icon}
-                  </span>
-                  <span>{item.label}</span>
-                </div>
-                {item.count > 0 && (
-                  <span
-                    className={`text-xs px-2 py-0.5 rounded-full font-mono ${
-                      active
-                        ? 'bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/30'
-                        : 'bg-slate-800/80 text-slate-400'
-                    }`}
-                  >
-                    {item.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
+        {/* Section: Téléchargements */}
+        <div className="mb-4">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2 font-mono">
+            Téléchargements
+          </div>
+          <nav className="space-y-1">
+            {navItems.map((item) => {
+              const active = activeView === 'downloads' && currentFilter === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    onSelectView('downloads');
+                    onSelectFilter(item.id);
+                  }}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+                    active
+                      ? 'bg-slate-800/90 text-white border border-cyan-500/30 shadow-glow-cyan/20'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className={active ? 'text-cyan-400' : item.colorClass}>
+                      {item.icon}
+                    </span>
+                    <span>{item.label}</span>
+                  </div>
+                  {item.count > 0 && (
+                    <span
+                      className={`text-[11px] px-2 py-0.2 rounded-full font-mono ${
+                        active
+                          ? 'bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/30'
+                          : 'bg-slate-800/80 text-slate-400'
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Section: Découvrir & Comprendre */}
+        <div className="pt-2 border-t border-slate-800/60">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2 font-mono">
+            Système & Vision
+          </div>
+          <nav className="space-y-1">
+            <button
+              onClick={() => onSelectView('guide')}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+                activeView === 'guide'
+                  ? 'bg-slate-800/90 text-white border border-cyan-500/30 shadow-glow-cyan/20'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+              }`}
+            >
+              <BookOpen className={`w-4 h-4 ${activeView === 'guide' ? 'text-cyan-400' : 'text-purple-400'}`} />
+              <span>Comment ça marche</span>
+            </button>
+
+            <button
+              onClick={() => onSelectView('roadmap')}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+                activeView === 'roadmap'
+                  ? 'bg-slate-800/90 text-white border border-cyan-500/30 shadow-glow-cyan/20'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+              }`}
+            >
+              <Compass className={`w-4 h-4 ${activeView === 'roadmap' ? 'text-cyan-400' : 'text-blue-400'}`} />
+              <span>Feuille de route (Roadmap)</span>
+            </button>
+          </nav>
+        </div>
       </div>
 
       {/* Bottom Status & Settings */}
-      <div className="space-y-3 pt-4 border-t border-slate-800/80">
+      <div className="space-y-3 pt-3 border-t border-slate-800/80">
         {/* Real-time aggregate bandwidth widget */}
         {counts.downloading > 0 && (
           <div className="glass-card rounded-lg p-3 border border-cyan-500/20 shadow-glow-cyan/10">

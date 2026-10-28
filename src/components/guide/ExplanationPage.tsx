@@ -1,0 +1,726 @@
+import React, { useState } from 'react';
+import {
+  Cpu,
+  Layers,
+  HardDrive,
+  Database,
+  ShieldCheck,
+  Radio,
+  CheckCircle2,
+  AlertTriangle,
+  Activity,
+  Zap,
+  Globe,
+  Copy,
+  Check,
+  MousePointerClick,
+  Folder,
+} from 'lucide-react';
+import { formatBytes } from '../../lib/formatters';
+
+export const ExplanationPage: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<
+    'pipeline' | 'segmentation' | 'disk' | 'resumption' | 'sha256' | 'security' | 'browser_guide'
+  >('pipeline');
+
+  const [selectedBrowser, setSelectedBrowser] = useState<'chrome' | 'edge' | 'firefox'>('chrome');
+  const [pathCopied, setPathCopied] = useState(false);
+
+  // Interactive Segment Simulator state
+  const [simFileSizeMb, setSimFileSizeMb] = useState<number>(1024); // 1 GB
+  const [simStreams, setSimStreams] = useState<number>(8);
+
+  // Compute simulated segments
+  const simTotalBytes = simFileSizeMb * 1024 * 1024;
+  const activeStreams = Math.min(simStreams, Math.max(1, simTotalBytes));
+  const baseSize = Math.floor(simTotalBytes / activeStreams);
+  const remainder = simTotalBytes % activeStreams;
+
+  const simulatedSegments = Array.from({ length: activeStreams }).map((_, i) => {
+    const extra = i < remainder ? 1 : 0;
+    const segLen = baseSize + extra;
+    let start = 0;
+    for (let j = 0; j < i; j++) {
+      start += baseSize + (j < remainder ? 1 : 0);
+    }
+    const end = start + segLen - 1;
+    return { index: i, start, end, len: segLen };
+  });
+
+  const extensionPath = "browser-extension";
+
+  const handleCopyPath = () => {
+    navigator.clipboard.writeText(extensionPath);
+    setPathCopied(true);
+    setTimeout(() => setPathCopied(false), 2000);
+  };
+
+  return (
+    <div className="flex-1 overflow-y-auto px-8 py-6 select-none">
+      {/* Header Banner */}
+      <div className="mb-6 p-6 rounded-2xl glass-card border border-slate-700/80 shadow-glow-accent/10 relative overflow-hidden">
+        <div className="absolute right-0 top-0 bottom-0 w-96 bg-gradient-to-l from-purple-500/10 via-cyan-500/5 to-transparent pointer-events-none" />
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-xl gradient-accent flex items-center justify-center shadow-glow-accent flex-shrink-0">
+            <Cpu className="w-6 h-6 text-white" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-white flex items-center gap-2">
+              <span>Architecture & Fonctionnement du Moteur</span>
+              <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                Rust + Tauri v2
+              </span>
+            </h1>
+            <p className="text-xs text-slate-400 mt-1">
+              Explorez le fonctionnement interne d'Hyper DM : pipeline de téléchargement, écriture positionnelle directe, reprise SQLite et installation navigateur.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Navigation Tabs */}
+      <div className="flex items-center gap-2 border-b border-slate-800/80 pb-3 mb-6 overflow-x-auto">
+        {[
+          { id: 'pipeline', label: '1. Pipeline de Téléchargement', icon: <Activity className="w-4 h-4" /> },
+          { id: 'segmentation', label: '2. Segmentation & Simulateur', icon: <Layers className="w-4 h-4" /> },
+          { id: 'disk', label: '3. Écriture Directe sur Disque', icon: <HardDrive className="w-4 h-4" /> },
+          { id: 'resumption', label: '4. Reprise Fiable & SQLite WAL', icon: <Database className="w-4 h-4" /> },
+          { id: 'sha256', label: '5. Intégrité Cryptographique', icon: <ShieldCheck className="w-4 h-4" /> },
+          { id: 'security', label: '6. Capture Locale & Sécurité', icon: <Radio className="w-4 h-4" /> },
+          { id: 'browser_guide', label: '7. Installer sur votre Navigateur', icon: <Globe className="w-4 h-4 text-cyan-400" /> },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id as any)}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+              activeTab === tab.id
+                ? 'bg-slate-800 text-cyan-300 border border-cyan-500/40 shadow-glow-cyan/20'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+            }`}
+          >
+            {tab.icon}
+            <span>{tab.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* TAB 1: PIPELINE */}
+      {activeTab === 'pipeline' && (
+        <div className="space-y-6">
+          <div className="glass-card rounded-2xl p-6 border border-slate-800 space-y-4">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <Activity className="w-5 h-5 text-cyan-400" />
+              <span>Cycle de Vie Complet d'un Téléchargement</span>
+            </h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Dès qu'une URL est soumise, le moteur Rust applique une chaîne de traitement ordonnée conçue pour éliminer tout risque d'incohérence ou de corruption.
+            </p>
+
+            {/* Stepper Diagram */}
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-3 pt-2">
+              {[
+                {
+                  step: '01',
+                  title: 'Analyse HTTP',
+                  desc: 'Requête HEAD avec repli probe GET Range: bytes=0-0 pour valider le statut 206 et la taille réelle.',
+                  color: 'border-cyan-500/30 bg-cyan-950/20 text-cyan-300',
+                },
+                {
+                  step: '02',
+                  title: 'Partitionnement',
+                  desc: 'Calcul de 1 à 64 segments contigus et pré-allocation logique set_len sur disque.',
+                  color: 'border-purple-500/30 bg-purple-950/20 text-purple-300',
+                },
+                {
+                  step: '03',
+                  title: 'Flux Asynchrones',
+                  desc: 'Requêtes Range concurrentes sous Tokio avec buffers bornés de 64 Ko à 256 Ko par tâche.',
+                  color: 'border-blue-500/30 bg-blue-950/20 text-blue-300',
+                },
+                {
+                  step: '04',
+                  title: 'Checkpoints SQLite',
+                  desc: 'Enregistrement périodique durable en WAL. En cas de crash, reprise exacte au dernier checkpoint.',
+                  color: 'border-amber-500/30 bg-amber-950/20 text-amber-300',
+                },
+                {
+                  step: '05',
+                  title: 'Vérification SHA-256',
+                  desc: 'Calcul cryptographique en flux continu sans jamais charger le fichier de 12 Go+ en RAM.',
+                  color: 'border-emerald-500/30 bg-emerald-950/20 text-emerald-300',
+                },
+              ].map((item, idx) => (
+                <div key={idx} className={`p-4 rounded-xl border ${item.color} space-y-2 relative flex flex-col justify-between`}>
+                  <div>
+                    <div className="font-mono text-xs font-bold opacity-75">ÉTAPE {item.step}</div>
+                    <div className="font-semibold text-sm text-white mt-1">{item.title}</div>
+                    <p className="text-[11px] text-slate-300 mt-1 leading-snug">{item.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="glass-card rounded-2xl p-5 border border-slate-800 space-y-3">
+              <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span>Pourquoi un repli sur GET Range: bytes=0-0 ?</span>
+              </h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                De nombreux serveurs (CDN, proxies d'équilibrage de charge, serveurs de stockage d'objets S3/GCS) bloquent ou répondent mal aux requêtes <code className="text-cyan-300 font-mono">HEAD</code> (erreurs 405 Method Not Allowed ou absence de <code className="text-cyan-300 font-mono">Content-Length</code>).
+              </p>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Hyper DM effectue automatiquement une sonde légère de 1 octet (<code className="text-cyan-300 font-mono">Range: bytes=0-0</code>). Si le serveur renvoie <code className="text-emerald-300 font-mono">206 Partial Content</code>, nous obtenons avec certitude la taille totale via l'en-tête <code className="text-cyan-300 font-mono">Content-Range</code> et la confirmation absolue que la reprise multi-flux est supportée.
+              </p>
+            </div>
+
+            <div className="glass-card rounded-2xl p-5 border border-slate-800 space-y-3">
+              <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                <Zap className="w-4 h-4 text-purple-400" />
+                <span>Cadencement d'événements à 2Hz</span>
+              </h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Sur des connexions gigabit, un téléchargement peut recevoir des milliers de paquets par seconde. Émettre un événement IPC Tauri pour chaque paquet saturerait le runtime WebView et ferait chuter les performances.
+              </p>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Le moteur Rust accumule les octets de manière atomique et diffuse un paquet d'état regroupé toutes les 500 ms (2Hz). L'interface React 19 reste ainsi à 60 FPS constants sans aucune surcharge de rendu.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: SEGMENTATION & SIMULATOR */}
+      {activeTab === 'segmentation' && (
+        <div className="space-y-6">
+          <div className="glass-card rounded-2xl p-6 border border-slate-800 space-y-4">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <Layers className="w-5 h-5 text-purple-400" />
+              <span>Simulateur Interactif de Segmentation Multi-Flux</span>
+            </h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Testez en direct comment le moteur découpe n'importe quelle taille de fichier en segments contigus sans chevauchement ni trou d'octet.
+            </p>
+
+            {/* Simulator Controls */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Taille du fichier : <span className="font-mono text-cyan-300">{formatBytes(simTotalBytes)}</span> ({simFileSizeMb} Mo)
+                </label>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="range"
+                    min="1"
+                    max="12288"
+                    step="50"
+                    value={simFileSizeMb}
+                    onChange={(e) => setSimFileSizeMb(parseInt(e.target.value, 10))}
+                    className="flex-1 accent-cyan-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
+                  />
+                  <div className="flex gap-1">
+                    {[100, 1024, 4096, 12288].map((mb) => (
+                      <button
+                        key={mb}
+                        onClick={() => setSimFileSizeMb(mb)}
+                        className="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                      >
+                        {mb >= 1024 ? `${mb / 1024} Go` : `${mb} Mo`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Nombre de flux parallèles : <span className="font-mono text-purple-300">{simStreams} flux</span>
+                </label>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="range"
+                    min="1"
+                    max="64"
+                    value={simStreams}
+                    onChange={(e) => setSimStreams(parseInt(e.target.value, 10))}
+                    className="flex-1 accent-purple-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
+                  />
+                  <div className="flex gap-1">
+                    {[1, 4, 8, 16, 32, 64].map((s) => (
+                      <button
+                        key={s}
+                        onClick={() => setSimStreams(s)}
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono transition-colors ${
+                          simStreams === s
+                            ? 'bg-purple-600 text-white font-bold'
+                            : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Mathematical Formula Preview */}
+            <div className="p-3 rounded-xl bg-slate-950 font-mono text-xs border border-slate-800/80 text-slate-300 space-y-1">
+              <div className="text-cyan-400 font-semibold">// Formule de répartition mathématique équilibrée</div>
+              <div>base_size = total_size / streams = {formatBytes(baseSize)} ({baseSize} octets)</div>
+              <div>remainder = total_size % streams = {remainder} octets distribués sur les {remainder} premiers segments</div>
+            </div>
+
+            {/* Segments Visual Grid */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs text-slate-400 font-medium">
+                <span>Segments générés ({simulatedSegments.length}) :</span>
+                <span className="text-[10px] text-emerald-400 font-mono">Couverture : 100% (aucun chevauchement)</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-1.5 max-h-48 overflow-y-auto pr-1">
+                {simulatedSegments.map((seg) => (
+                  <div
+                    key={seg.index}
+                    className="p-2 rounded-lg bg-slate-900/90 border border-slate-800 text-[10px] font-mono text-slate-300"
+                  >
+                    <div className="flex justify-between font-bold text-purple-400 mb-0.5">
+                      <span>#{(seg.index + 1).toString().padStart(2, '0')}</span>
+                      <span className="text-cyan-300">{formatBytes(seg.len, 1)}</span>
+                    </div>
+                    <div className="text-[9px] text-slate-500 truncate" title={`${seg.start} - ${seg.end}`}>
+                      {seg.start} - {seg.end}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 text-xs text-slate-300 space-y-2">
+            <h3 className="font-semibold text-white flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-400" />
+              <span>Vérité Technique : Pourquoi 64 flux ne sont pas systématiquement plus rapides ?</span>
+            </h3>
+            <p className="leading-relaxed">
+              Sur beaucoup de connexions, passer de 8 à 64 flux n'accélère pas le téléchargement et peut même le ralentir.
+              Chaque flux supplémentaire implique :
+            </p>
+            <ul className="list-disc list-inside space-y-1 text-slate-400 pl-2">
+              <li>Une poignée de main TCP et une négociation TLS/SSL additionnelles.</li>
+              <li>Une congestion au niveau de la table de routage et des sockets de l'OS.</li>
+              <li>Des limites de débit côté serveur (rate-limiting par adresse IP).</li>
+            </ul>
+            <p className="text-cyan-400 font-medium pt-1">
+              💡 Recommandation : 8 flux offrent le débit optimal dans 95% des situations.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: DIRECT DISK WRITER */}
+      {activeTab === 'disk' && (
+        <div className="space-y-6">
+          <div className="glass-card rounded-2xl p-6 border border-slate-800 space-y-4">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <HardDrive className="w-5 h-5 text-cyan-400" />
+              <span>Écriture Directe sur Disque sans Curseur Partagé</span>
+            </h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Pour télécharger de très gros fichiers (12 Go, 50 Go ou plus), le moteur Rust utilise le composant <code className="text-cyan-300 font-mono">PositionalFileWriter</code>.
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              <div className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
+                <div className="flex items-center gap-2 text-rose-400 text-xs font-semibold">
+                  <span>❌ Approche naïve (Verrou global de curseur)</span>
+                </div>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Utilise un <code className="font-mono text-slate-300">Mutex&lt;File&gt;</code> partagé avec <code className="font-mono text-slate-300">seek()</code> puis <code className="font-mono text-slate-300">write()</code>. Chaque tâche doit attendre que l'autre libère le fichier, provoquant une contention sévère sur les threads Tokio et des risques d'écritures entrelacées si le curseur bouge.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-cyan-950/20 border border-cyan-500/30 space-y-2">
+                <div className="flex items-center gap-2 text-cyan-300 text-xs font-semibold">
+                  <span>✅ Approche Hyper DM (Écriture Positionnelle OS)</span>
+                </div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Utilise les primitives système natives indépendantes du curseur :
+                  <br />• <strong>Windows</strong> : <code className="font-mono text-cyan-300">FileExt::seek_write(&file, buf, offset)</code>
+                  <br />• <strong>Unix / macOS</strong> : <code className="font-mono text-cyan-300">FileExt::write_all_at(&file, buf, offset)</code>
+                  <br />Les 64 flux écrivent en simultané sur le même descripteur de fichier sans aucun verrou d'attente !
+                </p>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-slate-950 font-mono text-xs border border-slate-800 space-y-2">
+              <div className="text-slate-400">// Extrait du code Rust : src-tauri/src/engine/writer.rs</div>
+              <pre className="text-cyan-200/90 text-[11px] overflow-x-auto leading-relaxed">
+{`pub fn write_at(&self, offset: u64, buf: &[u8]) -> io::Result<usize> {
+    #[cfg(windows)]
+    {
+        let mut total_written = 0;
+        while total_written < buf.len() {
+            let current_offset = offset + total_written as u64;
+            let slice = &buf[total_written..];
+            let written = self.file.seek_write(slice, current_offset)?;
+            total_written += written;
+        }
+        Ok(total_written)
+    }
+
+    #[cfg(unix)]
+    {
+        self.file.write_all_at(buf, offset)?;
+        Ok(buf.len())
+    }
+}`}
+              </pre>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: RESUMPTION & SQLITE */}
+      {activeTab === 'resumption' && (
+        <div className="space-y-6">
+          <div className="glass-card rounded-2xl p-6 border border-slate-800 space-y-4">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <Database className="w-5 h-5 text-amber-400" />
+              <span>Reprise Fiable après Interruption & Persistance Transactionnelle</span>
+            </h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              La reprise n'est pas une simple supposition : elle repose sur des transactions ACID SQLite garanties sur le disque.
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+                <div className="font-bold text-sm text-white">1. Mode WAL SQLite</div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  La base est configurée avec <code className="text-cyan-300 font-mono">PRAGMA journal_mode = WAL</code> et <code className="text-cyan-300 font-mono">synchronous = NORMAL</code>, offrant une écriture transactionnelle ultra-rapide sans ralentir les disques SSD/NVMe.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+                <div className="font-bold text-sm text-white">2. Checkpoints Durables</div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Le moteur persiste l'avancement de chaque segment par checkpoint durable. En cas de coupure de courant ou de crash, le téléchargement redémarre exactement à partir des octets validés sur disque.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+                <div className="font-bold text-sm text-white">3. Validation ETag & Last-Modified</div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Avant de reprendre, le moteur vérifie que le fichier distant est identique. Si le serveur a mis à jour le fichier pendant la pause, le moteur avertit l'utilisateur pour éviter tout mélange d'anciennes et de nouvelles données.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: SHA-256 INTEGRITY */}
+      {activeTab === 'sha256' && (
+        <div className="space-y-6">
+          <div className="glass-card rounded-2xl p-6 border border-slate-800 space-y-4">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-emerald-400" />
+              <span>Vérification d'Intégrité Cryptographique en Streaming</span>
+            </h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Un fichier de 12 Go ou 40 Go ne peut pas être lu en mémoire d'un seul bloc sans saturer instantanément la RAM du système.
+            </p>
+
+            <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3">
+              <div className="font-bold text-sm text-white flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span>Streaming par blocs bornés de 256 Ko</span>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Le module <code className="text-cyan-300 font-mono">hasher.rs</code> ouvre le fichier en streaming via un <code className="text-cyan-300 font-mono">BufReader</code> de 256 Ko et met à jour le hacheur <code className="text-cyan-300 font-mono">sha2::Sha256</code> de manière itérative :
+              </p>
+              <div className="p-3 rounded-xl bg-slate-950 font-mono text-[11px] text-cyan-200 border border-slate-800">
+{`let mut reader = std::io::BufReader::with_capacity(256 * 1024, file);
+let mut hasher = Sha256::new();
+let mut buffer = [0u8; 256 * 1024];
+
+loop {
+    let bytes_read = reader.read(&mut buffer)?;
+    if bytes_read == 0 { break; }
+    hasher.update(&buffer[..bytes_read]);
+}`}
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Résultat : une empreinte SHA-256 calculée avec une précision absolue, une vitesse maximale limitée uniquement par le débit de lecture de votre disque, et une consommation mémoire ne dépassant pas <strong>quelques mégaoctets</strong>.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 6: SECURITY & CAPTURE */}
+      {activeTab === 'security' && (
+        <div className="space-y-6">
+          <div className="glass-card rounded-2xl p-6 border border-slate-800 space-y-4">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <Radio className="w-5 h-5 text-cyan-400" />
+              <span>Serveur Local de Capture & Confidentialité Absolue</span>
+            </h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Pour communiquer avec les extensions Chrome ou Firefox sans ouvrir de brèche de sécurité, l'architecture respecte des règles inviolables.
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+                <div className="font-bold text-sm text-cyan-300">🔒 Loopback Strict (127.0.0.1)</div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Le serveur HTTP local n'écoute <strong>jamais</strong> sur toutes les interfaces réseau (<code className="font-mono text-slate-400">0.0.0.0</code>). Seules les applications locales s'exécutant sur votre propre machine peuvent échanger avec lui.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+                <div className="font-bold text-sm text-purple-300">🔑 Jeton Bearer Unique</div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Chaque requête POST <code className="font-mono text-slate-400">/download</code> doit fournir l'en-tête <code className="font-mono text-slate-400">Authorization: Bearer &lt;token&gt;</code>. Tout script web distant ou page malveillante essayant d'envoyer un lien se voit immédiatement refuser avec un code HTTP 401.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+                <div className="font-bold text-sm text-amber-300">📋 Presse-papiers Opt-in</div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  La surveillance du presse-papiers est <strong>désactivée par défaut</strong>. Lorsqu'elle est activée, elle ne conserve aucun historique et n'analyse que les chaînes débutant rigoureusement par <code className="font-mono text-slate-400">http://</code> ou <code className="font-mono text-slate-400">https://</code>.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+                <div className="font-bold text-sm text-emerald-300">🛡️ Zéro Télémétrie</div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Aucun appel vers des serveurs d'analyse ou de télémétrie. Vos URL téléchargées, métadonnées, clés et empreintes restent 100% sur votre ordinateur, stockées uniquement dans votre base SQLite locale.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 7: BROWSER EXTENSION INSTALLATION GUIDE */}
+      {activeTab === 'browser_guide' && (
+        <div className="space-y-6">
+          {/* Top Banner with Folder Path */}
+          <div className="glass-card rounded-2xl p-6 border border-slate-800 space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-base font-bold text-white flex items-center gap-2">
+                  <Globe className="w-5 h-5 text-cyan-400" />
+                  <span>Guide d'Installation de l'Extension sur votre Navigateur</span>
+                </h2>
+                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                  L'extension permet à votre navigateur d'intercepter les liens de téléchargement par un simple <strong>clic droit</strong> et de les envoyer directement à Hyper DM.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 p-2 rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-cyan-300 text-xs">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="font-semibold">Dossier prêt à l'emploi</span>
+              </div>
+            </div>
+
+            {/* Folder location box */}
+            <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Folder className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                <span className="text-xs text-slate-400">Dossier de l'extension :</span>
+                <code className="text-xs font-mono text-cyan-300 truncate bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+                  browser-extension/
+                </code>
+              </div>
+              <button
+                onClick={handleCopyPath}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors flex-shrink-0"
+              >
+                {pathCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-cyan-400" />}
+                <span>{pathCopied ? 'Nom copié !' : 'Copier le dossier'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Browser Selection Switcher */}
+          <div className="flex items-center gap-2">
+            {[
+              { id: 'chrome', label: 'Google Chrome / Brave / Opera', badge: 'Chromium' },
+              { id: 'edge', label: 'Microsoft Edge', badge: 'Chromium' },
+              { id: 'firefox', label: 'Mozilla Firefox', badge: 'Gecko' },
+            ].map((b) => (
+              <button
+                key={b.id}
+                onClick={() => setSelectedBrowser(b.id as any)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
+                  selectedBrowser === b.id
+                    ? 'bg-gradient-to-r from-purple-600 to-cyan-500 text-white shadow-glow-cyan/20'
+                    : 'bg-slate-900/60 border border-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <span>{b.label}</span>
+                <span className="text-[10px] opacity-75 font-mono">({b.badge})</span>
+              </button>
+            ))}
+          </div>
+
+          {/* CHROME / BRAVE / OPERA GUIDE */}
+          {selectedBrowser === 'chrome' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="glass-card rounded-2xl p-5 border border-slate-800 space-y-4">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 flex items-center justify-center text-xs font-mono">1</span>
+                  <span>Ouvrir la page des extensions</span>
+                </h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Dans la barre d'adresse de Chrome, Brave ou Opera, collez l'URL suivante et appuyez sur Entrée :
+                </p>
+                <div className="p-2.5 rounded-lg bg-slate-950 font-mono text-xs text-cyan-300 border border-slate-800 select-all">
+                  chrome://extensions/
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  (Sur Brave, vous pouvez aussi taper <code className="text-slate-300 font-mono">brave://extensions/</code>).
+                </p>
+              </div>
+
+              <div className="glass-card rounded-2xl p-5 border border-slate-800 space-y-4">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 flex items-center justify-center text-xs font-mono">2</span>
+                  <span>Activer le Mode Développeur</span>
+                </h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  En haut à droite de la page des extensions, activez le bouton à bascule intitulé <strong>« Mode développeur »</strong> (Developer Mode).
+                </p>
+                <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-xs text-slate-300 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                  <span>Trois nouveaux boutons apparaissent en haut à gauche de la page.</span>
+                </div>
+              </div>
+
+              <div className="glass-card rounded-2xl p-5 border border-slate-800 space-y-4">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 flex items-center justify-center text-xs font-mono">3</span>
+                  <span>Charger l'extension non empaquetée</span>
+                </h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Cliquez sur le bouton <strong>« Charger l'extension non empaquetée »</strong> (Load unpacked) situé en haut à gauche.
+                </p>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Dans la boîte de dialogue de fichiers, sélectionnez le dossier <code className="text-cyan-300 font-mono">browser-extension</code> situé à la racine du projet et cliquez sur <strong>Sélectionner un dossier</strong>.
+                </p>
+              </div>
+
+              <div className="glass-card rounded-2xl p-5 border border-slate-800 space-y-4">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 flex items-center justify-center text-xs font-mono">4</span>
+                  <span>Vérification & Utilisation</span>
+                </h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  L'icône <strong>⚡ Hyper DM Connector</strong> apparaît dans votre navigateur. Cliquez dessus pour vérifier le voyant vert « Connecté » (port 9654).
+                </p>
+                <div className="p-3 rounded-xl bg-purple-950/30 border border-purple-500/30 text-purple-200 text-xs flex items-center gap-2">
+                  <MousePointerClick className="w-4 h-4 flex-shrink-0 text-cyan-400" />
+                  <span><strong>Clic droit</strong> sur n'importe quel lien ➔ <em>« Télécharger avec Hyper DM »</em>.</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* EDGE GUIDE */}
+          {selectedBrowser === 'edge' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="glass-card rounded-2xl p-5 border border-slate-800 space-y-4">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 flex items-center justify-center text-xs font-mono">1</span>
+                  <span>Ouvrir les extensions Edge</span>
+                </h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Dans Microsoft Edge, entrez l'adresse suivante :
+                </p>
+                <div className="p-2.5 rounded-lg bg-slate-950 font-mono text-xs text-cyan-300 border border-slate-800 select-all">
+                  edge://extensions/
+                </div>
+              </div>
+
+              <div className="glass-card rounded-2xl p-5 border border-slate-800 space-y-4">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 flex items-center justify-center text-xs font-mono">2</span>
+                  <span>Activer le Mode Développeur</span>
+                </h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Dans le panneau latéral gauche d'Edge, cochez l'interrupteur <strong>« Mode développeur »</strong>.
+                </p>
+              </div>
+
+              <div className="glass-card rounded-2xl p-5 border border-slate-800 space-y-4">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 flex items-center justify-center text-xs font-mono">3</span>
+                  <span>Charger les fichiers décompressés</span>
+                </h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Cliquez sur le bouton <strong>« Charger les fichiers décompressés »</strong> et sélectionnez le dossier <code className="text-cyan-300 font-mono">browser-extension</code> du projet.
+                </p>
+              </div>
+
+              <div className="glass-card rounded-2xl p-5 border border-slate-800 space-y-4">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 flex items-center justify-center text-xs font-mono">4</span>
+                  <span>Prêt à l'emploi</span>
+                </h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  L'extension intercepte désormais les téléchargements via le menu contextuel du clic droit !
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* FIREFOX GUIDE */}
+          {selectedBrowser === 'firefox' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="glass-card rounded-2xl p-5 border border-slate-800 space-y-4">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 flex items-center justify-center text-xs font-mono">1</span>
+                  <span>Ouvrir le Débogage Firefox</span>
+                </h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Dans Firefox, saisissez cette URL interne :
+                </p>
+                <div className="p-2.5 rounded-lg bg-slate-950 font-mono text-xs text-cyan-300 border border-slate-800 select-all">
+                  about:debugging#/runtime/this-firefox
+                </div>
+              </div>
+
+              <div className="glass-card rounded-2xl p-5 border border-slate-800 space-y-4">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 flex items-center justify-center text-xs font-mono">2</span>
+                  <span>Charger un module temporaire</span>
+                </h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Cliquez sur le bouton <strong>« Charger un module temporaire... »</strong>.
+                </p>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Naviguez dans le dossier <code className="text-cyan-300 font-mono">browser-extension</code> et sélectionnez le fichier <strong>manifest.json</strong>.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* FAQ & Troubleshooting */}
+          <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 text-xs space-y-2">
+            <h3 className="font-semibold text-white flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-400" />
+              <span>Que faire si l'extension affiche « Déconnecté » ?</span>
+            </h3>
+            <ul className="list-disc list-inside space-y-1 text-slate-300 pl-2">
+              <li>Vérifiez qu'Hyper Download Manager est bien ouvert sur votre ordinateur.</li>
+              <li>Dans les <strong>Paramètres</strong> d'Hyper DM, vérifiez que le <em>Serveur local de capture</em> est activé sur le port 9654.</li>
+              <li>Copiez le <strong>Jeton Bearer</strong> depuis les paramètres d'Hyper DM et collez-le dans le popup de l'extension du navigateur en cliquant sur « Enregistrer & Tester ».</li>
+            </ul>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -21,6 +21,7 @@ interface SettingsModalProps {
   onClose: () => void;
   settings: AppSettings;
   onSave: (newSettings: AppSettings) => Promise<void>;
+  onOpenGuide?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -28,6 +29,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   settings,
   onSave,
+  onOpenGuide,
 }) => {
   if (!isOpen) return null;
 
@@ -149,6 +151,94 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   className="w-full glass-input rounded-lg px-3 py-2 font-mono text-slate-200 text-xs"
                 />
               </div>
+
+              {/* Auto-categorization Checkbox */}
+              <div className="flex items-center gap-2 pt-1">
+                <input
+                  type="checkbox"
+                  id="autoCategorizeCheck"
+                  checked={form.auto_categorize}
+                  onChange={(e) => setForm({ ...form, auto_categorize: e.target.checked })}
+                  className="w-4 h-4 rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-cyan-500/40"
+                />
+                <label htmlFor="autoCategorizeCheck" className="text-xs text-slate-300 cursor-pointer">
+                  Trier automatiquement les téléchargements par sous-dossiers (<code>Archives/</code>, <code>Vidéos/</code>, <code>Documents/</code>, etc.)
+                </label>
+              </div>
+
+              {/* Global Speed Limit */}
+              <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+                <label className="block text-slate-300 font-semibold mb-1">
+                  Limite de bande passante globale (0 = illimité) :
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    step="100"
+                    value={form.global_speed_limit_bytes > 0 ? Math.round(form.global_speed_limit_bytes / 1024) : 0}
+                    onChange={(e) => {
+                      const kb = parseInt(e.target.value, 10) || 0;
+                      setForm({ ...form, global_speed_limit_bytes: kb * 1024 });
+                    }}
+                    placeholder="0 pour illimité"
+                    className="w-36 glass-input rounded-lg px-3 py-1.5 font-mono text-slate-200"
+                  />
+                  <span className="text-slate-400 font-mono">Ko/s</span>
+                  {form.global_speed_limit_bytes > 0 && (
+                    <span className="text-[11px] text-cyan-300 font-mono ml-2">
+                      ({(form.global_speed_limit_bytes / (1024 * 1024)).toFixed(1)} Mo/s max)
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Section: Scheduler (Planificateur horaire) */}
+            <div className="space-y-3 pt-3 border-t border-slate-800">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+                  <Sliders className="w-4 h-4" />
+                  <span>Planificateur horaire (Mode Heures Creuses)</span>
+                </h3>
+
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.schedule_enabled}
+                    onChange={(e) => setForm({ ...form, schedule_enabled: e.target.checked })}
+                    className="sr-only peer"
+                  />
+                  <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-500"></div>
+                </label>
+              </div>
+
+              <p className="text-[11px] text-slate-400">
+                Télécharger uniquement pendant une plage horaire dédiée (ex: la nuit pour préserver votre connexion le jour).
+              </p>
+
+              {form.schedule_enabled && (
+                <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center gap-4">
+                  <div>
+                    <label className="block text-slate-300 text-[11px] font-semibold mb-1">Heure de début :</label>
+                    <input
+                      type="time"
+                      value={form.schedule_start_time}
+                      onChange={(e) => setForm({ ...form, schedule_start_time: e.target.value })}
+                      className="glass-input rounded-lg px-2.5 py-1 text-xs font-mono text-slate-200"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-300 text-[11px] font-semibold mb-1">Heure de fin :</label>
+                    <input
+                      type="time"
+                      value={form.schedule_end_time}
+                      onChange={(e) => setForm({ ...form, schedule_end_time: e.target.value })}
+                      className="glass-input rounded-lg px-2.5 py-1 text-xs font-mono text-slate-200"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Section 2: Link Capture Server */}
@@ -311,6 +401,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         onClose={() => setIsExtensionModalOpen(false)}
         serverPort={form.local_server_port}
         serverToken={form.local_server_token}
+        onOpenGuide={onOpenGuide}
       />
     </>
   );

@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Hyper Download Manager Connector",
+  "version": "1.1.0",
+  "description": "Capture et transmet vos téléchargements directement au moteur Hyper Download Manager",
+  "icons": {
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "contextMenus",
+    "storage",
+    "notifications"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:9654/*",
+    "http://localhost:9654/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Hyper Download Manager",
+    "default_icon": {
+      "48": "icons/icon-48.png"
+    }
+  }
+}

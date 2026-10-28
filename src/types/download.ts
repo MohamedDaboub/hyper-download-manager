@@ -83,4 +83,8 @@ export interface AppSettings {
   local_server_token: string;
   clipboard_watch_enabled: boolean;
   auto_verify_sha256: boolean;
+  auto_categorize: boolean;
+  schedule_enabled: boolean;
+  schedule_start_time: string;
+  schedule_end_time: string;
 }

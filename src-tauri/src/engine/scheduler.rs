@@ -108,7 +108,13 @@ impl DownloadEngine {
 
         // Analyze URL to determine filename and size
         let meta = analyze_resource(&url).await.map_err(|e| e.to_string())?;
-        let full_path = PathBuf::from(&target_dir).join(&meta.file_name);
+
+        let category_dir = if default_settings.auto_categorize {
+            PathBuf::from(&target_dir).join(super::types::get_category_subfolder(&meta.file_name))
+        } else {
+            PathBuf::from(&target_dir)
+        };
+        let full_path = category_dir.join(&meta.file_name);
 
         let validated_sha256 = if let Some(ref hash) = expected_sha256 {
             let trimmed = hash.trim();
@@ -211,7 +217,7 @@ impl DownloadEngine {
         let controller_clone = Arc::clone(&controller);
         let download_id = id.to_string();
 
-        tokio::spawn(async move {
+        let task = async move {
             run_download_task(
                 download_id,
                 controller_clone,
@@ -219,7 +225,13 @@ impl DownloadEngine {
                 settings_clone,
                 event_tx_clone,
             ).await;
-        });
+        };
+
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            handle.spawn(task);
+        } else {
+            tauri::async_runtime::spawn(task);
+        }
 
         Ok(())
     }
@@ -414,6 +426,18 @@ async fn run_download_task(
     let cancel_flag = Arc::clone(&controller.cancel_flag);
     let pause_flag = Arc::clone(&controller.pause_flag);
 
+    let speed_limit = settings.read().global_speed_limit_bytes;
+    let active_count = segments
+        .iter()
+        .filter(|s| !s.completed && (total_size.is_none() || s.downloaded_bytes < (s.end - s.start + 1)))
+        .count()
+        .max(1) as u64;
+    let speed_limit_per_stream = if speed_limit > 0 {
+        speed_limit / active_count
+    } else {
+        0
+    };
+
     // Spawn download worker tasks per segment
     let mut segment_handles = Vec::new();
 
@@ -434,6 +458,7 @@ async fn run_download_task(
         let cancel_c = Arc::clone(&cancel_flag);
         let pause_c = Arc::clone(&pause_flag);
         let is_range_supported = resumable && total_size.is_some();
+        let stream_limit = speed_limit_per_stream;
 
         let handle = tokio::spawn(async move {
             download_segment_worker(
@@ -448,6 +473,7 @@ async fn run_download_task(
                 cancel_c,
                 pause_c,
                 is_range_supported,
+                stream_limit,
             ).await
         });
 
@@ -665,6 +691,7 @@ async fn download_segment_worker(
     cancel_flag: Arc<AtomicBool>,
     pause_flag: Arc<AtomicBool>,
     range_supported: bool,
+    speed_limit_per_stream: u64,
 ) -> Result<(), String> {
     let mut attempts = 0;
     let max_attempts = 5;
@@ -727,6 +754,13 @@ async fn download_segment_worker(
                     if let Err(_) = chunk_tx.send((seg_idx, len as u64)).await {
                         // Channel closed
                         return Ok(());
+                    }
+
+                    if speed_limit_per_stream > 0 {
+                        let expected_micros = (len as u64 * 1_000_000) / speed_limit_per_stream;
+                        if expected_micros > 0 {
+                            tokio::time::sleep(Duration::from_micros(expected_micros)).await;
+                        }
                     }
                 }
                 Err(_e) => {

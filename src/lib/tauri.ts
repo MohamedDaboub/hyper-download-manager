@@ -85,6 +85,10 @@ export async function apiGetSettings(): Promise<AppSettings> {
       local_server_token: 'mock-token-7f8e9a1b2c3d4e5f',
       clipboard_watch_enabled: false,
       auto_verify_sha256: true,
+      auto_categorize: true,
+      schedule_enabled: false,
+      schedule_start_time: '02:00',
+      schedule_end_time: '06:00',
     };
   }
   return await invoke<AppSettings>('get_settings');

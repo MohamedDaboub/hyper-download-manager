@@ -96,6 +96,10 @@ pub struct AppSettings {
     pub local_server_token: String,
     pub clipboard_watch_enabled: bool,
     pub auto_verify_sha256: bool,
+    pub auto_categorize: bool,
+    pub schedule_enabled: bool,
+    pub schedule_start_time: String,
+    pub schedule_end_time: String,
 }
 
 impl Default for AppSettings {
@@ -121,6 +125,22 @@ impl Default for AppSettings {
             local_server_token,
             clipboard_watch_enabled: false,
             auto_verify_sha256: true,
+            auto_categorize: true,
+            schedule_enabled: false,
+            schedule_start_time: "02:00".to_string(),
+            schedule_end_time: "06:00".to_string(),
         }
+    }
+}
+
+pub fn get_category_subfolder(file_name: &str) -> &'static str {
+    let ext = file_name.rsplit('.').next().unwrap_or("").to_lowercase();
+    match ext.as_str() {
+        "zip" | "rar" | "7z" | "tar" | "gz" | "bz2" | "xz" | "iso" | "img" => "Archives",
+        "mp4" | "mkv" | "avi" | "mov" | "wmv" | "flv" | "webm" | "m4v" => "Videos",
+        "mp3" | "flac" | "wav" | "aac" | "ogg" | "m4a" | "wma" => "Music",
+        "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "txt" | "epub" => "Documents",
+        "exe" | "msi" | "dmg" | "pkg" | "deb" | "rpm" | "apk" => "Programs",
+        _ => "Others",
     }
 }

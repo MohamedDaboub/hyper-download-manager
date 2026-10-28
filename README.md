@@ -47,9 +47,10 @@ L'application respecte une séparation stricte en trois couches :
 ├── package.json               # Dépendances React 19, TypeScript, Tailwind, Lucide, Framer Motion
 ├── vite.config.ts             # Configuration Vite pour Tauri v2
 ├── tailwind.config.js         # Thème néo-futuriste (#0B0F17, accents cyber, glassmorphism)
+├── ROADMAP.md                 # Feuille de route détaillée v1.0 -> v1.5
 ├── src/
 │   ├── main.tsx               # Point d'entrée React 19
-│   ├── App.tsx                # Coordonnateur UI, gestionnaires d'état et modales
+│   ├── App.tsx                # Coordonnateur UI, vues dynamiques et modales
 │   ├── types/download.ts      # Définition TypeScript typée miroir du backend Rust
 │   ├── lib/
 │   │   ├── formatters.ts      # Formateurs d'unités (octets, débits Mo/s, durées estimées)
@@ -59,8 +60,10 @@ L'application respecte une séparation stricte en trois couches :
 │   │   ├── useDownloads.ts    # Hook de gestion d'état des téléchargements et événements
 │   │   └── useClipboardMonitor.ts # Surveillance opt-in sécurisée du presse-papiers
 │   └── components/
-│       ├── layout/            # Sidebar (avec jauges) et Topbar (recherche, actions)
+│       ├── layout/            # Sidebar (avec navigation vues) et Topbar (recherche, actions)
 │       ├── downloads/         # DownloadCard, SegmentGrid (#01 à #64), AddModal, Sha256Modal
+│       ├── guide/             # ExplanationPage : explications techniques & simulateur de segments
+│       ├── roadmap/           # RoadmapPage : affichage interactif des jalons v1.0 à v1.5
 │       └── settings/          # Paramètres complets et Snippet pour extensions Chrome/Firefox
 └── src-tauri/
     ├── Cargo.toml             # Tokio, Reqwest, Rusqlite, Sha2, Tauri v2

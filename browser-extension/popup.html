@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hyper DM Connector</title>
+  <style>
+    body {
+      width: 320px;
+      margin: 0;
+      padding: 16px;
+      background-color: #0B0F17;
+      color: #F3F4F6;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 12px;
+      box-sizing: border-box;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #22d3ee;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 600;
+    }
+    .status-online {
+      background: rgba(16, 185, 129, 0.2);
+      color: #10b981;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+    .status-offline {
+      background: rgba(239, 68, 68, 0.2);
+      color: #ef4444;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+    }
+    .dot-online { background-color: #10b981; }
+    .dot-offline { background-color: #ef4444; }
+    .form-group {
+      margin-bottom: 10px;
+    }
+    label {
+      display: block;
+      color: #94a3b8;
+      font-size: 10px;
+      text-transform: uppercase;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 6px 8px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 6px;
+      color: #fff;
+      font-size: 11px;
+      font-family: monospace;
+      outline: none;
+    }
+    input:focus {
+      border-color: #22d3ee;
+    }
+    .btn {
+      width: 100%;
+      padding: 8px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 11px;
+      transition: background 0.2s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #9333ea, #22d3ee);
+      color: white;
+    }
+    .btn-primary:hover {
+      opacity: 0.9;
+    }
+    .tip {
+      font-size: 10px;
+      color: #64748b;
+      margin-top: 10px;
+      line-height: 1.4;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      padding-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">⚡ Hyper DM</div>
+    <div id="statusBadge" class="status-badge status-offline">
+      <span id="statusDot" class="dot dot-offline"></span>
+      <span id="statusText">Vérification...</span>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label>Port local :</label>
+    <input type="number" id="portInput" value="9654" />
+  </div>
+
+  <div class="form-group">
+    <label>Jeton Bearer (copié depuis l'app) :</label>
+    <input type="password" id="tokenInput" placeholder="Collez votre jeton ici..." />
+  </div>
+
+  <button id="saveBtn" class="btn btn-primary">Enregistrer & Tester</button>
+
+  <div class="tip">
+    Astuce : Faites un clic droit sur n'importe quel lien dans votre navigateur et sélectionnez <strong>"Télécharger avec Hyper DM"</strong>.
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

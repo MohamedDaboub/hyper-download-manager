@@ -1,5 +1,13 @@
 import React from 'react';
-import { Search, Plus, Clipboard, ClipboardCheck, Activity } from 'lucide-react';
+import {
+  Search,
+  Plus,
+  Clipboard,
+  ClipboardCheck,
+  Activity,
+  Moon,
+  Gauge,
+} from 'lucide-react';
 import { formatSpeed } from '../../lib/formatters';
 
 interface TopbarProps {
@@ -10,6 +18,10 @@ interface TopbarProps {
   activeDownloadsCount: number;
   clipboardMonitoring: boolean;
   onToggleClipboard: () => void;
+  scheduleEnabled?: boolean;
+  scheduleStartTime?: string;
+  scheduleEndTime?: string;
+  globalSpeedLimitBytes?: number;
 }
 
 export const Topbar: React.FC<TopbarProps> = ({
@@ -20,6 +32,10 @@ export const Topbar: React.FC<TopbarProps> = ({
   activeDownloadsCount,
   clipboardMonitoring,
   onToggleClipboard,
+  scheduleEnabled,
+  scheduleStartTime,
+  scheduleEndTime,
+  globalSpeedLimitBytes = 0,
 }) => {
   return (
     <header className="h-16 border-b border-slate-800/80 bg-[#0B0F17]/80 backdrop-blur-md px-6 flex items-center justify-between gap-4 select-none">
@@ -44,7 +60,31 @@ export const Topbar: React.FC<TopbarProps> = ({
       </div>
 
       {/* Middle & Right action controls */}
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-3">
+        {/* Speed limiter indicator if configured */}
+        {globalSpeedLimitBytes > 0 && (
+          <div
+            title={`Limite globale de bande passante active : ${formatSpeed(globalSpeedLimitBytes)}`}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-mono"
+          >
+            <Gauge className="w-3.5 h-3.5 text-amber-400" />
+            <span>Max : {formatSpeed(globalSpeedLimitBytes)}</span>
+          </div>
+        )}
+
+        {/* Night / Schedule indicator if enabled */}
+        {scheduleEnabled && (
+          <div
+            title={`Téléchargements programmés de ${scheduleStartTime || '02:00'} à ${scheduleEndTime || '06:00'}`}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-purple-500/10 border border-purple-500/30 text-purple-300 text-xs font-mono"
+          >
+            <Moon className="w-3.5 h-3.5 text-purple-400" />
+            <span>
+              {scheduleStartTime || '02:00'} - {scheduleEndTime || '06:00'}
+            </span>
+          </div>
+        )}
+
         {/* Real-time speed indicator */}
         {activeDownloadsCount > 0 && (
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 text-xs">
