@@ -65,6 +65,8 @@ pub struct ResourceMetadata {
     pub peers_count: Option<usize>,
     #[serde(default)]
     pub seeds_count: Option<usize>,
+    #[serde(default)]
+    pub mirrors: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -106,6 +108,8 @@ pub struct DownloadItem {
     pub uploaded_bytes: u64,
     #[serde(default)]
     pub ratio: f32,
+    #[serde(default)]
+    pub mirrors: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -152,6 +156,14 @@ pub struct AppSettings {
     pub post_download_action: String,
     #[serde(default = "default_true")]
     pub play_sound_on_complete: bool,
+    #[serde(default = "default_debrid_provider")]
+    pub debrid_provider: String,
+    #[serde(default)]
+    pub debrid_api_key: String,
+}
+
+fn default_debrid_provider() -> String {
+    "none".to_string()
 }
 
 fn default_post_download_action() -> String {
@@ -191,6 +203,8 @@ impl Default for AppSettings {
             schedule_end_time: "06:00".to_string(),
             post_download_action: "notify".to_string(),
             play_sound_on_complete: true,
+            debrid_provider: "none".to_string(),
+            debrid_api_key: String::new(),
         }
     }
 }

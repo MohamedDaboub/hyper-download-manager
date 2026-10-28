@@ -52,6 +52,13 @@ export interface MagnetMetadata {
   web_seeds: string[];
 }
 
+export interface MetalinkMetadata {
+  file_name?: string | null;
+  total_size?: number | null;
+  sha256?: string | null;
+  mirrors: string[];
+}
+
 export interface ResourceMetadata {
   url: string;
   final_url: string;
@@ -72,6 +79,7 @@ export interface ResourceMetadata {
   web_seeds?: string[] | null;
   peers_count?: number | null;
   seeds_count?: number | null;
+  mirrors?: string[] | null;
 }
 
 export interface DownloadItem {
@@ -104,6 +112,7 @@ export interface DownloadItem {
   upload_speed?: number;
   uploaded_bytes?: number;
   ratio?: number;
+  mirrors?: string[] | null;
 }
 
 export interface DownloadProgressEvent {
@@ -141,6 +150,8 @@ export interface AppSettings {
   schedule_end_time: string;
   post_download_action: 'none' | 'notify' | 'sleep' | 'shutdown';
   play_sound_on_complete: boolean;
+  debrid_provider?: string;
+  debrid_api_key?: string;
 }
 
 export interface ServerPortStatus {

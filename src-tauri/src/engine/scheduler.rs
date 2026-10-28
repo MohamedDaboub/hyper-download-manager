@@ -99,6 +99,18 @@ impl DownloadEngine {
         expected_sha256: Option<String>,
         auto_start: bool,
     ) -> Result<String, String> {
+        self.add_download_with_mirrors(url, dest_dir, streams, expected_sha256, auto_start, None).await
+    }
+
+    pub async fn add_download_with_mirrors(
+        &self,
+        url: String,
+        dest_dir: Option<String>,
+        streams: Option<usize>,
+        expected_sha256: Option<String>,
+        auto_start: bool,
+        extra_mirrors: Option<Vec<String>>,
+    ) -> Result<String, String> {
         validate_url(&url).map_err(|e| e.to_string())?;
 
         let id = uuid::Uuid::new_v4().to_string();
@@ -148,6 +160,16 @@ impl DownloadEngine {
             }]
         };
 
+        let mut combined_mirrors = meta.mirrors.unwrap_or_default();
+        if let Some(extras) = extra_mirrors {
+            for m in extras {
+                if !combined_mirrors.contains(&m) {
+                    combined_mirrors.push(m);
+                }
+            }
+        }
+        let final_mirrors = if combined_mirrors.is_empty() { None } else { Some(combined_mirrors) };
+
         let now = chrono::Utc::now().to_rfc3339();
         let item = DownloadItem {
             id: id.clone(),
@@ -179,6 +201,7 @@ impl DownloadEngine {
             upload_speed: 0,
             uploaded_bytes: 0,
             ratio: 0.0,
+            mirrors: final_mirrors,
         };
 
         self.storage.save_download(&item).map_err(|e| e.to_string())?;
@@ -511,7 +534,7 @@ async fn run_download_task(
     settings: Arc<RwLock<AppSettings>>,
     event_tx: broadcast::Sender<DownloadProgressEvent>,
 ) {
-    let (url, dest_path, total_size, segments, resumable, initial_downloaded) = {
+    let (url, dest_path, total_size, segments, resumable, initial_downloaded, mirrors) = {
         let item = controller.item.read();
         (
             item.url.clone(),
@@ -520,6 +543,7 @@ async fn run_download_task(
             item.segments.clone(),
             item.resumable,
             item.downloaded_bytes,
+            item.mirrors.clone(),
         )
     };
 
@@ -576,7 +600,12 @@ async fn run_download_task(
         let current_offset = seg_start + seg.downloaded_bytes;
 
         let client_c = client.clone();
-        let url_c = url.clone();
+        let effective_url = if let Some(ref m_list) = mirrors {
+            super::mirrors::select_mirror_for_segment(&url, m_list, seg_idx)
+        } else {
+            url.clone()
+        };
+        let url_c = effective_url;
         let writer_c = writer.clone();
         let chunk_tx_c = chunk_tx.clone();
         let cancel_c = Arc::clone(&cancel_flag);

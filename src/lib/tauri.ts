@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
-import { AppSettings, DownloadItem, DownloadProgressEvent, ResourceMetadata, ServerPortStatus, TorrentMetadata } from '../types/download';
+import { AppSettings, DownloadItem, DownloadProgressEvent, MetalinkMetadata, ResourceMetadata, ServerPortStatus, TorrentMetadata } from '../types/download';
 
 export const isTauriEnvironment = (): boolean => {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -29,7 +29,8 @@ export async function apiAddDownload(
   destDir?: string,
   streams?: number,
   expectedSha256?: string,
-  autoStart: boolean = true
+  autoStart: boolean = true,
+  mirrors?: string[]
 ): Promise<string> {
   if (!isTauriEnvironment()) {
     return 'mock-id-' + Math.random().toString(36).substring(7);
@@ -40,6 +41,7 @@ export async function apiAddDownload(
     streams,
     expectedSha256: expectedSha256 || null,
     autoStart,
+    mirrors: mirrors && mirrors.length > 0 ? mirrors : null,
   });
 }
 
@@ -101,6 +103,8 @@ export async function apiGetSettings(): Promise<AppSettings> {
       schedule_end_time: '06:00',
       post_download_action: 'notify',
       play_sound_on_complete: true,
+      debrid_provider: 'none',
+      debrid_api_key: '',
     };
   }
   return await invoke<AppSettings>('get_settings');
@@ -173,6 +177,38 @@ export async function apiParseTorrentFile(filePath: string): Promise<TorrentMeta
     return apiParseTorrentBytes([]);
   }
   return await invoke<TorrentMetadata>('parse_torrent_file', { filePath });
+}
+
+export async function apiParseMetalink(content: string): Promise<MetalinkMetadata> {
+  if (!isTauriEnvironment()) {
+    return {
+      file_name: 'ubuntu-24.04.1-desktop-amd64.iso',
+      total_size: 6057033728,
+      sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      mirrors: [
+        'https://releases.ubuntu.com/24.04.1/ubuntu-24.04.1-desktop-amd64.iso',
+        'https://fr.releases.ubuntu.com/24.04.1/ubuntu-24.04.1-desktop-amd64.iso',
+        'https://mirrors.ircam.fr/pub/ubuntu/releases/24.04.1/ubuntu-24.04.1-desktop-amd64.iso',
+      ],
+    };
+  }
+  return await invoke<MetalinkMetadata>('parse_metalink_content', { content });
+}
+
+export async function apiTestDebridAccount(provider: string, apiKey: string): Promise<string> {
+  if (!isTauriEnvironment()) {
+    await new Promise((r) => setTimeout(r, 600));
+    return `Simulation navigateur : Clé API ${provider} valide avec succès !`;
+  }
+  return await invoke<string>('test_debrid_account', { provider, apiKey });
+}
+
+export async function apiResolveDebridLink(provider: string, apiKey: string, url: string): Promise<string> {
+  if (!isTauriEnvironment()) {
+    await new Promise((r) => setTimeout(r, 600));
+    return url;
+  }
+  return await invoke<string>('resolve_debrid_link', { provider, apiKey, url });
 }
 
 export async function onDownloadProgress(

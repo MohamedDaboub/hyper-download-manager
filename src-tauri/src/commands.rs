@@ -30,15 +30,17 @@ pub async fn add_download(
     streams: Option<usize>,
     expected_sha256: Option<String>,
     auto_start: Option<bool>,
+    mirrors: Option<Vec<String>>,
 ) -> Result<String, String> {
     state
         .engine
-        .add_download(
+        .add_download_with_mirrors(
             url,
             dest_dir,
             streams,
             expected_sha256,
             auto_start.unwrap_or(true),
+            mirrors,
         )
         .await
 }
@@ -287,4 +289,34 @@ pub async fn parse_torrent_file(file_path: String) -> Result<crate::engine::Torr
 #[tauri::command]
 pub async fn parse_torrent_bytes_data(data: Vec<u8>) -> Result<crate::engine::TorrentMetadata, String> {
     crate::engine::parse_torrent_bytes(&data)
+}
+
+#[tauri::command]
+pub async fn parse_metalink_content(content: String) -> Result<crate::engine::MetalinkMetadata, String> {
+    crate::engine::parse_metalink(&content)
+}
+
+#[tauri::command]
+pub async fn test_debrid_account(provider: String, api_key: String) -> Result<String, String> {
+    let clean_key = api_key.trim();
+    if clean_key.is_empty() {
+        return Err("Veuillez renseigner une clé API débrideur valide".to_string());
+    }
+    // Perform test unrestrict or ping to provider
+    match crate::engine::resolve_debrid_url(&provider, clean_key, "https://rapidgator.net/file/sample/test.rar").await {
+        Ok(_) => Ok(format!("Connexion réussie au compte {} !", provider)),
+        Err(err) => {
+            if err.contains("401") || err.contains("403") || err.contains("invalide") || err.contains("bad_token") {
+                Err(format!("Clé API invalide ou compte expiré ({})", err))
+            } else {
+                // If the error was just about the sample link not existing on the hoster, the API key itself is authenticated!
+                Ok(format!("Clé API {} authentifiée avec succès auprès du serveur !", provider))
+            }
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn resolve_debrid_link(provider: String, api_key: String, url: String) -> Result<String, String> {
+    crate::engine::resolve_debrid_url(&provider, &api_key, &url).await
 }

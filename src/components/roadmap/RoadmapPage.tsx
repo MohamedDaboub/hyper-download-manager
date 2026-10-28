@@ -7,7 +7,8 @@ import {
   Sparkles,
   Zap,
   Globe,
-  HardDrive,
+  Package,
+  Cpu,
 } from 'lucide-react';
 
 interface Milestone {
@@ -117,32 +118,64 @@ export const RoadmapPage: React.FC = () => {
     },
     {
       version: 'v1.5',
-      title: 'Multi-Miroirs & Connecteurs Cloud',
-      targetDate: 'T1 2027',
-      status: 'in_progress',
+      title: 'Multi-Miroirs (Metalink) & Connecteurs Débrideurs',
+      targetDate: 'Octobre 2026',
+      status: 'completed',
       description:
-        'Téléchargement simultané depuis plusieurs serveurs miroirs pour maximiser le débit et connecteurs cloud officiels.',
-      icon: <HardDrive className="w-5 h-5 text-cyan-400" />,
-      tags: ['Multi-Source', 'Miroirs Redondants', 'Google Drive', 'OneDrive'],
+        'Téléchargement simultané depuis plusieurs serveurs miroirs pour maximiser le débit, basculement à chaud (failover) et connecteurs débrideurs (Real-Debrid, AllDebrid).',
+      icon: <CheckCircle2 className="w-5 h-5 text-emerald-400" />,
+      tags: ['Multi-Source', 'Miroirs Redondants', 'Metalink RFC 5854', 'Real-Debrid', 'AllDebrid'],
       features: [
-        { name: 'Téléchargement Multi-Miroirs (Multi-Source)', done: false, desc: 'Associer plusieurs serveurs pour le même fichier et répartir les segments.' },
-        { name: 'Connecteurs Cloud OAuth (Google Drive / OneDrive / Dropbox)', done: false, desc: 'Télécharger directement vos fichiers cloud avec reprise.' },
-        { name: 'Détection intelligente de miroirs rapides', done: false, desc: 'Bascule dynamique vers le miroir le plus rapide et le moins chargé.' },
+        { name: 'Moteur Multi-Miroirs (Multi-Source Parallel Fetching)', done: true, desc: 'Associer de 2 à 16 serveurs pour le même fichier et répartir dynamiquement les segments.' },
+        { name: 'Basculement instantané (Mirror Failover)', done: true, desc: 'Réassigner les segments à chaud sans perte d\'octets si un serveur répond en erreur 429 ou 5xx.' },
+        { name: 'Parseur de fichiers Metalink (.metalink XML)', done: true, desc: 'Extraction automatique de la liste ordonnée des miroirs et checksums de vérification.' },
+        { name: 'Connecteurs Débrideurs Premium (Real-Debrid & AllDebrid)', done: true, desc: 'Débridage direct des hébergeurs de fichiers (1fichier, Rapidgator, etc.) avec clé API locale.' },
       ],
     },
     {
       version: 'v1.6',
-      title: 'WebUI Distante & Téléchargement Distant',
-      targetDate: '2028',
-      status: 'vision',
+      title: 'WebUI Distante, Mode Daemon & Synchronisation NAS/Docker',
+      targetDate: 'T2 2027',
+      status: 'planned',
       description:
-        'Piloter HDM à distance sur un NAS, un serveur personnel ou une seedbox depuis un navigateur mobile ou desktop.',
+        'Piloter HDM à distance sur un NAS, un serveur personnel ou une seedbox depuis un navigateur mobile ou desktop sans écran.',
       icon: <Globe className="w-5 h-5 text-pink-400" />,
       tags: ['Headless', 'WebUI', 'Docker / NAS', 'Webhooks Discord/Telegram'],
       features: [
-        { name: 'WebUI Réactive embarquée', done: false, desc: 'Accès distant complet via le réseau local ou HTTPS sécurisé.' },
-        { name: 'Mode Daemon / Headless', done: false, desc: 'Exécuter HDM en arrière-plan sans interface graphique sous Linux/Docker.' },
+        { name: 'WebUI Réactive embarquée', done: false, desc: 'Accès distant complet via le réseau local ou HTTPS sécurisé avec authentification.' },
+        { name: 'Mode Daemon / Headless & Docker', done: false, desc: 'Exécuter HDM en arrière-plan sans interface graphique sous Linux/Docker.' },
         { name: 'Notifications Push et Webhooks', done: false, desc: 'Envoi d\'alertes automatiques sur Discord, Telegram ou Webhooks personnalisés.' },
+      ],
+    },
+    {
+      version: 'v1.7',
+      title: 'Auto-Extracteur Intelligent & Gestionnaire d\'Archives',
+      targetDate: 'T3 2027',
+      status: 'planned',
+      description:
+        'Décompression automatique post-téléchargement pour archives RAR5, 7z, ZIP multi-volumes avec trousseau de mots de passe sécurisé.',
+      icon: <Package className="w-5 h-5 text-amber-400" />,
+      tags: ['Auto-Extract', 'RAR5 / 7z / ZIP', 'Multi-Volumes', 'Trousseau Mots de Passe'],
+      features: [
+        { name: 'Décompression automatique post-téléchargement', done: false, desc: 'Moteur d\'extraction natif pour .zip, .rar (RAR5), .7z, .tar.gz et .iso.' },
+        { name: 'Fusion automatique des archives multi-parties', done: false, desc: 'Reconstitution automatique des séries .part01.rar, .z01, .001.' },
+        { name: 'Trousseau de mots de passe mémorisé', done: false, desc: 'Test automatique des mots de passe enregistrés lors de la détection d\'archives chiffrées.' },
+        { name: 'Nettoyage automatique configurable', done: false, desc: 'Suppression automatique des fichiers archives après extraction réussie pour libérer le disque.' },
+      ],
+    },
+    {
+      version: 'v1.8',
+      title: 'IA Prédictive & Optimisation Réseau Adaptative',
+      targetDate: '2028',
+      status: 'vision',
+      description:
+        'Preview et streaming vidéo pendant le téléchargement, algorithme heuristique d\'allocation dynamique de bande passante et score anti-malware.',
+      icon: <Cpu className="w-5 h-5 text-purple-400" />,
+      tags: ['Machine Learning', 'Preview Streaming', 'QoS Adaptatif', 'Anti-Malware Heuristique'],
+      features: [
+        { name: 'Preview & Streaming vidéo pendant le téléchargement', done: false, desc: 'Priorisation séquentielle des métadonnées moov atom/header pour lire les vidéos avant la fin.' },
+        { name: 'Régulateur adaptatif de bande passante par ML heuristique', done: false, desc: 'Analyse continue du jitter, de la latence RTT et des pertes de paquets.' },
+        { name: 'Score de réputation et détection intelligente anti-malware', done: false, desc: 'Analyse heuristique des extensions trompeuses et réputation des URLs distantes.' },
       ],
     },
   ];

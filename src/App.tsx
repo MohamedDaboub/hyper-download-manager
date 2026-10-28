@@ -208,6 +208,8 @@ export const App: React.FC = () => {
         defaultStreams={settings.default_streams}
         initialUrl={clipboardPrefillUrl}
         onOpenGuide={() => setActiveView('guide')}
+        debridProvider={settings.debrid_provider}
+        debridApiKey={settings.debrid_api_key}
       />
 
       {/* Settings Modal */}

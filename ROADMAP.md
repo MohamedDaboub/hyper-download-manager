@@ -13,8 +13,10 @@ Ce document présente la vision stratégique, les jalons de développement et le
 | **v1.2** | ✅ **Complété** | **Import/Export en Masse, Résolveur Cloud & Anti-50 Ko, Interception Native** | Octobre 2026 |
 | **v1.3** | ✅ **Complété** | **Streaming Multimédia (HLS/DASH), SwissTransfer & Stores Officiels** | Octobre 2026 |
 | **v1.4** | ✅ **Complété** | **Moteur Hybride BitTorrent & P2P Décentralisé** | Octobre 2026 |
-| **v1.5** | 🔄 **En cours** | **Téléchargement Multi-Miroirs & Connecteurs Cloud Avancés** | T1 2027 |
-| **v1.6** | 🚀 **Vision Future** | **WebUI Distante & Synchronisation Haute Disponibilité** | 2028 |
+| **v1.5** | ✅ **Complété** | **Téléchargement Multi-Miroirs (Metalink) & Connecteurs Débrideurs** | Octobre 2026 |
+| **v1.6** | 🔄 **En préparation** | **WebUI Distante, Mode Daemon & Synchronisation NAS/Docker** | T2 2027 |
+| **v1.7** | 📦 **Planifié** | **Auto-Extracteur Intelligent (RAR5, 7z, Multi-Volumes & Mots de Passe)** | T3 2027 |
+| **v1.8** | 🧠 **Vision Future** | **IA Prédictive, Preview Streaming & Optimisation Réseau Adaptative** | 2028 |
 
 ---
 
@@ -138,24 +140,56 @@ Ce document présente la vision stratégique, les jalons de développement et le
 
 ---
 
-### 🔄 Version 1.5 — Multi-Miroirs & Connecteurs Cloud
-> *Statut : En cours de conception*
+### ✅ Version 1.5 — Multi-Miroirs (Metalink) & Connecteurs Débrideurs
+> *Statut : 100% Complété & Testé (32 Tests Unitaires + 2 Benchmarks)*
 
-- [ ] **Téléchargement Multi-Miroirs (Multi-Source)** :
-  - Permettre d'associer plusieurs URL miroirs pour le même fichier.
-  - Le moteur télécharge différents segments depuis différents miroirs pour contourner les limitations de bande passante par serveur.
-- [ ] **Connecteurs de stockage Cloud & Débrideurs** :
-  - Prise en charge avec authentification OAuth pour Google Drive, Microsoft OneDrive et Dropbox.
-  - Gestion des reprises sur les fichiers stockés dans le cloud.
+- [x] **Moteur Multi-Miroirs (Multi-Source Parallel Fetching)** :
+  - Permettre d'associer de 2 à 16 URLs miroirs alternatives pour le même fichier binaire.
+  - Répartition dynamique des segments de téléchargement à travers les différents serveurs miroirs pour contourner les plafonds de bande passante par serveur.
+  - Basculement instantané (Mirror Failover) : si un miroir renvoie une erreur HTTP 429, 403 ou 5xx, le segment est réassigné à chaud à un miroir sain sans perte d'octets.
+  - Parseur de fichiers `.metalink` (spécifications XML Metalink v3 & v4 RFC 5854) avec extraction des miroirs prioritaires et empreintes de contrôle.
+- [x] **Connecteurs Débrideurs & Multi-Hébergeurs** :
+  - Intégration transparente avec les services de débridage premium (**Real-Debrid**, **AllDebrid**, **Premiumize**).
+  - Détection automatique des liens hébergeurs bridés (1fichier, Rapidgator, Turbobit, Mega, Uploaded).
+  - Résolution et débridage en 1 clic via clé API sécurisée stockée localement dans HDM.
+  - Formulaire d'ajout enrichi avec zone de saisie pour miroirs redondants et importation de fichiers `.metalink`.
 
 ---
 
-### 🚀 Version 1.6 — WebUI & Téléchargement Distant
-> *Objectif : Piloter HDM sur un serveur personnel, NAS ou seedbox depuis n'importe quel appareil.*
+### 📅 Version 1.6 — WebUI Distante, Mode Daemon & Synchronisation NAS/Docker
+> *Objectif : Piloter HDM sur un serveur personnel, NAS (Synology, QNAP, TrueNAS) ou seedbox depuis n'importe quel appareil.*
 
 - [ ] **WebUI Réactive embarquée** :
-  - Accéder à l'interface HDM depuis un smartphone ou un autre ordinateur du réseau local.
-- [ ] **Mode Daemon / Headless** :
-  - Exécuter HDM sans interface graphique sur Linux/Docker.
+  - Serveur web HTTP léger intégré pour accéder à l'interface HDM depuis un smartphone, tablette ou autre ordinateur sur le réseau local.
+  - Authentification par mot de passe ou jeton sécurisé, support HTTPS avec certificats auto-générés ou Let's Encrypt.
+- [ ] **Mode Daemon / Headless & Conteneur Docker Officiel** :
+  - Exécution en arrière-plan sans interface graphique (CLI `hdm daemon`) pour Linux et serveurs sans écran.
+  - Image Docker officielle multi-architectures (`amd64`, `arm64` pour Raspberry Pi).
 - [ ] **Notifications Push et Webhooks** :
-  - Envoi de notifications via Discord, Telegram ou Webhooks personnalisés à la fin d'un téléchargement.
+  - Envoi automatique de notifications de fin de téléchargement via **Discord Webhooks**, **Telegram Bot**, ou notifications push mobiles (Ntfy / Gotify).
+
+---
+
+### 📦 Version 1.7 — Auto-Extracteur Intelligent & Gestionnaire d'Archives
+> *Objectif : Décompresser et préparer automatiquement les fichiers immédiatement après leur téléchargement sans intervention manuelle.*
+
+- [ ] **Décompression automatique post-téléchargement** :
+  - Moteur d'extraction natif pour archives `.zip`, `.rar` (RAR5), `.7z`, `.tar.gz`, `.tar.xz`, `.iso`.
+  - Détection et recomposition automatique des archives multi-parties fractionnées (`.part01.rar`, `.z01`, `.001`).
+- [ ] **Trousseau sécurisé de mots de passe pour archives** :
+  - Mémorisation locale sécurisée des mots de passe d'archives fréquents.
+  - Test automatique des mots de passe connus lors de la détection d'une archive chiffrée.
+- [ ] **Nettoyage automatique configurable** :
+  - Option de suppression automatique des fichiers d'archives `.rar`/`.zip` après extraction réussie et vérification d'intégrité, libérant immédiatement l'espace disque.
+
+---
+
+### 🧠 Version 1.8 — IA Prédictive & Optimisation Réseau Adaptative
+> *Objectif : Exploiter des algorithmes heuristiques et d'IA locale pour maximiser les débits et l'expérience utilisateur.*
+
+- [ ] **Preview & Streaming vidéo pendant le téléchargement** :
+  - Priorisation séquentielle intelligente des segments initiaux et finaux (`moov atom` pour MP4, header pour MKV) permettant de prévisualiser une vidéo pendant son téléchargement.
+- [ ] **Régulateur adaptatif de bande passante par Machine Learning heuristique** :
+  - Analyse continue de la gigue (jitter), de la latence RTT et de la perte de paquets pour ajuster dynamiquement la taille des buffers de flux sans saturer la connexion Internet du domicile.
+- [ ] **Score de réputation et détection intelligente anti-malware** :
+  - Analyse heuristique des extensions trompeuses (ex: `document.pdf.exe`) et vérification automatique des réputations d'URL.

@@ -420,6 +420,7 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
             web_seeds: Some(magnet.web_seeds),
             peers_count: Some(18),
             seeds_count: Some(7),
+            mirrors: None,
         });
     }
 
@@ -693,6 +694,7 @@ pub async fn analyze_resource(raw_url: &str) -> Result<ResourceMetadata, Analyze
         web_seeds,
         peers_count,
         seeds_count,
+        mirrors: None,
     })
 }
 

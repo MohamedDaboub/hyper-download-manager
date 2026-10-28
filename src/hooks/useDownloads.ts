@@ -87,9 +87,10 @@ export function useDownloads() {
     destDir?: string,
     streams?: number,
     expectedSha256?: string,
-    autoStart?: boolean
+    autoStart?: boolean,
+    mirrors?: string[]
   ) => {
-    await apiAddDownload(url, destDir, streams, expectedSha256, autoStart ?? true);
+    await apiAddDownload(url, destDir, streams, expectedSha256, autoStart ?? true, mirrors);
     await refreshDownloads();
   };
 

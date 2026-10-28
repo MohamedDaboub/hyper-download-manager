@@ -14,10 +14,17 @@ import {
   Save,
   Bell,
   Volume2,
+  Zap,
+  Key,
+  Eye,
+  EyeOff,
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react';
 import { AppSettings } from '../../types/download';
 import { ExtensionSnippetModal } from './ExtensionSnippetModal';
 import { playDownloadCompleteChime } from '../../lib/audio';
+import { apiTestDebridAccount } from '../../lib/tauri';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -41,6 +48,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [isExtensionModalOpen, setIsExtensionModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [testingDebrid, setTestingDebrid] = useState(false);
+  const [debridTestResult, setDebridTestResult] = useState<{ success: boolean; message: string } | null>(null);
+
+  const handleTestDebrid = async () => {
+    const provider = form.debrid_provider || 'none';
+    const key = (form.debrid_api_key || '').trim();
+
+    if (provider === 'none') {
+      setDebridTestResult({ success: false, message: 'Veuillez sélectionner un fournisseur (Real-Debrid ou AllDebrid).' });
+      return;
+    }
+    if (!key) {
+      setDebridTestResult({ success: false, message: 'Veuillez renseigner votre clé API / Token.' });
+      return;
+    }
+
+    setTestingDebrid(true);
+    setDebridTestResult(null);
+    try {
+      const res = await apiTestDebridAccount(provider, key);
+      setDebridTestResult({ success: true, message: res });
+    } catch (err: any) {
+      setDebridTestResult({
+        success: false,
+        message: typeof err === 'string' ? err : err.message || 'Échec de validation de la clé API.',
+      });
+    } finally {
+      setTestingDebrid(false);
+    }
+  };
 
   const handleCopyToken = () => {
     navigator.clipboard.writeText(form.local_server_token);
@@ -408,7 +446,148 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
 
-            {/* Section 5: Privacy & Security Guarantee */}
+            {/* Section 5: Débrideurs Cloud Connectors (Real-Debrid, AllDebrid) */}
+            <div className="space-y-3 pt-3 border-t border-slate-800">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-purple-400" />
+                  <span>Connecteurs Débrideurs Cloud (Real-Debrid & AllDebrid)</span>
+                </h3>
+                <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono text-[10px] border border-purple-500/30">
+                  v1.5 Débrideur API
+                </span>
+              </div>
+
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                Connectez votre compte premium pour débrider instantanément les hébergeurs de fichiers (1fichier, Rapidgator, Mega, etc.) en liens CDN directs multi-flux sans limite de vitesse.
+              </p>
+
+              <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">
+                      Fournisseur débrideur :
+                    </label>
+                    <select
+                      value={form.debrid_provider || 'none'}
+                      onChange={(e) => {
+                        setForm({ ...form, debrid_provider: e.target.value });
+                        setDebridTestResult(null);
+                      }}
+                      className="w-full glass-input rounded-lg px-2.5 py-1.5 text-xs text-slate-200"
+                    >
+                      <option value="none" className="bg-slate-900">Aucun (Désactivé)</option>
+                      <option value="realdebrid" className="bg-slate-900">Real-Debrid (API REST v1.0)</option>
+                      <option value="alldebrid" className="bg-slate-900">AllDebrid (API v4)</option>
+                      <option value="premiumize" className="bg-slate-900">Premiumize.me</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-slate-300 font-semibold flex items-center gap-1">
+                        <Key className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Clé API / Token privé :</span>
+                      </label>
+                      {form.debrid_provider === 'realdebrid' && (
+                        <a
+                          href="https://real-debrid.com/apitoken"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[10px] text-purple-400 hover:text-purple-300 flex items-center gap-0.5"
+                        >
+                          <span>Obtenir le token</span>
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
+                      )}
+                      {form.debrid_provider === 'alldebrid' && (
+                        <a
+                          href="https://alldebrid.com/apikeys"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[10px] text-purple-400 hover:text-purple-300 flex items-center gap-0.5"
+                        >
+                          <span>Générer la clé</span>
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
+                      )}
+                    </div>
+
+                    <div className="flex gap-1.5">
+                      <div className="relative flex-1">
+                        <input
+                          type={showApiKey ? 'text' : 'password'}
+                          value={form.debrid_api_key || ''}
+                          disabled={!form.debrid_provider || form.debrid_provider === 'none'}
+                          onChange={(e) => {
+                            setForm({ ...form, debrid_api_key: e.target.value });
+                            setDebridTestResult(null);
+                          }}
+                          placeholder={
+                            form.debrid_provider === 'realdebrid'
+                              ? 'Ex: J2K8... (Clé API secrète)'
+                              : form.debrid_provider === 'alldebrid'
+                              ? 'Ex: apikey_...'
+                              : 'Sélectionnez un fournisseur...'
+                          }
+                          className="w-full glass-input rounded-lg pl-3 pr-8 py-1.5 font-mono text-xs text-slate-200 placeholder-slate-600 disabled:opacity-40"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowApiKey(!showApiKey)}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                        >
+                          {showApiKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleTestDebrid}
+                        disabled={
+                          testingDebrid ||
+                          !form.debrid_provider ||
+                          form.debrid_provider === 'none' ||
+                          !form.debrid_api_key?.trim()
+                        }
+                        className="px-3 py-1.5 rounded-lg bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 border border-purple-500/40 text-xs font-semibold flex items-center gap-1.5 shrink-0 disabled:opacity-40 transition-colors"
+                      >
+                        {testingDebrid ? (
+                          <>
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            <span>Vérification...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-purple-300" />
+                            <span>Tester</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {debridTestResult && (
+                  <div
+                    className={`p-2.5 rounded-lg text-xs flex items-center gap-2 ${
+                      debridTestResult.success
+                        ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-500/40'
+                        : 'bg-rose-950/60 text-rose-300 border border-rose-500/40'
+                    }`}
+                  >
+                    {debridTestResult.success ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                    )}
+                    <span>{debridTestResult.message}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Section 6: Privacy & Security Guarantee */}
             <div className="p-3.5 rounded-xl bg-slate-900/50 border border-slate-800 space-y-1.5 text-[11px] text-slate-400">
               <div className="flex items-center gap-2 text-slate-200 font-semibold">
                 <Shield className="w-4 h-4 text-emerald-400" />

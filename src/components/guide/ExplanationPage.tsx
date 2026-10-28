@@ -28,7 +28,7 @@ import { apiAnalyzeUrl } from '../../lib/tauri';
 
 export const ExplanationPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<
-    'pipeline' | 'segmentation' | 'disk' | 'resumption' | 'sha256' | 'security' | 'browser_guide' | 'cloud_guide' | 'p2p_guide'
+    'pipeline' | 'segmentation' | 'disk' | 'resumption' | 'sha256' | 'security' | 'browser_guide' | 'cloud_guide' | 'p2p_guide' | 'metalink_debrid'
   >('pipeline');
 
   const [selectedBrowser, setSelectedBrowser] = useState<'chrome' | 'edge' | 'firefox'>('chrome');
@@ -172,6 +172,7 @@ export const ExplanationPage: React.FC = () => {
           { id: 'browser_guide', label: '7. Installer sur votre Navigateur', icon: <Globe className="w-4 h-4 text-cyan-400" /> },
           { id: 'cloud_guide', label: '8. Google Drive & Hébergeurs (Anti-50 Ko)', icon: <CloudDownload className="w-4 h-4 text-purple-400" /> },
           { id: 'p2p_guide', label: '9. Moteur Hybride BitTorrent & P2P', icon: <Share2 className="w-4 h-4 text-emerald-400" /> },
+          { id: 'metalink_debrid', label: '10. Multi-Miroirs (Metalink) & Débrideurs Cloud', icon: <Zap className="w-4 h-4 text-amber-400" /> },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -1188,6 +1189,128 @@ loop {
                 <p className="text-[11px] text-slate-300 leading-relaxed">
                   Cliquez sur <strong>« Lancer le téléchargement »</strong>. Le moteur Rust alloue l'espace et télécharge les pièces avec surveillance de l'essaim en direct !
                 </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 10: METALINK & DEBRIDEURS */}
+      {activeTab === 'metalink_debrid' && (
+        <div className="space-y-6">
+          {/* Section 1: Metalink RFC 5854 */}
+          <div className="glass-card rounded-2xl p-6 border border-slate-800 space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h2 className="text-base font-bold text-white flex items-center gap-2">
+                <Globe className="w-5 h-5 text-cyan-400" />
+                <span>Téléchargement Multi-Miroirs (Metalink RFC 5854)</span>
+              </h2>
+              <span className="px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-mono text-xs">
+                Agrégation de Bande Passante Multi-Sources
+              </span>
+            </div>
+
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Le standard <strong>Metalink</strong> (extensions <code>.metalink</code> ou <code>.meta4</code>) est un format XML normalisé par l'IETF (RFC 5854) qui référence un même fichier hébergé sur des dizaines de serveurs miroirs répartis dans le monde entier, tout en incluant des sommes de contrôle cryptographiques (SHA-256).
+            </p>
+
+            <div className="p-4 rounded-xl bg-slate-900/80 border border-cyan-500/30 space-y-3">
+              <h3 className="text-xs font-bold text-cyan-300 uppercase tracking-wider">
+                Comment Hyper Download Manager démultiplie la vitesse avec Metalink
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5">
+                  <span className="text-purple-400 font-bold font-mono text-[11px]">01. Élimination du goulot d'étranglement :</span>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Si un miroir bride la bande passante par IP à 2 Mo/s, HDM interroge 4 miroirs simultanément et atteint <strong>8 Mo/s</strong> cumulés.
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5">
+                  <span className="text-cyan-400 font-bold font-mono text-[11px]">02. Répartition par segment (Round-Robin) :</span>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Le flux #1 s'alimente sur le miroir A, le flux #2 sur le miroir B, le flux #3 sur le miroir C. Tous écrivent directement sur le même fichier local sans conflit.
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5">
+                  <span className="text-emerald-400 font-bold font-mono text-[11px]">03. Tolérance aux pannes totale :</span>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Si un miroir tombe ou subit une erreur HTTP 503, les segments restants basculent instantanément sur les autres miroirs sans interrompre le téléchargement.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: Connecteurs Débrideurs Cloud */}
+          <div className="glass-card rounded-2xl p-6 border border-slate-800 space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h2 className="text-base font-bold text-white flex items-center gap-2">
+                <Zap className="w-5 h-5 text-amber-400" />
+                <span>Connecteurs Débrideurs Cloud (Real-Debrid, AllDebrid)</span>
+              </h2>
+              <span className="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono text-xs">
+                Contournement des Hébergeurs Limités
+              </span>
+            </div>
+
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Les hébergeurs de fichiers (1fichier, Rapidgator, Mega, Turbobit, Katfile, etc.) restreignent sévèrement les utilisateurs gratuits : temps d'attente de 60 secondes, captchas infinis, bridage à 50 Ko/s et impossibilité de reprendre un téléchargement interrompu.
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+                <span className="text-rose-400 font-bold text-xs flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4" />
+                  <span>Sans Débrideur (Accès direct hébergeur)</span>
+                </span>
+                <ul className="text-[11px] text-slate-400 space-y-1.5 list-disc list-inside">
+                  <li>Téléchargement d'un fichier HTML de 50 Ko au lieu du binaire.</li>
+                  <li>Vitesse plafonnée artificiellement entre 50 et 200 Ko/s.</li>
+                  <li>Téléchargement mono-flux (HTTP Range 206 désactivé).</li>
+                  <li>Expiration du lien au bout de quelques heures.</li>
+                </ul>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-900/80 border border-purple-500/40 space-y-2">
+                <span className="text-purple-300 font-bold text-xs flex items-center gap-1.5">
+                  <Zap className="w-4 h-4 text-purple-400" />
+                  <span>Avec Connecteur Débrideur HDM</span>
+                </span>
+                <ul className="text-[11px] text-slate-300 space-y-1.5 list-disc list-inside">
+                  <li>Conversion instantanée en lien CDN direct haute performance.</li>
+                  <li>Bande passante maximale débridée (jusqu'à 10 Gbit/s).</li>
+                  <li>Multi-flux actif (8 à 32 flux parallèles simultanés).</li>
+                  <li>Reprise sur incident (Resume) 100% fonctionnelle via SQLite.</li>
+                </ul>
+              </div>
+            </div>
+
+            {/* Step-by-step Setup Guide */}
+            <div className="p-4 rounded-xl bg-gradient-to-r from-purple-950/40 to-slate-900 border border-purple-500/30 space-y-3">
+              <h3 className="text-xs font-bold text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
+                <Key className="w-4 h-4 text-amber-400" />
+                <span>Guide de Configuration des Clés Débrideurs</span>
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="p-3 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
+                  <span className="text-slate-200 font-bold text-[11px]">Étape 1 : Récupérer votre clé API</span>
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    Sur <strong>Real-Debrid</strong>, allez sur <code>real-debrid.com/apitoken</code>.<br />
+                    Sur <strong>AllDebrid</strong>, rendez-vous sur <code>alldebrid.com/apikeys</code>.
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
+                  <span className="text-slate-200 font-bold text-[11px]">Étape 2 : Activer dans les Paramètres</span>
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    Ouvrez les Paramètres de HDM, sélectionnez votre fournisseur dans <strong>« Connecteurs Débrideurs »</strong>, collez votre token et cliquez sur <strong>« Tester »</strong>.
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
+                  <span className="text-slate-200 font-bold text-[11px]">Étape 3 : Débrider en 1 Clic</span>
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    Collez n'importe quel lien d'hébergeur (Rapidgator, 1fichier, etc.) dans l'invite d'ajout. HDM affiche un bouton <strong>« ⚡ Débrider le lien »</strong> qui effectue la conversion en un clin d'œil.
+                  </p>
+                </div>
               </div>
             </div>
           </div>

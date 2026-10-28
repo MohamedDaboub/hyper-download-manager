@@ -82,6 +82,9 @@ pub fn run() {
             commands::trigger_system_action,
             commands::parse_torrent_file,
             commands::parse_torrent_bytes_data,
+            commands::parse_metalink_content,
+            commands::test_debrid_account,
+            commands::resolve_debrid_link,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

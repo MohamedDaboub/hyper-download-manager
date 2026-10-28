@@ -12,9 +12,14 @@ import {
   BookOpen,
   Sparkles,
   Share2,
+  Globe,
+  Plus,
+  Trash2,
+  Zap,
+  FileCode,
 } from 'lucide-react';
 import { ResourceMetadata } from '../../types/download';
-import { apiAnalyzeUrl, apiParseTorrentBytes } from '../../lib/tauri';
+import { apiAnalyzeUrl, apiParseTorrentBytes, apiParseMetalink, apiResolveDebridLink } from '../../lib/tauri';
 import { formatBytes } from '../../lib/formatters';
 
 interface AddDownloadModalProps {
@@ -25,12 +30,15 @@ interface AddDownloadModalProps {
     destDir?: string,
     streams?: number,
     expectedSha256?: string,
-    autoStart?: boolean
+    autoStart?: boolean,
+    mirrors?: string[]
   ) => Promise<void>;
   defaultDir: string;
   defaultStreams: number;
   initialUrl?: string;
   onOpenGuide?: () => void;
+  debridProvider?: string;
+  debridApiKey?: string;
 }
 
 export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
@@ -41,13 +49,22 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
   defaultStreams,
   initialUrl,
   onOpenGuide,
+  debridProvider,
+  debridApiKey,
 }) => {
   const [url, setUrl] = useState(initialUrl || '');
   const [destDir, setDestDir] = useState(defaultDir);
   const [streams, setStreams] = useState(defaultStreams);
   const [expectedSha256, setExpectedSha256] = useState('');
   const [autoStart, setAutoStart] = useState(true);
+  const [mirrors, setMirrors] = useState<string[]>([]);
+  const [newMirror, setNewMirror] = useState('');
+  const [showMirrors, setShowMirrors] = useState(false);
+  const [debriding, setDebriding] = useState(false);
+  const [debridStatus, setDebridStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const metalinkInputRef = useRef<HTMLInputElement>(null);
 
   // Sync initialUrl if provided
   React.useEffect(() => {
@@ -134,24 +151,120 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
     }
   };
 
+  const handleFileMetalinkSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setAnalyzing(true);
+    setAnalysisError(null);
+
+    try {
+      const text = await file.text();
+      const meta = await apiParseMetalink(text);
+
+      if (meta.mirrors.length === 0) {
+        throw new Error('Aucun miroir ou URL valide trouvé dans le fichier Metalink.');
+      }
+
+      const primary = meta.mirrors[0];
+      const additional = meta.mirrors.slice(1);
+      setUrl(primary);
+      setMirrors(additional);
+      setShowMirrors(additional.length > 0);
+
+      if (meta.sha256) {
+        setExpectedSha256(meta.sha256);
+      }
+
+      setAnalysis({
+        url: primary,
+        final_url: primary,
+        file_name: meta.file_name || file.name.replace(/\.meta4?$/i, ''),
+        total_size: meta.total_size || null,
+        accepts_ranges: true,
+        etag: null,
+        last_modified: null,
+        content_type: 'application/metalink4+xml',
+        mirrors: additional,
+      });
+    } catch (err: any) {
+      setAnalysisError(typeof err === 'string' ? err : err.message || 'Impossible de lire le fichier Metalink.');
+    } finally {
+      setAnalyzing(false);
+      if (metalinkInputRef.current) metalinkInputRef.current.value = '';
+    }
+  };
+
+  const handleAddMirror = () => {
+    const trimmed = newMirror.trim();
+    if (!trimmed) return;
+    if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+      setAnalysisError('Les miroirs doivent être des URLs HTTP ou HTTPS.');
+      return;
+    }
+    if (!mirrors.includes(trimmed) && trimmed !== url) {
+      setMirrors([...mirrors, trimmed]);
+      setNewMirror('');
+      setAnalysisError(null);
+    }
+  };
+
+  const handleRemoveMirror = (indexToRemove: number) => {
+    setMirrors(mirrors.filter((_, idx) => idx !== indexToRemove));
+  };
+
+  const handleDebridUnlock = async () => {
+    if (!debridProvider || debridProvider === 'none' || !debridApiKey) {
+      setDebridStatus({
+        type: 'error',
+        message: 'Veuillez configurer votre fournisseur et clé API débrideur dans les Paramètres.',
+      });
+      return;
+    }
+
+    setDebriding(true);
+    setDebridStatus(null);
+    try {
+      const resolved = await apiResolveDebridLink(debridProvider, debridApiKey, url.trim());
+      setUrl(resolved);
+      setDebridStatus({
+        type: 'success',
+        message: `Lien débridé avec succès via ${debridProvider} ! Redirection CDN directe.`,
+      });
+      handleAnalyze(resolved);
+    } catch (err: any) {
+      setDebridStatus({
+        type: 'error',
+        message: typeof err === 'string' ? err : err.message || 'Échec du débridage.',
+      });
+    } finally {
+      setDebriding(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!url.trim()) return;
 
     setSubmitting(true);
     try {
+      const validMirrors = mirrors.filter((m) => m.trim().length > 0);
       await onAdd(
         url.trim(),
         destDir.trim() || undefined,
         streams,
         expectedSha256.trim() || undefined,
-        autoStart
+        autoStart,
+        validMirrors.length > 0 ? validMirrors : undefined
       );
       onClose();
       // Reset form
       setUrl('');
       setAnalysis(null);
       setExpectedSha256('');
+      setMirrors([]);
+      setNewMirror('');
+      setDebridStatus(null);
     } catch (err: any) {
       setAnalysisError(typeof err === 'string' ? err : err.message || 'Échec de l\'ajout du téléchargement.');
     } finally {
@@ -162,6 +275,26 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
   const isShaValid =
     !expectedSha256.trim() ||
     (expectedSha256.trim().length === 64 && /^[0-9a-fA-F]+$/.test(expectedSha256.trim()));
+
+  const isDebridHost = (rawUrl: string): boolean => {
+    const u = rawUrl.toLowerCase();
+    return (
+      u.includes('1fichier.com') ||
+      u.includes('rapidgator.net') ||
+      u.includes('uploaded.net') ||
+      u.includes('uptobox.com') ||
+      u.includes('turbobit.net') ||
+      u.includes('mega.nz') ||
+      u.includes('nitroflare.com') ||
+      u.includes('filenext.com') ||
+      u.includes('ddownload.com') ||
+      u.includes('katfile.com') ||
+      u.includes('filefactory.com') ||
+      u.includes('alfafile.net')
+    );
+  };
+
+  const isHostUrl = isDebridHost(url);
 
   const extractDriveId = (rawUrl: string): string | null => {
     try {
@@ -209,7 +342,7 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
           <div>
             <h2 className="text-lg font-bold text-white">Nouveau téléchargement</h2>
             <p className="text-xs text-slate-400">
-              Analyse HTTP, segmentation parallèle et vérification d'intégrité
+              Analyse HTTP, segmentation multi-miroirs, débrideurs et P2P
             </p>
           </div>
         </div>
@@ -217,19 +350,32 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* URL Input */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center justify-between mb-1.5 flex-wrap gap-2">
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
                 URL du fichier ou Lien Magnet
               </label>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="text-[11px] text-cyan-400 hover:text-cyan-300 flex items-center gap-1 font-medium transition-colors"
-              >
-                <Share2 className="w-3.5 h-3.5" />
-                <span>Charger un fichier .torrent</span>
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => metalinkInputRef.current?.click()}
+                  className="text-[11px] text-purple-400 hover:text-purple-300 flex items-center gap-1 font-medium transition-colors"
+                  title="Charger un fichier XML Metalink v3/v4 avec miroirs redondants"
+                >
+                  <FileCode className="w-3.5 h-3.5" />
+                  <span>Fichier .metalink</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="text-[11px] text-cyan-400 hover:text-cyan-300 flex items-center gap-1 font-medium transition-colors"
+                  title="Charger un fichier BitTorrent .torrent"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Fichier .torrent</span>
+                </button>
+              </div>
             </div>
+
             <input
               ref={fileInputRef}
               type="file"
@@ -237,6 +383,14 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
               onChange={handleFileTorrentSelect}
               className="hidden"
             />
+            <input
+              ref={metalinkInputRef}
+              type="file"
+              accept=".metalink,.meta4,.xml"
+              onChange={handleFileMetalinkSelect}
+              className="hidden"
+            />
+
             <div className="flex gap-2">
               <input
                 type="text"
@@ -246,6 +400,7 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
                   setUrl(e.target.value);
                   setAnalysis(null);
                   setAnalysisError(null);
+                  setDebridStatus(null);
                 }}
                 onBlur={() => {
                   if (url.trim() && !analysis && !analyzing) {
@@ -268,6 +423,153 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
                 )}
                 <span>Analyser</span>
               </button>
+            </div>
+
+            {/* Débrideur One-Click Action Banner */}
+            {isHostUrl && (
+              <div className="mt-2.5 p-2.5 rounded-xl bg-gradient-to-r from-purple-950/60 to-indigo-950/60 border border-purple-500/40 text-xs space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-purple-200 flex items-center gap-1.5">
+                    <Zap className="w-4 h-4 text-amber-400 animate-pulse" />
+                    <span>Hébergeur Cloud Détecté (1fichier, Rapidgator, etc.)</span>
+                  </span>
+                  {debridProvider && debridProvider !== 'none' ? (
+                    <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 text-[10px] font-mono border border-purple-500/30">
+                      Connecteur {debridProvider}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-slate-400">Débrideur non configuré</span>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <p className="text-[11px] text-slate-300 leading-tight">
+                    {debridProvider && debridProvider !== 'none' && debridApiKey
+                      ? `Débridez instantanément ce lien via ${debridProvider} pour télécharger à pleine vitesse (CDN multi-flux sans attente).`
+                      : 'Configurez votre clé Real-Debrid ou AllDebrid dans les Paramètres pour télécharger sans attente.'}
+                  </p>
+                  {debridProvider && debridProvider !== 'none' && debridApiKey && (
+                    <button
+                      type="button"
+                      onClick={handleDebridUnlock}
+                      disabled={debriding}
+                      className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-glow-accent shrink-0 disabled:opacity-50 transition-all"
+                    >
+                      {debriding ? (
+                        <>
+                          <RotateCw className="w-3.5 h-3.5 animate-spin" />
+                          <span>Débridage...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Zap className="w-3.5 h-3.5 text-amber-300" />
+                          <span>Débrider le lien</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+
+                {debridStatus && (
+                  <div
+                    className={`mt-1.5 p-2 rounded-lg text-[11px] flex items-center gap-2 ${
+                      debridStatus.type === 'success'
+                        ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-500/40'
+                        : 'bg-rose-950/60 text-rose-300 border border-rose-500/40'
+                    }`}
+                  >
+                    {debridStatus.type === 'success' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                    )}
+                    <span>{debridStatus.message}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Mirrors & Metalink Accordion */}
+            <div className="mt-2.5">
+              <button
+                type="button"
+                onClick={() => setShowMirrors(!showMirrors)}
+                className="w-full flex items-center justify-between p-2 rounded-lg bg-slate-900/60 hover:bg-slate-900 border border-slate-800 text-xs text-slate-300 transition-colors"
+              >
+                <span className="flex items-center gap-1.5 font-medium">
+                  <Globe className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Miroirs redondants & Metalink (Multi-sources RFC 5854)</span>
+                  {mirrors.length > 0 && (
+                    <span className="px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-300 font-mono text-[10px]">
+                      {mirrors.length} miroir{mirrors.length > 1 ? 's' : ''}
+                    </span>
+                  )}
+                </span>
+                <span className="text-[11px] text-cyan-400 font-mono">
+                  {showMirrors ? '▲ Masquer' : '▼ Configurer'}
+                </span>
+              </button>
+
+              {showMirrors && (
+                <div className="mt-2 p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2.5">
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    Ajoutez des serveurs miroirs alternatifs hébergeant le même fichier. Les segments HTTP seront automatiquement répartis en alternance (round-robin) pour contourner le bridage par hôte.
+                  </p>
+
+                  {/* Add Mirror Input */}
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newMirror}
+                      onChange={(e) => setNewMirror(e.target.value)}
+                      placeholder="https://mirror2.example.com/file.zip"
+                      className="flex-1 glass-input rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono placeholder-slate-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddMirror}
+                      disabled={!newMirror.trim()}
+                      className="px-3 py-1.5 rounded-lg bg-cyan-600/30 hover:bg-cyan-600/50 text-cyan-200 border border-cyan-500/40 text-xs font-semibold flex items-center gap-1 disabled:opacity-50 transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Ajouter</span>
+                    </button>
+                  </div>
+
+                  {/* Existing Mirrors List */}
+                  {mirrors.length > 0 ? (
+                    <div className="space-y-1.5 max-h-32 overflow-y-auto pr-1 custom-scrollbar">
+                      {mirrors.map((m, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between p-1.5 rounded-lg bg-slate-950/70 border border-slate-800 text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0 pr-2">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono text-[10px] shrink-0">
+                              Miroir #{idx + 1}
+                            </span>
+                            <span className="font-mono text-cyan-200/90 truncate text-[11px]">
+                              {m}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveMirror(idx)}
+                            className="p-1 text-slate-500 hover:text-rose-400 transition-colors shrink-0"
+                            title="Supprimer ce miroir"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-[10px] text-slate-500 italic">
+                      Aucun miroir secondaire renseigné. Les flux se connecteront uniquement à l'URL principale.
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* BitTorrent Magnet & P2P Banner */}

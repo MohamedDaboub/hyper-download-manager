@@ -10,6 +10,7 @@ import {
   Play,
   Pause,
   Share2,
+  Globe,
 } from 'lucide-react';
 import { DownloadItem } from '../../types/download';
 import { formatBytes, formatSpeed, formatSpeedPerMin, formatDuration } from '../../lib/formatters';
@@ -190,6 +191,35 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Multi-Mirrors (Metalink RFC 5854) Card */}
+        {item.mirrors && item.mirrors.length > 0 && (
+          <div className="p-3.5 rounded-xl bg-purple-950/20 border border-purple-500/40 mb-4 flex-shrink-0 text-xs space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-purple-200 flex items-center gap-2">
+                <Globe className="w-4 h-4 text-purple-400" />
+                <span>Miroirs Multi-Sources (Metalink RFC 5854)</span>
+              </span>
+              <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono text-[10px] border border-purple-500/30">
+                {item.mirrors.length + 1} hôtes synchronisés
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              Les segments sont répartis entre le serveur source et ces miroirs pour maximiser la vitesse et assurer la tolérance aux pannes :
+            </p>
+            <div className="space-y-1.5 max-h-28 overflow-y-auto custom-scrollbar pr-1">
+              {item.mirrors.map((mirror, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center justify-between p-1.5 rounded bg-slate-900/60 border border-slate-800 text-[11px] font-mono text-slate-300"
+                >
+                  <span className="truncate max-w-[500px]">{mirror}</span>
+                  <span className="text-[10px] text-emerald-400 font-semibold shrink-0 ml-2">Actif</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* P2P BitTorrent Swarm Card */}
         {item.is_p2p && (
