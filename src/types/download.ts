@@ -303,3 +303,29 @@ export interface PreviewInfo {
   stream_url: string;
   message: string;
 }
+
+export interface DeclarativeRule {
+  id: string;
+  name: string;
+  host_patterns: string[];
+  url_pattern: string;
+  direct_download_url_template?: string | null;
+  max_streams: number;
+  custom_headers: Record<string, string>;
+  enabled: boolean;
+}
+
+export interface SignedDeclarativeRulesManifest {
+  version: number;
+  published_at: string;
+  rules: DeclarativeRule[];
+  public_key: string;
+  signature: string;
+}
+
+export interface EndgameStatus {
+  is_active: boolean;
+  remaining_bytes: number;
+  lagging_segments_count: number;
+  candidate_ranges: [number, number, number][];
+}

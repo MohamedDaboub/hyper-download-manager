@@ -1,4 +1,5 @@
 pub mod debrid;
+pub mod declarative;
 pub mod direct;
 pub mod dropbox;
 pub mod filemirage;
@@ -24,6 +25,10 @@ pub mod xfilesharing;
 pub mod yandex;
 
 pub use traits::{DirectLink, HosterCredentials, Resolution, ResolveCtx, ResolveError, Resolver, UserAction};
+pub use declarative::{
+    sign_declarative_rules_manifest, verify_declarative_rules_manifest, DeclarativeResolver,
+    DeclarativeRule, SignedDeclarativeRulesManifest, HDM_DECLARATIVE_RULES_PUBLIC_KEY,
+};
 
 use url::Url;
 
@@ -72,6 +77,7 @@ pub fn normalize_url(url: &Url) -> Url {
 }
 
 pub struct ResolverRegistry {
+    declarative: DeclarativeResolver,
     resolvers: Vec<Box<dyn Resolver>>,
     fallback: DirectResolver,
 }
@@ -85,6 +91,7 @@ impl Default for ResolverRegistry {
 impl ResolverRegistry {
     pub fn new() -> Self {
         Self {
+            declarative: DeclarativeResolver::new(),
             resolvers: vec![
                 Box::new(GDriveResolver),
                 Box::new(SwissTransferResolver),
@@ -113,10 +120,32 @@ impl ResolverRegistry {
         }
     }
 
+    pub fn add_declarative_rule(&mut self, rule: DeclarativeRule) {
+        self.declarative.add_rule(rule);
+    }
+
+    pub fn get_declarative_rules(&self) -> Vec<DeclarativeRule> {
+        self.declarative.get_rules().to_vec()
+    }
+
+    pub fn reload_declarative_manifest(&mut self, manifest: &SignedDeclarativeRulesManifest) -> Result<usize, String> {
+        verify_declarative_rules_manifest(manifest, None)?;
+        let count = manifest.rules.len();
+        self.declarative.set_rules(manifest.rules.clone());
+        Ok(count)
+    }
+
     pub async fn resolve(&self, ctx: &ResolveCtx, url: &Url) -> Result<Resolution, ResolveError> {
         let clean_url = normalize_url(url);
 
-        // 1. Try specialized registered resolvers
+        // 1. Try active declarative rules first (v1.14 dynamic rules)
+        if self.declarative.matches(&clean_url) {
+            if let Ok(res) = self.declarative.resolve(ctx, &clean_url).await {
+                return Ok(res);
+            }
+        }
+
+        // 2. Try specialized registered resolvers
         for resolver in &self.resolvers {
             if resolver.matches(&clean_url) {
                 // If it's a debrid resolver candidate but no debrid key is set, check if we should fall back
@@ -127,7 +156,7 @@ impl ResolverRegistry {
             }
         }
 
-        // 2. Default Direct resolver
+        // 3. Default Direct resolver
         self.fallback.resolve(ctx, &clean_url).await
     }
 }

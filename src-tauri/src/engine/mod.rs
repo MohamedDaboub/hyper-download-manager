@@ -1,7 +1,9 @@
+pub mod aimd;
 pub mod analyzer;
 pub mod antivirus;
 pub mod aria2_rpc;
 pub mod capture_server;
+pub mod endgame;
 pub mod extractor;
 pub mod hasher;
 pub mod hls;
@@ -16,6 +18,7 @@ pub mod torrent;
 pub mod types;
 pub mod updater;
 pub mod webhook;
+pub mod work_stealing;
 pub mod writer;
 pub mod ytdlp;
 

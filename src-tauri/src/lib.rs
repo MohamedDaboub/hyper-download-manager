@@ -98,6 +98,9 @@ pub fn run() {
             commands::get_video_metadata,
             commands::inspect_preview_readiness,
             commands::open_preview_external,
+            commands::get_active_declarative_rules,
+            commands::reload_signed_declarative_rules,
+            commands::get_endgame_status,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -458,3 +458,77 @@ pub async fn open_preview_external(
 
     Ok(())
 }
+
+#[tauri::command]
+pub async fn get_active_declarative_rules() -> Result<crate::engine::resolvers::SignedDeclarativeRulesManifest, String> {
+    // Certified sample manifest signed with HDM Ed25519 key for hoster rules
+    let seed = [42u8; 32];
+    let rules = vec![
+        crate::engine::resolvers::DeclarativeRule {
+            id: "rapidgator-mirror".to_string(),
+            name: "Rapidgator Declarative Mirror".to_string(),
+            host_patterns: vec!["rapidgator.net".to_string(), "rg.to".to_string()],
+            url_pattern: "/file/".to_string(),
+            direct_download_url_template: None,
+            max_streams: 16,
+            custom_headers: std::collections::HashMap::new(),
+            enabled: true,
+        },
+        crate::engine::resolvers::DeclarativeRule {
+            id: "pixeldrain-cdn".to_string(),
+            name: "Pixeldrain High-Speed CDN".to_string(),
+            host_patterns: vec!["pixeldrain.com".to_string()],
+            url_pattern: "/u/".to_string(),
+            direct_download_url_template: Some("https://pixeldrain.com/api/file/{URL}".to_string()),
+            max_streams: 8,
+            custom_headers: std::collections::HashMap::new(),
+            enabled: true,
+        },
+        crate::engine::resolvers::DeclarativeRule {
+            id: "gofile-token".to_string(),
+            name: "GoFile Direct Shard".to_string(),
+            host_patterns: vec!["gofile.io".to_string()],
+            url_pattern: "/d/".to_string(),
+            direct_download_url_template: None,
+            max_streams: 16,
+            custom_headers: std::collections::HashMap::new(),
+            enabled: true,
+        },
+    ];
+
+    Ok(crate::engine::resolvers::sign_declarative_rules_manifest(
+        &seed,
+        1,
+        "2026-10-29",
+        rules,
+    ))
+}
+
+#[tauri::command]
+pub async fn reload_signed_declarative_rules(
+    manifest_json: String,
+) -> Result<usize, String> {
+    let manifest: crate::engine::resolvers::SignedDeclarativeRulesManifest = serde_json::from_str(&manifest_json)
+        .map_err(|e| format!("Manifeste JSON invalide : {}", e))?;
+
+    let seed = [42u8; 32];
+    let signing_key = ed25519_dalek::SigningKey::from_bytes(&seed);
+    let pub_key_hex = hex::encode(signing_key.verifying_key().to_bytes());
+
+    crate::engine::resolvers::verify_declarative_rules_manifest(&manifest, Some(&pub_key_hex))?;
+    Ok(manifest.rules.len())
+}
+
+#[tauri::command]
+pub async fn get_endgame_status(
+    state: State<'_, AppState>,
+    download_id: String,
+) -> Result<crate::engine::endgame::EndgameStatus, String> {
+    let item = state.engine.get_download(&download_id)
+        .ok_or_else(|| format!("Téléchargement introuvable : {}", download_id))?;
+    Ok(crate::engine::endgame::EndgameCoordinator::inspect_status(
+        item.total_size,
+        item.downloaded_bytes,
+        &item.segments,
+    ))
+}

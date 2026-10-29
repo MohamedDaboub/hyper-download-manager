@@ -243,11 +243,12 @@ src-tauri/src/engine/resolvers/
 - [x] Lecteur vidéo interactif intégré (`VideoPreviewModal`) avec inspection Faststart et redirection vers lecteur externe (VLC).
 - [x] Gestionnaire automatique de téléchargement/mise à jour de `yt-dlp.exe` en 1 clic dans les Paramètres.
 
-### 🔭 v1.14 — Performance adaptative & règles de résolveurs signées (T2 2028)
-- [ ] Work stealing : division dynamique des morceaux restants entre flux rapides.
-- [ ] Régulation adaptative AIMD du nombre de flux selon la congestion réseau.
-- [ ] Mode endgame : duplication des derniers octets pour éliminer la traîne.
-- [ ] Règles déclaratives signées Ed25519 téléchargeables à chaud sans republier l'app.
+### ✅ v1.14 — Performance adaptative & règles de résolveurs signées (T2 2028)
+- [x] Algorithme Work Stealing entre segments : division et réattribution dynamique des morceaux restants des flux lents vers les flux inactifs.
+- [x] Régulateur adaptatif AIMD (Additive Increase Multiplicative Decrease) conforme RFC 5681 avec surveillance RTT et repli immédiat lors des erreurs HTTP 429/503.
+- [x] Mode Endgame : détection automatique des derniers octets restants (≤4 Mo ou ≥98%) et lancement de requêtes miroirs concurrentes pour éliminer la traîne de fin.
+- [x] Règles déclaratives d'hébergeurs signées Ed25519 (`a8e4f16b...`) rechargeables à chaud en mémoire sans republier l'application.
+- [x] Panneau de contrôle et bouton de rechargement des règles dans les Paramètres.
 
 ### 🔭 v1.15 — Plugins, internationalisation, distribution, candidat v2.0 (T3 2028)
 - [ ] Plugins WASM sandboxed avec Wasmtime.

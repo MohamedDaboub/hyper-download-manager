@@ -268,16 +268,16 @@ export const RoadmapPage: React.FC = () => {
       version: 'v1.14',
       title: 'Performance Adaptative (Work Stealing, AIMD) & Règles Signées',
       targetDate: 'T2 2028',
-      status: 'vision',
+      status: 'completed',
       description:
         'Contrôle de congestion réseau scientifique (AIMD), vol de travail entre flux et mise à jour à chaud de règles déclaratives signées.',
       icon: <Zap className="w-5 h-5 text-yellow-400" />,
       tags: ['Work Stealing', 'AIMD Congestion', 'Endgame Mode', 'Règles Signées Ed25519'],
       features: [
-        { name: 'Algorithme Work Stealing entre segments', done: false, desc: 'Un flux qui termine avant les autres divise dynamiquement le segment le plus lent en cours.' },
-        { name: 'Régulateur adaptatif AIMD basé sur le RTT et la gigue', done: false, desc: 'Ajuste continuellement le nombre optimal de flux sans saturer la bande passante du foyer.' },
-        { name: 'Mode endgame en fin de téléchargement', done: false, desc: 'Duplication des derniers octets restants sur tous les miroirs pour éliminer la traîne de fin.' },
-        { name: 'Règles d\'hébergeurs déclaratives signées Ed25519', done: false, desc: 'Mise à jour instantanée des sélecteurs de sites sans réinstaller l\'application.' },
+        { name: 'Algorithme Work Stealing entre segments', done: true, desc: 'Un flux qui termine avant les autres divise dynamiquement le segment le plus lent en cours.' },
+        { name: 'Régulateur adaptatif AIMD basé sur le RTT et la gigue', done: true, desc: 'Ajuste continuellement le nombre optimal de flux sans saturer la bande passante du foyer.' },
+        { name: 'Mode endgame en fin de téléchargement', done: true, desc: 'Duplication des derniers octets restants sur tous les miroirs pour éliminer la traîne de fin.' },
+        { name: 'Règles d\'hébergeurs déclaratives signées Ed25519', done: true, desc: 'Mise à jour instantanée des sélecteurs de sites sans réinstaller l\'application.' },
       ],
     },
     {

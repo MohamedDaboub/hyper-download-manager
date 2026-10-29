@@ -665,6 +665,7 @@ async fn run_download_task(
         let stream_limit = speed_limit_per_stream;
 
         let cookie_c = cookie_header.clone();
+        let segment_states_c = Arc::clone(&segment_states);
 
         let handle = tokio::spawn(async move {
             if is_magnet {
@@ -694,6 +695,8 @@ async fn run_download_task(
                     is_range_supported,
                     stream_limit,
                     cookie_c,
+                    segment_states_c,
+                    total_size,
                 ).await
             }
         });
@@ -1095,20 +1098,19 @@ async fn run_download_task(
     }
 }
 
-async fn download_segment_worker(
+async fn download_single_range(
     seg_idx: usize,
-    _seg_start: u64,
     seg_end: u64,
-    mut current_offset: u64,
-    url: String,
-    client: reqwest::Client,
-    writer: PositionalFileWriter,
-    chunk_tx: mpsc::Sender<(usize, u64)>,
-    cancel_flag: Arc<AtomicBool>,
-    pause_flag: Arc<AtomicBool>,
+    current_offset: &mut u64,
+    url: &str,
+    client: &reqwest::Client,
+    writer: &PositionalFileWriter,
+    chunk_tx: &mpsc::Sender<(usize, u64)>,
+    cancel_flag: &Arc<AtomicBool>,
+    pause_flag: &Arc<AtomicBool>,
     range_supported: bool,
     speed_limit_per_stream: u64,
-    cookie_header: Option<String>,
+    cookie_header: &Option<String>,
 ) -> Result<(), String> {
     let mut attempts = 0;
     let max_attempts = 5;
@@ -1118,12 +1120,12 @@ async fn download_segment_worker(
             return Ok(());
         }
 
-        if range_supported && current_offset > seg_end {
+        if range_supported && *current_offset > seg_end {
             return Ok(());
         }
 
-        let mut req = client.get(&url);
-        if let Some(ref_val) = get_default_referer(&url) {
+        let mut req = client.get(url);
+        if let Some(ref_val) = get_default_referer(url) {
             req = req.header(REFERER, ref_val);
         }
         if let Some(ref c) = cookie_header {
@@ -1132,7 +1134,7 @@ async fn download_segment_worker(
             }
         }
         if range_supported {
-            req = req.header(RANGE, format!("bytes={}-{}", current_offset, seg_end));
+            req = req.header(RANGE, format!("bytes={}-{}", *current_offset, seg_end));
         }
 
         let res = match req.send().await {
@@ -1148,7 +1150,7 @@ async fn download_segment_worker(
         if range_supported && res.status() != reqwest::StatusCode::PARTIAL_CONTENT {
             if res.status() == reqwest::StatusCode::FORBIDDEN {
                 return Err("Le serveur a refusé la requête (HTTP 403 Forbidden). Le lien est peut-être expiré ou le serveur interdit les téléchargements segmentés.".to_string());
-            } else if attempts == 0 && res.status().is_success() && current_offset == 0 {
+            } else if attempts == 0 && res.status().is_success() && *current_offset == 0 {
                 // Accept 200 if starting from byte 0
             } else {
                 return Err(format!("Le serveur n'a pas répondu avec HTTP 206 Partial Content (Statut: {})", res.status()));
@@ -1176,13 +1178,12 @@ async fn download_segment_worker(
                         continue;
                     }
 
-                    if let Err(e) = writer.write_at(current_offset, &chunk) {
+                    if let Err(e) = writer.write_at(*current_offset, &chunk) {
                         return Err(format!("Erreur d'écriture sur disque : {}", e));
                     }
 
-                    current_offset += len as u64;
+                    *current_offset += len as u64;
                     if let Err(_) = chunk_tx.send((seg_idx, len as u64)).await {
-                        // Channel closed
                         return Ok(());
                     }
 
@@ -1210,6 +1211,129 @@ async fn download_segment_worker(
     }
 
     Err(format!("Échec du segment #{} après {} tentatives", seg_idx + 1, max_attempts))
+}
+
+async fn download_segment_worker(
+    mut seg_idx: usize,
+    _seg_start: u64,
+    mut seg_end: u64,
+    mut current_offset: u64,
+    url: String,
+    client: reqwest::Client,
+    writer: PositionalFileWriter,
+    chunk_tx: mpsc::Sender<(usize, u64)>,
+    cancel_flag: Arc<AtomicBool>,
+    pause_flag: Arc<AtomicBool>,
+    range_supported: bool,
+    speed_limit_per_stream: u64,
+    cookie_header: Option<String>,
+    segment_states: Arc<RwLock<Vec<Segment>>>,
+    total_size: Option<u64>,
+) -> Result<(), String> {
+    loop {
+        if cancel_flag.load(Ordering::SeqCst) || pause_flag.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+
+        let res = download_single_range(
+            seg_idx,
+            seg_end,
+            &mut current_offset,
+            &url,
+            &client,
+            &writer,
+            &chunk_tx,
+            &cancel_flag,
+            &pause_flag,
+            range_supported,
+            speed_limit_per_stream,
+            &cookie_header,
+        ).await;
+
+        if let Err(e) = res {
+            return Err(e);
+        }
+
+        if cancel_flag.load(Ordering::SeqCst) || pause_flag.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+
+        // Mark segment as completed
+        {
+            let mut segs = segment_states.write();
+            if let Some(s) = segs.iter_mut().find(|s| s.index == seg_idx) {
+                s.completed = true;
+            }
+        }
+
+        if !range_supported {
+            break;
+        }
+
+        // 1. Work Stealing (v1.14): dynamically split and steal the largest unfinished segment
+        let steal_candidate = {
+            let mut segs = segment_states.write();
+            super::work_stealing::WorkStealer::try_steal_work(&mut segs, None)
+        };
+
+        if let Some(candidate) = steal_candidate {
+            let new_seg_idx = {
+                let mut segs = segment_states.write();
+                let idx = segs.len();
+                segs.push(Segment {
+                    index: idx,
+                    start: candidate.stolen_start,
+                    end: candidate.stolen_end,
+                    downloaded_bytes: 0,
+                    completed: false,
+                    speed: 0,
+                });
+                idx
+            };
+
+            seg_idx = new_seg_idx;
+            seg_end = candidate.stolen_end;
+            current_offset = candidate.stolen_start;
+            continue;
+        }
+
+        // 2. Endgame Mode (v1.14): duplicate lagging tail bytes to eliminate straggler tail latency
+        if let Some(tot) = total_size {
+            let lagging = {
+                let segs = segment_states.read();
+                let downloaded_approx: u64 = segs.iter().map(|s| s.downloaded_bytes).sum();
+                if super::endgame::EndgameCoordinator::is_endgame_active(Some(tot), downloaded_approx, &segs) {
+                    super::endgame::EndgameCoordinator::get_lagging_ranges(&segs)
+                } else {
+                    Vec::new()
+                }
+            };
+
+            if let Some((_lag_idx, lag_start, lag_end)) = lagging.first() {
+                if *lag_start < *lag_end && (lag_end - lag_start + 1) >= 8192 {
+                    let mut race_offset = *lag_start;
+                    let _ = download_single_range(
+                        seg_idx,
+                        *lag_end,
+                        &mut race_offset,
+                        &url,
+                        &client,
+                        &writer,
+                        &chunk_tx,
+                        &cancel_flag,
+                        &pause_flag,
+                        range_supported,
+                        speed_limit_per_stream,
+                        &cookie_header,
+                    ).await;
+                }
+            }
+        }
+
+        break;
+    }
+
+    Ok(())
 }
 
 async fn p2p_magnet_worker(

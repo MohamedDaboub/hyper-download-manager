@@ -12,10 +12,12 @@ import {
   ResourceMetadata,
   SecurityToolsStatus,
   ServerPortStatus,
+  SignedDeclarativeRulesManifest,
   TorrentMetadata,
   UpdateCheckResult,
   VideoMetadata,
   YtdlpStatus,
+  EndgameStatus,
 } from '../types/download';
 
 export const isTauriEnvironment = (): boolean => {
@@ -386,6 +388,56 @@ export async function apiInspectPreviewReadiness(downloadId: string): Promise<Pr
 export async function apiOpenPreviewExternal(downloadId: string): Promise<void> {
   if (!isTauriEnvironment()) return;
   await invoke('open_preview_external', { downloadId });
+}
+
+export async function apiGetActiveDeclarativeRules(): Promise<SignedDeclarativeRulesManifest> {
+  if (!isTauriEnvironment()) {
+    return {
+      version: 1,
+      published_at: '2026-10-29',
+      rules: [
+        {
+          id: 'rapidgator-mirror',
+          name: 'Rapidgator Declarative Mirror',
+          host_patterns: ['rapidgator.net', 'rg.to'],
+          url_pattern: '/file/',
+          max_streams: 16,
+          custom_headers: {},
+          enabled: true,
+        },
+        {
+          id: 'pixeldrain-cdn',
+          name: 'Pixeldrain High-Speed CDN',
+          host_patterns: ['pixeldrain.com'],
+          url_pattern: '/u/',
+          direct_download_url_template: 'https://pixeldrain.com/api/file/{URL}',
+          max_streams: 8,
+          custom_headers: {},
+          enabled: true,
+        },
+      ],
+      public_key: 'a8e4f16b2512d7f879ab3016489bb2df63b469448834d8ef58c234a946b2e312',
+      signature: 'mock_ed25519_signature',
+    };
+  }
+  return await invoke<SignedDeclarativeRulesManifest>('get_active_declarative_rules');
+}
+
+export async function apiReloadSignedDeclarativeRules(manifestJson: string): Promise<number> {
+  if (!isTauriEnvironment()) return 2;
+  return await invoke<number>('reload_signed_declarative_rules', { manifestJson });
+}
+
+export async function apiGetEndgameStatus(downloadId: string): Promise<EndgameStatus> {
+  if (!isTauriEnvironment()) {
+    return {
+      is_active: false,
+      remaining_bytes: 1048576,
+      lagging_segments_count: 0,
+      candidate_ranges: [],
+    };
+  }
+  return await invoke<EndgameStatus>('get_endgame_status', { downloadId });
 }
 
 export async function onDownloadProgress(
