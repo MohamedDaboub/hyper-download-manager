@@ -93,6 +93,11 @@ pub fn run() {
             commands::extract_archive,
             commands::inspect_archive_file,
             commands::get_security_tools_status,
+            commands::check_ytdlp_status,
+            commands::install_ytdlp,
+            commands::get_video_metadata,
+            commands::inspect_preview_readiness,
+            commands::open_preview_external,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

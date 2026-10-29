@@ -8,11 +8,14 @@ import {
   DownloadProgressEvent,
   ExtractionResult,
   MetalinkMetadata,
+  PreviewInfo,
   ResourceMetadata,
   SecurityToolsStatus,
   ServerPortStatus,
   TorrentMetadata,
   UpdateCheckResult,
+  VideoMetadata,
+  YtdlpStatus,
 } from '../types/download';
 
 export const isTauriEnvironment = (): boolean => {
@@ -321,6 +324,68 @@ export async function apiGetSecurityToolsStatus(): Promise<SecurityToolsStatus> 
     };
   }
   return await invoke<SecurityToolsStatus>('get_security_tools_status');
+}
+
+export async function apiCheckYtdlpStatus(): Promise<YtdlpStatus> {
+  if (!isTauriEnvironment()) {
+    return {
+      ytdlp_available: true,
+      ytdlp_version: '2026.02.04',
+      ytdlp_path: 'C:/Users/33665/scoop/shims/yt-dlp.exe',
+      ffmpeg_available: true,
+      ffmpeg_path: 'C:/Users/33665/scoop/shims/ffmpeg.exe',
+    };
+  }
+  return await invoke<YtdlpStatus>('check_ytdlp_status');
+}
+
+export async function apiInstallYtdlp(): Promise<string> {
+  if (!isTauriEnvironment()) {
+    return 'C:/Users/33665/AppData/Local/HyperDownloadManager/bin/yt-dlp.exe';
+  }
+  return await invoke<string>('install_ytdlp');
+}
+
+export async function apiGetVideoMetadata(url: string): Promise<VideoMetadata> {
+  if (!isTauriEnvironment()) {
+    return {
+      id: 'sample',
+      title: 'Vidéo HD Exemple',
+      uploader: 'Chaîne Officielle',
+      duration: 360,
+      duration_string: '06:00',
+      thumbnail: null,
+      webpage_url: url,
+      suggested_filename: 'video_hd_exemple.mp4',
+      formats: [
+        { format_id: 'best', label: '1080p MP4', ext: 'mp4', is_audio_only: false },
+        { format_id: '720p', label: '720p MP4', ext: 'mp4', is_audio_only: false },
+      ],
+    };
+  }
+  return await invoke<VideoMetadata>('get_video_metadata', { url });
+}
+
+export async function apiInspectPreviewReadiness(downloadId: string): Promise<PreviewInfo> {
+  if (!isTauriEnvironment()) {
+    return {
+      can_preview: true,
+      is_video: true,
+      is_faststart: true,
+      moov_detected: true,
+      format: 'MP4',
+      downloaded_bytes: 15728640,
+      total_size: 52428800,
+      stream_url: `http://127.0.0.1:9654/preview/${downloadId}?token=mock`,
+      message: 'Atom Moov en tête (Faststart) : aperçu instantané prêt.',
+    };
+  }
+  return await invoke<PreviewInfo>('inspect_preview_readiness', { downloadId });
+}
+
+export async function apiOpenPreviewExternal(downloadId: string): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('open_preview_external', { downloadId });
 }
 
 export async function onDownloadProgress(

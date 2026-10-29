@@ -772,6 +772,21 @@ pub async fn analyze_resource_with_settings(
         }
     }
 
+    // Check for video streaming platform (v1.13 yt-dlp feature)
+    let is_video_stream = super::ytdlp::is_video_streaming_url(&final_url);
+    if is_video_stream {
+        if resolved_by_name.is_none() {
+            resolved_by_name = Some("YT-DLP".to_string());
+        }
+        if let Ok(meta) = super::ytdlp::extract_video_metadata(&final_url).await {
+            suggested_filename = Some(meta.suggested_filename);
+            accepts_ranges = true;
+            if content_type.is_none() {
+                content_type = Some("video/mp4".to_string());
+            }
+        }
+    }
+
     // Determine final filename
     let file_name = match suggested_filename {
         Some(name) if !name.is_empty() => sanitize_filename(&name),
@@ -801,13 +816,15 @@ pub async fn analyze_resource_with_settings(
 
     let is_explicit_html_extension = file_name.ends_with(".html") || file_name.ends_with(".htm");
 
-    let is_html_landing_page = if resolved_folder_files.is_some() {
+    let is_html_landing_page = if resolved_folder_files.is_some() || is_video_stream {
         false
     } else {
         is_html && (!is_explicit_html_extension || total_size.unwrap_or(0) < 500_000)
     };
 
-    let warning = if is_html_landing_page {
+    let warning = if is_video_stream && super::ytdlp::find_ytdlp_binary().is_none() {
+        Some("🎥 Plateforme vidéo détectée. Activez ou installez le composant yt-dlp dans les Paramètres pour télécharger ce flux avec fusion audio/vidéo ffmpeg (-c copy).".to_string())
+    } else if is_html_landing_page {
         Some("⚠️ Attention : Cette URL renvoie une page web HTML (~50 Ko) et non le fichier binaire attendu. S'il s'agit d'un lien Google Drive (>100 Mo) ou d'un hébergeur, consultez l'onglet 'Google Drive & Hébergeurs' du guide pour obtenir le lien direct sans passer par la page de confirmation.".to_string())
     } else {
         None

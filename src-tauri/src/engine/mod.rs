@@ -7,6 +7,7 @@ pub mod hasher;
 pub mod hls;
 pub mod mirrors;
 pub mod network;
+pub mod preview;
 pub mod resolvers;
 pub mod scheduler;
 pub mod segment;
@@ -16,6 +17,7 @@ pub mod types;
 pub mod updater;
 pub mod webhook;
 pub mod writer;
+pub mod ytdlp;
 
 pub use analyzer::{analyze_resource, create_default_client, validate_url};
 pub use capture_server::{start_capture_server, CaptureServerHandle};

@@ -177,9 +177,14 @@ impl DownloadEngine {
             num_streams
         };
 
+        let is_video = super::preview::is_playable_media_path(std::path::Path::new(&meta.file_name));
         let segments = if let Some(size) = meta.total_size {
             if meta.accepts_ranges && effective_streams > 1 {
-                calculate_segments(size, effective_streams)
+                if is_video {
+                    super::segment::calculate_video_segments(size, effective_streams)
+                } else {
+                    calculate_segments(size, effective_streams)
+                }
             } else {
                 calculate_segments(size, 1)
             }

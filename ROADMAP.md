@@ -235,10 +235,13 @@ src-tauri/src/engine/resolvers/
 - [x] Scan antivirus local en arrière-plan via Windows Defender (MpCmdRun.exe) et ClamAV.
 - [x] Actions interactives sur chaque carte (Analyser avec Windows Defender, Extraire l'archive, Ouvrir dossier extrait).
 
-### 📅 v1.13 — yt-dlp, HLS chiffré, preview pendant le téléchargement (T1 2028)
-- [ ] Intégration sidecar yt-dlp pour flux vidéo avec fusion ffmpeg (`-c copy`).
-- [ ] Déchiffrement HLS AES-128-CBC.
-- [ ] Preview vidéo en cours de téléchargement (priorisation du `moov atom` MP4).
+### ✅ v1.13 — yt-dlp, HLS chiffré, preview pendant le téléchargement (T1 2028)
+- [x] Détection et exécution du sidecar/binaire yt-dlp pour flux vidéo en ligne (YouTube, Vimeo, Twitter/X, TikTok, Twitch, Reddit) avec fusion automatique ffmpeg (`-c copy`).
+- [x] Déchiffrement HLS AES-128-CBC conforme RFC 8216 Section 5.2 avec vecteurs d'initialisation explicites et implicites (séquence de segment).
+- [x] Priorisation de l'atom Moov MP4 (`calculate_video_segments`) allouant les segments initiaux et finaux en priorité.
+- [x] Serveur de streaming HTTP 206 local (`GET /preview/:id`) permettant la lecture en direct avec support des requêtes partielles Range.
+- [x] Lecteur vidéo interactif intégré (`VideoPreviewModal`) avec inspection Faststart et redirection vers lecteur externe (VLC).
+- [x] Gestionnaire automatique de téléchargement/mise à jour de `yt-dlp.exe` en 1 clic dans les Paramètres.
 
 ### 🔭 v1.14 — Performance adaptative & règles de résolveurs signées (T2 2028)
 - [ ] Work stealing : division dynamique des morceaux restants entre flux rapides.

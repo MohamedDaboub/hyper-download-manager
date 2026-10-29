@@ -390,3 +390,71 @@ pub async fn get_security_tools_status() -> Result<serde_json::Value, String> {
         "zip_bomb_protection": true
     }))
 }
+
+#[tauri::command]
+pub async fn check_ytdlp_status() -> Result<crate::engine::ytdlp::YtdlpStatus, String> {
+    Ok(crate::engine::ytdlp::check_ytdlp_status().await)
+}
+
+#[tauri::command]
+pub async fn install_ytdlp() -> Result<String, String> {
+    crate::engine::ytdlp::install_or_update_ytdlp().await
+}
+
+#[tauri::command]
+pub async fn get_video_metadata(url: String) -> Result<crate::engine::ytdlp::VideoMetadata, String> {
+    crate::engine::ytdlp::extract_video_metadata(&url).await
+}
+
+#[tauri::command]
+pub async fn inspect_preview_readiness(
+    state: State<'_, AppState>,
+    download_id: String,
+) -> Result<crate::engine::preview::PreviewInfo, String> {
+    let item = state.engine.get_download(&download_id)
+        .ok_or_else(|| format!("Téléchargement introuvable : {}", download_id))?;
+    let path = std::path::Path::new(&item.dest_path);
+    let settings = state.engine.get_settings();
+    Ok(crate::engine::preview::inspect_preview_readiness(
+        path,
+        &download_id,
+        &settings.local_server_token,
+        item.total_size,
+    ))
+}
+
+#[tauri::command]
+pub async fn open_preview_external(
+    state: State<'_, AppState>,
+    download_id: String,
+) -> Result<(), String> {
+    let item = state.engine.get_download(&download_id)
+        .ok_or_else(|| format!("Téléchargement introuvable : {}", download_id))?;
+    let path = std::path::Path::new(&item.dest_path);
+    if !path.exists() {
+        return Err("Le fichier cible n'existe pas encore sur le disque".to_string());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let mut cmd = std::process::Command::new("cmd");
+        cmd.args(["/c", "start", "", &item.dest_path]);
+        cmd.spawn().map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(&item.dest_path)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&item.dest_path)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+
+    Ok(())
+}

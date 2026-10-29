@@ -253,15 +253,15 @@ export const RoadmapPage: React.FC = () => {
       version: 'v1.13',
       title: 'Intégration yt-dlp, HLS Chiffré & Preview Vidéo',
       targetDate: 'T1 2028',
-      status: 'planned',
+      status: 'completed',
       description:
         'Téléchargement optimisé des vidéos en ligne, déchiffrement HLS AES-128 et prévisualisation multimédia pendant le téléchargement.',
       icon: <Play className="w-5 h-5 text-rose-400" />,
       tags: ['yt-dlp', 'ffmpeg sidecar', 'HLS AES-128', 'Preview Streaming moov atom'],
       features: [
-        { name: 'Intégration sidecar yt-dlp avec fusion ffmpeg (-c copy)', done: false, desc: 'Détection des flux vidéo et assemblage direct sans réencodage.' },
-        { name: 'Déchiffrement des flux vidéo HLS chiffrés AES-128-CBC', done: false, desc: 'Lecture de la clé #EXT-X-KEY et déchiffrement à la volée des segments .ts.' },
-        { name: 'Preview multimédia pendant le téléchargement', done: false, desc: 'Priorisation séquentielle de l\'atome moov (MP4) ou des headers (MKV) pour regarder avant la fin.' },
+        { name: 'Intégration sidecar yt-dlp avec fusion ffmpeg (-c copy)', done: true, desc: 'Détection des flux vidéo et assemblage direct sans réencodage.' },
+        { name: 'Déchiffrement des flux vidéo HLS chiffrés AES-128-CBC', done: true, desc: 'Lecture de la clé #EXT-X-KEY et déchiffrement à la volée des segments .ts (RFC 8216).' },
+        { name: 'Preview multimédia pendant le téléchargement (Moov atom faststart)', done: true, desc: 'Priorisation séquentielle de l\'atome moov (MP4) et serveur de streaming HTTP 206 local.' },
       ],
     },
     {

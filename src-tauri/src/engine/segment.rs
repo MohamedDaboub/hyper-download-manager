@@ -46,6 +46,68 @@ pub fn calculate_segments(total_size: u64, requested_streams: usize) -> Vec<Segm
     segments
 }
 
+/// Calculates segments prioritizing the initial header and ending moov atom for video files (v1.13).
+pub fn calculate_video_segments(total_size: u64, requested_streams: usize) -> Vec<Segment> {
+    let streams = requested_streams.clamp(1, 64);
+    if streams < 3 || total_size < 10 * 1024 * 1024 {
+        return calculate_segments(total_size, streams);
+    }
+
+    let moov_header_reserve = (2 * 1024 * 1024).min(total_size / 10);
+    let moov_tail_reserve = (2 * 1024 * 1024).min(total_size / 10);
+    let middle_streams = streams - 2;
+    let middle_start = moov_header_reserve;
+    let middle_end = total_size - moov_tail_reserve;
+    let middle_len = middle_end - middle_start;
+
+    let base_middle_size = middle_len / middle_streams as u64;
+    let remainder = middle_len % middle_streams as u64;
+
+    let mut segments = Vec::with_capacity(streams);
+
+    // Segment 0: Faststart Header (ftyp + start moov)
+    segments.push(Segment {
+        index: 0,
+        start: 0,
+        end: moov_header_reserve - 1,
+        downloaded_bytes: 0,
+        completed: false,
+        speed: 0,
+    });
+
+    // Middle segments: Video media payload (mdat)
+    let mut current_offset = middle_start;
+    for i in 0..middle_streams {
+        let extra = if (i as u64) < remainder { 1 } else { 0 };
+        let seg_len = base_middle_size + extra;
+        let start = current_offset;
+        let end = start + seg_len - 1;
+
+        segments.push(Segment {
+            index: i + 1,
+            start,
+            end,
+            downloaded_bytes: 0,
+            completed: false,
+            speed: 0,
+        });
+
+        current_offset = end + 1;
+    }
+
+    // Final segment: Tail Atom (trailing moov for non-faststart files)
+    segments.push(Segment {
+        index: streams - 1,
+        start: middle_end,
+        end: total_size - 1,
+        downloaded_bytes: 0,
+        completed: false,
+        speed: 0,
+    });
+
+    segments
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -116,5 +178,28 @@ mod tests {
         assert_eq!(segs.len(), 1);
         assert_eq!(segs[0].start, 0);
         assert_eq!(segs[0].end, 0);
+    }
+
+    #[test]
+    fn test_calculate_video_segments_moov_prioritization() {
+        let total = 50 * 1024 * 1024; // 50 MB MP4 file
+        let segs = calculate_video_segments(total, 6);
+        assert_eq!(segs.len(), 6);
+
+        // Segment 0 is the moov header (2MB)
+        assert_eq!(segs[0].start, 0);
+        assert_eq!(segs[0].end, 2 * 1024 * 1024 - 1);
+
+        // Final segment is the trailing moov atom (2MB)
+        assert_eq!(segs[5].start, total - 2 * 1024 * 1024);
+        assert_eq!(segs[5].end, total - 1);
+
+        // Entire file is covered without any gap
+        let mut covered = 0u64;
+        for s in &segs {
+            assert_eq!(s.start, covered);
+            covered = s.end + 1;
+        }
+        assert_eq!(covered, total);
     }
 }

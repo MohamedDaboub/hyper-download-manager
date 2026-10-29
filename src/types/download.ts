@@ -262,3 +262,44 @@ export interface SecurityToolsStatus {
   zip_slip_protection: boolean;
   zip_bomb_protection: boolean;
 }
+
+export interface YtdlpStatus {
+  ytdlp_available: boolean;
+  ytdlp_version: string | null;
+  ytdlp_path: string | null;
+  ffmpeg_available: boolean;
+  ffmpeg_path: string | null;
+}
+
+export interface VideoFormatOption {
+  format_id: string;
+  label: string;
+  ext: string;
+  resolution?: string | null;
+  filesize?: number | null;
+  is_audio_only: boolean;
+}
+
+export interface VideoMetadata {
+  id: string;
+  title: string;
+  uploader?: string | null;
+  duration?: number | null;
+  duration_string?: string | null;
+  thumbnail?: string | null;
+  webpage_url: string;
+  suggested_filename: string;
+  formats: VideoFormatOption[];
+}
+
+export interface PreviewInfo {
+  can_preview: boolean;
+  is_video: boolean;
+  is_faststart: boolean;
+  moov_detected: boolean;
+  format: string;
+  downloaded_bytes: number;
+  total_size: number | null;
+  stream_url: string;
+  message: string;
+}

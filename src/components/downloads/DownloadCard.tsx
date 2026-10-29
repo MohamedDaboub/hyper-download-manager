@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { AntivirusScanResult, DownloadItem, ExtractionResult } from '../../types/download';
 import { apiExtractArchive, apiScanFileAntivirus } from '../../lib/tauri';
+import { VideoPreviewModal } from './VideoPreviewModal';
 import {
   formatBytes,
   formatDuration,
@@ -68,6 +69,8 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
 }) => {
   const [showSegments, setShowSegments] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showVideoPreview, setShowVideoPreview] = useState(false);
+  const isVideoFile = /\.(mp4|m4v|mov|webm|mkv|ts|avi)$/i.test(item.file_name);
   const [extracting, setExtracting] = useState(false);
   const [extractResult, setExtractResult] = useState<ExtractionResult | null>(null);
   const [extractError, setExtractError] = useState<string | null>(null);
@@ -228,6 +231,18 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
               className="p-1.5 rounded-lg bg-slate-800/60 hover:bg-cyan-950/60 text-slate-400 hover:text-cyan-300 transition-colors"
             >
               <Info className="w-4 h-4" />
+            </button>
+          )}
+
+          {/* Video Preview (v1.13) */}
+          {isVideoFile && (downloaded > 512 * 1024 || isCompleted) && (
+            <button
+              onClick={() => setShowVideoPreview(true)}
+              title="Aperçu vidéo en cours de téléchargement (Moov/Faststart)"
+              className="p-1.5 rounded-lg bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-300 hover:text-cyan-200 shadow-sm transition-all flex items-center gap-1"
+            >
+              <FileVideo className="w-4 h-4 text-cyan-400" />
+              <span className="text-[11px] font-mono font-bold pr-0.5 hidden sm:inline">Aperçu</span>
             </button>
           )}
 
@@ -583,6 +598,11 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
             </button>
           </div>
         </div>
+      )}
+
+      {/* Video Preview Modal (v1.13) */}
+      {showVideoPreview && (
+        <VideoPreviewModal item={item} onClose={() => setShowVideoPreview(false)} />
       )}
     </div>
   );

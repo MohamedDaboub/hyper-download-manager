@@ -29,11 +29,12 @@ import {
   Sparkles,
   Send,
   PackageOpen,
+  Film,
 } from 'lucide-react';
-import { AppSettings, UpdateCheckResult } from '../../types/download';
+import { AppSettings, UpdateCheckResult, YtdlpStatus } from '../../types/download';
 import { ExtensionSnippetModal } from './ExtensionSnippetModal';
 import { playDownloadCompleteChime } from '../../lib/audio';
-import { apiCheckAppUpdate, apiTestDebridAccount, apiTestProxyConnection, apiTestWebhook } from '../../lib/tauri';
+import { apiCheckAppUpdate, apiCheckYtdlpStatus, apiInstallYtdlp, apiTestDebridAccount, apiTestProxyConnection, apiTestWebhook } from '../../lib/tauri';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -72,6 +73,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [webuiCopied, setWebuiCopied] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
   const [webhookTestResult, setWebhookTestResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [ytdlpStatus, setYtdlpStatus] = useState<YtdlpStatus | null>(null);
+  const [installingYtdlp, setInstallingYtdlp] = useState(false);
+  const [installYtdlpMsg, setInstallYtdlpMsg] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    apiCheckYtdlpStatus().then(setYtdlpStatus).catch(() => {});
+  }, []);
+
+  const handleInstallYtdlp = async () => {
+    setInstallingYtdlp(true);
+    setInstallYtdlpMsg(null);
+    try {
+      const path = await apiInstallYtdlp();
+      setInstallYtdlpMsg(`yt-dlp prêt : ${path}`);
+      const updated = await apiCheckYtdlpStatus();
+      setYtdlpStatus(updated);
+    } catch (err: any) {
+      setInstallYtdlpMsg(typeof err === 'string' ? err : err.message || 'Erreur lors du téléchargement de yt-dlp');
+    } finally {
+      setInstallingYtdlp(false);
+    }
+  };
 
   const handleCheckUpdate = async () => {
     setCheckingUpdate(true);
@@ -1186,6 +1209,102 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </span>
                 <span className="px-2 py-0.5 rounded bg-cyan-950/40 text-cyan-300 border border-cyan-500/30">
                   ✓ Reconstitution Multi-parties (.part01.rar, .001)
+                </span>
+              </div>
+            </div>
+
+            {/* Section: yt-dlp & Traitement Vidéo (v1.13) */}
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="p-1.5 rounded-lg bg-cyan-950/60 border border-cyan-500/30 text-cyan-400">
+                    <Film className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-bold text-slate-200">
+                      Moteur Vidéo yt-dlp, HLS AES-128 & Aperçu Faststart
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Extraction de flux vidéo, fusion ffmpeg (-c copy) et déchiffrement HLS automatique
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono text-[10px] border border-cyan-500/30">
+                  v1.13 Vidéo
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                {/* yt-dlp status card */}
+                <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-200 font-semibold text-[11px] flex items-center gap-1.5">
+                      <span>🎥 yt-dlp (Moteur d'extraction)</span>
+                    </span>
+                    {ytdlpStatus?.ytdlp_available ? (
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-950/80 border border-emerald-500/40 text-emerald-400">
+                        {ytdlpStatus.ytdlp_version ? `v${ytdlpStatus.ytdlp_version}` : 'Détecté'}
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-950/80 border border-amber-500/40 text-amber-400">
+                        Non détecté
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-slate-400 font-mono truncate" title={ytdlpStatus?.ytdlp_path || 'PATH'}>
+                    {ytdlpStatus?.ytdlp_path || 'Introuvable dans PATH ou le dossier local'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleInstallYtdlp}
+                    disabled={installingYtdlp}
+                    className="w-full py-1.5 px-3 rounded-lg text-xs font-mono font-bold bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-300 transition-all disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <span>⚡</span>
+                    <span>{installingYtdlp ? 'Téléchargement de yt-dlp...' : 'Télécharger / Mettre à jour yt-dlp'}</span>
+                  </button>
+                  {installYtdlpMsg && (
+                    <p className="text-[10px] font-mono text-cyan-400 pt-1">{installYtdlpMsg}</p>
+                  )}
+                </div>
+
+                {/* ffmpeg status card */}
+                <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-200 font-semibold text-[11px] flex items-center gap-1.5">
+                      <span>🎬 ffmpeg (Multiplexage flux audio/vidéo)</span>
+                    </span>
+                    {ytdlpStatus?.ffmpeg_available ? (
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-950/80 border border-emerald-500/40 text-emerald-400">
+                        Actif
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-950/80 border border-amber-500/40 text-amber-400">
+                        Non détecté
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-slate-400 font-mono truncate" title={ytdlpStatus?.ffmpeg_path || 'PATH'}>
+                    {ytdlpStatus?.ffmpeg_path || 'Requis pour assembler vidéo + audio sans réencodage (-c copy)'}
+                  </p>
+                  <div className="pt-2">
+                    <span className="text-[10px] text-slate-500">
+                      Gère les flux HLS déchiffrés (AES-128-CBC) et l'assemblage MP4 instantané.
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Video pills */}
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-[10px] font-mono">
+                <span className="px-2 py-0.5 rounded bg-cyan-950/40 text-cyan-300 border border-cyan-500/30">
+                  ✓ Déchiffrement HLS AES-128-CBC natif (RFC 8216)
+                </span>
+                <span className="px-2 py-0.5 rounded bg-cyan-950/40 text-cyan-300 border border-cyan-500/30">
+                  ✓ Moov Atom Faststart Prioritaire
+                </span>
+                <span className="px-2 py-0.5 rounded bg-cyan-950/40 text-cyan-300 border border-cyan-500/30">
+                  ✓ Streaming Local HTTP 206 (Range Requests)
                 </span>
               </div>
             </div>

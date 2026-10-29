@@ -142,6 +142,110 @@ pub fn start_capture_server(
                                 return;
                             }
 
+                            // Video / Audio Preview HTTP Range Streaming Endpoint (v1.13)
+                            if request.starts_with("GET /preview/") || request.starts_with("GET /stream/") {
+                                let first_line = request.lines().next().unwrap_or("");
+                                let has_token = first_line.contains(&format!("token={}", token_c));
+                                if !is_authorized && !has_token {
+                                    let body = r#"{"error":"Non autorisé : jeton de prévisualisation manquant"}"#;
+                                    let res = format!(
+                                        "HTTP/1.1 401 Unauthorized\r\n\
+                                         Content-Type: application/json\r\n\
+                                         Access-Control-Allow-Origin: *\r\n\
+                                         Content-Length: {}\r\n\
+                                         Connection: close\r\n\r\n{}",
+                                        body.len(),
+                                        body
+                                    );
+                                    let _ = stream.write_all(res.as_bytes()).await;
+                                    return;
+                                }
+
+                                let path_part = first_line.split_whitespace().nth(1).unwrap_or("");
+                                let id_raw = path_part
+                                    .trim_start_matches("/preview/")
+                                    .trim_start_matches("/stream/");
+                                let download_id = id_raw.split('?').next().unwrap_or("");
+
+                                if let Some(item) = engine_c.get_download(download_id) {
+                                    let file_path = std::path::Path::new(&item.dest_path);
+                                    if file_path.exists() {
+                                        let file_len = std::fs::metadata(file_path).map(|m| m.len()).unwrap_or(0);
+                                        let mime = super::preview::get_media_mime_type(file_path);
+
+                                        let range_header = request.lines().find(|l| {
+                                            l.to_lowercase().starts_with("range: bytes=")
+                                        });
+
+                                        if let Some(range_line) = range_header {
+                                            let range_val = range_line.split_once('=').map(|(_, v)| v.trim()).unwrap_or("");
+                                            let parts: Vec<&str> = range_val.split('-').collect();
+                                            let start = parts.get(0).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+                                            let requested_end = parts.get(1).and_then(|s| s.parse::<u64>().ok());
+                                            let end = requested_end.unwrap_or(file_len.saturating_sub(1)).min(file_len.saturating_sub(1));
+
+                                            if start <= end && start < file_len {
+                                                use std::io::{Read, Seek, SeekFrom};
+                                                let chunk_size = (end - start + 1).min(4 * 1024 * 1024);
+                                                if let Ok(mut f) = std::fs::File::open(file_path) {
+                                                    if f.seek(SeekFrom::Start(start)).is_ok() {
+                                                        let mut data = vec![0u8; chunk_size as usize];
+                                                        if let Ok(n) = f.read(&mut data) {
+                                                            data.truncate(n);
+                                                            let actual_end = start + (n as u64) - 1;
+                                                            let header = format!(
+                                                                "HTTP/1.1 206 Partial Content\r\n\
+                                                                 Content-Type: {}\r\n\
+                                                                 Content-Range: bytes {}-{}/{}\r\n\
+                                                                 Content-Length: {}\r\n\
+                                                                 Accept-Ranges: bytes\r\n\
+                                                                 Access-Control-Allow-Origin: *\r\n\
+                                                                 Connection: close\r\n\r\n",
+                                                                mime,
+                                                                start,
+                                                                actual_end,
+                                                                file_len,
+                                                                data.len()
+                                                            );
+                                                            let _ = stream.write_all(header.as_bytes()).await;
+                                                            let _ = stream.write_all(&data).await;
+                                                            return;
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // Fallback without range
+                                        use std::io::Read;
+                                        let max_read = file_len.min(4 * 1024 * 1024);
+                                        if let Ok(mut f) = std::fs::File::open(file_path) {
+                                            let mut data = vec![0u8; max_read as usize];
+                                            if let Ok(n) = f.read(&mut data) {
+                                                data.truncate(n);
+                                                let header = format!(
+                                                    "HTTP/1.1 200 OK\r\n\
+                                                     Content-Type: {}\r\n\
+                                                     Content-Length: {}\r\n\
+                                                     Accept-Ranges: bytes\r\n\
+                                                     Access-Control-Allow-Origin: *\r\n\
+                                                     Connection: close\r\n\r\n",
+                                                    mime,
+                                                    data.len()
+                                                );
+                                                let _ = stream.write_all(header.as_bytes()).await;
+                                                let _ = stream.write_all(&data).await;
+                                                return;
+                                            }
+                                        }
+                                    }
+                                }
+
+                                let not_found = "HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\nContent-Length: 21\r\nConnection: close\r\n\r\nFichier non disponible";
+                                let _ = stream.write_all(not_found.as_bytes()).await;
+                                return;
+                            }
+
                             // Handle aria2 JSON-RPC 2.0 (POST /jsonrpc and POST /rpc)
                             if request.starts_with("POST /jsonrpc ") || request.starts_with("POST /rpc ") {
                                 if let Some(body_start) = request.find("\r\n\r\n") {
