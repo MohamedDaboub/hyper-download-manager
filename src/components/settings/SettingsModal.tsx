@@ -23,11 +23,16 @@ import {
   Network,
   Globe,
   Cookie,
+  Terminal,
+  ShieldCheck,
+  Download,
+  Sparkles,
+  Send,
 } from 'lucide-react';
-import { AppSettings } from '../../types/download';
+import { AppSettings, UpdateCheckResult } from '../../types/download';
 import { ExtensionSnippetModal } from './ExtensionSnippetModal';
 import { playDownloadCompleteChime } from '../../lib/audio';
-import { apiTestDebridAccount, apiTestProxyConnection } from '../../lib/tauri';
+import { apiCheckAppUpdate, apiTestDebridAccount, apiTestProxyConnection, apiTestWebhook } from '../../lib/tauri';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -60,6 +65,51 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [debridTestResult, setDebridTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [testingProxy, setTestingProxy] = useState(false);
   const [proxyTestResult, setProxyTestResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
+  const [aria2Copied, setAria2Copied] = useState(false);
+  const [webuiCopied, setWebuiCopied] = useState(false);
+  const [testingWebhook, setTestingWebhook] = useState(false);
+  const [webhookTestResult, setWebhookTestResult] = useState<{ success: boolean; message: string } | null>(null);
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    setUpdateResult(null);
+    try {
+      const res = await apiCheckAppUpdate('1.10.0');
+      setUpdateResult(res);
+    } catch (err: any) {
+      setUpdateResult({
+        update_available: false,
+        current_version: '1.10.0',
+        latest_version: '1.10.0',
+        signature_verified: false,
+        message: typeof err === 'string' ? err : err.message || 'Erreur lors de la vérification de mise à jour.',
+      });
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const handleTestWebhook = async () => {
+    if (!form.webhook_url || !form.webhook_url.trim()) {
+      setWebhookTestResult({ success: false, message: 'Veuillez saisir une URL de webhook valide.' });
+      return;
+    }
+    setTestingWebhook(true);
+    setWebhookTestResult(null);
+    try {
+      const res = await apiTestWebhook(form.webhook_url, form.webhook_type || 'discord');
+      setWebhookTestResult({ success: true, message: res });
+    } catch (err: any) {
+      setWebhookTestResult({
+        success: false,
+        message: typeof err === 'string' ? err : err.message || 'Échec de transmission du webhook.',
+      });
+    } finally {
+      setTestingWebhook(false);
+    }
+  };
 
   const handleTestProxy = async () => {
     if (!form.proxy_url || !form.proxy_url.trim()) {
@@ -374,6 +424,82 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         >
                           <RefreshCw className="w-4 h-4" />
                         </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Aria2 JSON-RPC & WebUI Distante (v1.10 & v1.11) */}
+                  <div className="pt-3 border-t border-slate-800/80 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-slate-300 flex items-center gap-1.5">
+                        <Terminal className="w-3.5 h-3.5 text-cyan-400" />
+                        <span>API aria2 JSON-RPC 2.0 & WebUI Distante</span>
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-cyan-950/60 text-cyan-300 border border-cyan-500/30 font-mono text-[9px]">
+                        v1.10 JSON-RPC • v1.11 WebUI
+                      </span>
+                    </div>
+
+                    <p className="text-[10px] text-slate-400">
+                      Compatible avec AriaNg, les extensions Chrome/Firefox (Aria2 Explorer) et accessible depuis n'importe quel navigateur sur votre réseau local.
+                    </p>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
+                      <div>
+                        <label className="block text-[10px] text-slate-400 mb-1">Endpoint JSON-RPC (AriaNg / Extensions) :</label>
+                        <div className="flex gap-1.5 items-center">
+                          <input
+                            type="text"
+                            readOnly
+                            value={`http://127.0.0.1:${form.local_server_port}/jsonrpc`}
+                            className="flex-1 glass-input rounded-lg px-2 py-1 font-mono text-[10px] text-slate-300 bg-slate-950/80 select-all"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(`http://127.0.0.1:${form.local_server_port}/jsonrpc`);
+                              setAria2Copied(true);
+                              setTimeout(() => setAria2Copied(false), 2000);
+                            }}
+                            title="Copier l'endpoint RPC"
+                            className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors shrink-0"
+                          >
+                            {aria2Copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] text-slate-400 mb-1">WebUI Distante intégrée :</label>
+                        <div className="flex gap-1.5 items-center">
+                          <input
+                            type="text"
+                            readOnly
+                            value={`http://127.0.0.1:${form.local_server_port}/webui`}
+                            className="flex-1 glass-input rounded-lg px-2 py-1 font-mono text-[10px] text-slate-300 bg-slate-950/80 select-all"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(`http://127.0.0.1:${form.local_server_port}/webui`);
+                              setWebuiCopied(true);
+                              setTimeout(() => setWebuiCopied(false), 2000);
+                            }}
+                            title="Copier le lien WebUI"
+                            className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors shrink-0"
+                          >
+                            {webuiCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                          </button>
+                          <a
+                            href={`http://127.0.0.1:${form.local_server_port}/webui`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="p-1 rounded-lg bg-cyan-950/60 hover:bg-cyan-900/60 text-cyan-300 border border-cyan-500/30 transition-colors shrink-0"
+                            title="Ouvrir dans le navigateur"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -856,6 +982,219 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   Les requêtes vers les domaines correspondants incluront automatiquement ces cookies pour passer les accès privés.
                 </p>
               </div>
+            </div>
+
+            {/* Section: Notifications Webhook (v1.11) */}
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="p-1.5 rounded-lg bg-purple-950/60 border border-purple-500/30 text-purple-400">
+                    <Send className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-bold text-slate-200">
+                      Notifications Webhook (Discord, Telegram, Ntfy, Gotify)
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Alertes instantanées envoyées vers votre smartphone ou serveur de messagerie
+                    </p>
+                  </div>
+                </div>
+
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.webhook_enabled || false}
+                    onChange={(e) => setForm({ ...form, webhook_enabled: e.target.checked })}
+                    className="sr-only peer"
+                  />
+                  <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-500"></div>
+                </label>
+              </div>
+
+              {form.webhook_enabled && (
+                <div className="space-y-3 pt-2 border-t border-slate-800/80">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="md:col-span-2">
+                      <label className="block text-[11px] font-medium text-slate-300 mb-1">
+                        URL du Webhook :
+                      </label>
+                      <input
+                        type="text"
+                        value={form.webhook_url || ''}
+                        onChange={(e) => setForm({ ...form, webhook_url: e.target.value })}
+                        placeholder="https://discord.com/api/webhooks/... ou https://ntfy.sh/topic"
+                        className="w-full glass-input rounded-lg px-3 py-1.5 font-mono text-xs text-slate-200 placeholder-slate-600"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-300 mb-1">
+                        Plateforme :
+                      </label>
+                      <select
+                        value={form.webhook_type || 'discord'}
+                        onChange={(e) => setForm({ ...form, webhook_type: e.target.value as any })}
+                        className="w-full glass-input rounded-lg px-2.5 py-1.5 text-xs text-slate-200"
+                      >
+                        <option value="discord" className="bg-slate-900">Discord (Embed)</option>
+                        <option value="telegram" className="bg-slate-900">Telegram</option>
+                        <option value="ntfy" className="bg-slate-900">Ntfy.sh / Gotify</option>
+                        <option value="custom" className="bg-slate-900">JSON Personnalisé</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div className="flex items-center gap-4">
+                      <label className="flex items-center gap-2 cursor-pointer text-[11px] text-slate-300">
+                        <input
+                          type="checkbox"
+                          checked={form.webhook_on_complete ?? true}
+                          onChange={(e) => setForm({ ...form, webhook_on_complete: e.target.checked })}
+                          className="w-3.5 h-3.5 rounded bg-slate-900 border-slate-700 text-purple-500"
+                        />
+                        <span>Notifier à la fin d'un téléchargement</span>
+                      </label>
+
+                      <label className="flex items-center gap-2 cursor-pointer text-[11px] text-slate-300">
+                        <input
+                          type="checkbox"
+                          checked={form.webhook_on_error ?? false}
+                          onChange={(e) => setForm({ ...form, webhook_on_error: e.target.checked })}
+                          className="w-3.5 h-3.5 rounded bg-slate-900 border-slate-700 text-purple-500"
+                        />
+                        <span>Notifier en cas d'erreur</span>
+                      </label>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleTestWebhook}
+                      disabled={testingWebhook || !form.webhook_url}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold text-purple-300 bg-purple-950/60 hover:bg-purple-900/60 border border-purple-500/30 transition-all disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shrink-0"
+                    >
+                      {testingWebhook ? (
+                        <>
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          <span>Envoi du test...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Send className="w-3.5 h-3.5 text-purple-400" />
+                          <span>Tester le webhook</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {webhookTestResult && (
+                    <div
+                      className={`p-2.5 rounded-lg text-xs flex items-center gap-2 ${
+                        webhookTestResult.success
+                          ? 'bg-emerald-950/50 border border-emerald-500/30 text-emerald-300'
+                          : 'bg-rose-950/50 border border-rose-500/30 text-rose-300'
+                      }`}
+                    >
+                      {webhookTestResult.success ? (
+                        <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+                      ) : (
+                        <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                      )}
+                      <span>{webhookTestResult.message}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Section: Mises à jour signées cryptographiquement (v1.10) */}
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="p-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/30 text-emerald-400">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-bold text-slate-200">
+                      Mises à jour signées cryptographiquement (Ed25519)
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Vérification mathématique de l'autorité binaire avant application
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] border border-emerald-500/30">
+                  v1.10 Ed25519
+                </span>
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800/80 text-[10px] font-mono text-slate-400 break-all">
+                <span className="text-slate-500 select-none">Clé publique certifiée : </span>
+                <span className="text-emerald-400 font-semibold">a8e4f16b2512d7f879ab3016489bb2df63b469448834d8ef58c234a946b2e312</span>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <div className="text-[11px] text-slate-400">
+                  Version actuelle : <span className="font-mono text-cyan-300 font-semibold">v1.10.0</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCheckUpdate}
+                  disabled={checkingUpdate}
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-500/30 transition-all disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
+                >
+                  {checkingUpdate ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Contrôle signature...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Vérifier les mises à jour</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {updateResult && (
+                <div
+                  className={`p-3 rounded-lg text-xs space-y-1.5 ${
+                    updateResult.signature_verified
+                      ? 'bg-emerald-950/50 border border-emerald-500/30 text-emerald-200'
+                      : 'bg-rose-950/50 border border-rose-500/30 text-rose-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 font-medium">
+                    {updateResult.signature_verified ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                    )}
+                    <span>{updateResult.message}</span>
+                  </div>
+
+                  {updateResult.update_available && updateResult.release && (
+                    <div className="pt-2 border-t border-emerald-500/20 flex items-center justify-between">
+                      <div>
+                        <div className="font-semibold text-white">Nouvelle version disponible : {updateResult.release.version}</div>
+                        <div className="text-[10px] text-slate-400">SHA-256 : {updateResult.release.sha256_checksum.substring(0, 16)}...</div>
+                      </div>
+                      <a
+                        href={updateResult.release.download_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center gap-1"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>Télécharger la màj</span>
+                      </a>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Section 8: Privacy & Security Guarantee */}

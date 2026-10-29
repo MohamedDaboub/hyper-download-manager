@@ -173,6 +173,11 @@ export interface AppSettings {
   proxy_enabled?: boolean;
   proxy_url?: string;
   custom_cookies?: string;
+  webhook_enabled?: boolean;
+  webhook_url?: string;
+  webhook_type?: 'discord' | 'telegram' | 'ntfy' | 'custom';
+  webhook_on_complete?: boolean;
+  webhook_on_error?: boolean;
 }
 
 export interface ServerPortStatus {
@@ -180,5 +185,25 @@ export interface ServerPortStatus {
   port: number;
   token: string;
   responding: boolean;
+  message: string;
+}
+
+export interface SignedReleaseManifest {
+  version: string;
+  release_name: string;
+  release_notes: string;
+  download_url: string;
+  sha256_checksum: string;
+  published_at: string;
+  public_key: string;
+  signature: string;
+}
+
+export interface UpdateCheckResult {
+  update_available: boolean;
+  current_version: string;
+  latest_version: string;
+  signature_verified: boolean;
+  release?: SignedReleaseManifest | null;
   message: string;
 }

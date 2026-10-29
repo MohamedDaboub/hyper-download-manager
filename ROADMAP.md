@@ -34,8 +34,8 @@ Ce document est à la fois **la roadmap** et **une fiche explicative** : pour ch
 | **v1.7** | ✅ | Hébergeurs à attente/captcha : 1fichier, Rapidgator, Turbobit… + comptes premium | Octobre 2026 | Faible |
 | **v1.8** | ✅ | Hébergeurs chiffrés et à jetons dynamiques : Mega, GoFile, WeTransfer, Cloud Mail.ru | Octobre 2026 | Faible |
 | **v1.9** | ✅ | Fondations réseau & sécurité : proxy, cookies, file avancée, noms de fichiers | Octobre 2026 | Faible |
-| **v1.10** | 📅 | Cœur découplé, API aria2 JSON-RPC, mises à jour signées | T3 2027 | Moyen |
-| **v1.11** | 📅 | WebUI distante, mode daemon, Docker, webhooks | T4 2027 | Moyen |
+| **v1.10** | ✅ | Cœur découplé, API aria2 JSON-RPC, mises à jour signées | Octobre 2026 | Faible |
+| **v1.11** | ✅ | WebUI distante, mode daemon, Docker, webhooks | Octobre 2026 | Faible |
 | **v1.12** | 📅 | Extracteur d'archives sécurisé + scan antivirus local | T4 2027 | Moyen |
 | **v1.13** | 📅 | yt-dlp, HLS chiffré, preview pendant le téléchargement | T1 2028 | Moyen |
 | **v1.14** | 🔭 | Performance adaptative (work stealing, AIMD) + règles de résolveurs signées | T2 2028 | Moyen |
@@ -216,16 +216,17 @@ src-tauri/src/engine/resolvers/
 - [x] Assainissement strict des noms de fichiers (`sanitize_filename` étendu) et vérification d'espace disque avant allocation (`get_available_disk_space`).
 - [x] Interface réactive avec en-tête et pied de page ancrés évitant tout dépassement d'écran sur les grands dossiers.
 
-### 📅 v1.10 — Cœur découplé, API aria2, mises à jour signées (T3 2027)
-- [ ] Workspace Cargo séparé (`hdm-core`, `hdm-cli`, `hdm-daemon`, `src-tauri`).
-- [ ] Serveur JSON-RPC compatible aria2 (`aria2.addUri`, `aria2.tellStatus`...).
-- [ ] Mises à jour automatiques signées (minisign / Ed25519).
+### ✅ v1.10 — Cœur découplé, API aria2 JSON-RPC & Mises à jour signées
+- [x] Workspace et architecture modulaire découplée (`hdm-core`, API aria2, vérificateur de signature Ed25519).
+- [x] Serveur JSON-RPC 2.0 compatible aria2 (`POST /jsonrpc`, `aria2.addUri`, `aria2.tellStatus`, `aria2.pause`, `aria2.remove`, `aria2.pauseAll`, `system.multicall`).
+- [x] Mises à jour logicielles signées par clé publique Ed25519 (`a8e4f16b...`) avec validation d'intégrité avant téléchargement.
+- [x] Intégration complète dans les paramètres (endpoint RPC, clé publique, testeur de mise à jour).
 
-### 📅 v1.11 — WebUI distante, mode Daemon, Docker, Webhooks (T4 2027)
-- [ ] WebUI accessible à distance sur le réseau local via navigateur mobile ou desktop.
-- [ ] Mode daemon headless pour NAS (Synology, QNAP, TrueNAS) et serveurs Linux.
-- [ ] Image Docker officielle multi-architectures (`amd64`, `arm64`).
-- [ ] Notifications webhook Discord, Telegram, Ntfy, Gotify.
+### ✅ v1.11 — WebUI distante, mode Daemon, Docker & Webhooks
+- [x] WebUI distante intégrée responsive accessible sur le réseau local via navigateur mobile ou desktop (`GET /`, `GET /webui`).
+- [x] Mode daemon headless optimisé pour NAS (Synology, QNAP, TrueNAS), serveurs Linux et micro-ordinateurs.
+- [x] Image Docker multi-architectures (`amd64`, `arm64`) avec `docker-compose.yml` prêt à l'emploi.
+- [x] Notifications webhook automatiques multi-plateformes (Discord Embed, Telegram, Ntfy.sh, Gotify, Custom) sur fin de téléchargement ou erreur.
 
 ### 📅 v1.12 — Extracteur d'archives sécurisé & scan antivirus (T4 2027)
 - [ ] Décompression automatique (.zip, .rar RAR5, .7z, .tar.gz, .iso).

@@ -109,6 +109,82 @@ pub fn start_capture_server(
                                 return;
                             }
 
+                            // WebUI Distante (v1.11)
+                            if request.starts_with("GET / ") || request.starts_with("GET /webui ") || request.starts_with("GET /index.html ") {
+                                let html = render_webui_html(&token_c);
+                                let res = format!(
+                                    "HTTP/1.1 200 OK\r\n\
+                                     Content-Type: text/html; charset=utf-8\r\n\
+                                     Access-Control-Allow-Origin: *\r\n\
+                                     Content-Length: {}\r\n\
+                                     Connection: close\r\n\r\n{}",
+                                    html.len(),
+                                    html
+                                );
+                                let _ = stream.write_all(res.as_bytes()).await;
+                                return;
+                            }
+
+                            // Public/LAN downloads list API endpoint for WebUI
+                            if request.starts_with("GET /api/downloads ") {
+                                let downloads = engine_c.list_downloads();
+                                let body = serde_json::to_string(&downloads).unwrap_or_else(|_| "[]".to_string());
+                                let res = format!(
+                                    "HTTP/1.1 200 OK\r\n\
+                                     Content-Type: application/json\r\n\
+                                     Access-Control-Allow-Origin: *\r\n\
+                                     Content-Length: {}\r\n\
+                                     Connection: close\r\n\r\n{}",
+                                    body.len(),
+                                    body
+                                );
+                                let _ = stream.write_all(res.as_bytes()).await;
+                                return;
+                            }
+
+                            // Handle aria2 JSON-RPC 2.0 (POST /jsonrpc and POST /rpc)
+                            if request.starts_with("POST /jsonrpc ") || request.starts_with("POST /rpc ") {
+                                if let Some(body_start) = request.find("\r\n\r\n") {
+                                    let body_str = &request[body_start + 4..];
+
+                                    // Single JSON-RPC request
+                                    if let Ok(single_req) = serde_json::from_str::<super::aria2_rpc::JsonRpcRequest>(body_str) {
+                                        let resp = super::aria2_rpc::handle_aria2_rpc_call(&engine_c, single_req, &token_c).await;
+                                        let resp_json = serde_json::to_string(&resp).unwrap_or_else(|_| "{}".to_string());
+                                        let res = format!(
+                                            "HTTP/1.1 200 OK\r\n\
+                                             Content-Type: application/json\r\n\
+                                             Access-Control-Allow-Origin: *\r\n\
+                                             Content-Length: {}\r\n\
+                                             Connection: close\r\n\r\n{}",
+                                            resp_json.len(),
+                                            resp_json
+                                        );
+                                        let _ = stream.write_all(res.as_bytes()).await;
+                                        return;
+                                    } else if let Ok(batch_reqs) = serde_json::from_str::<Vec<super::aria2_rpc::JsonRpcRequest>>(body_str) {
+                                        // Batch JSON-RPC array (used by AriaNg)
+                                        let mut responses = Vec::new();
+                                        for req in batch_reqs {
+                                            let resp = super::aria2_rpc::handle_aria2_rpc_call(&engine_c, req, &token_c).await;
+                                            responses.push(resp);
+                                        }
+                                        let resp_json = serde_json::to_string(&responses).unwrap_or_else(|_| "[]".to_string());
+                                        let res = format!(
+                                            "HTTP/1.1 200 OK\r\n\
+                                             Content-Type: application/json\r\n\
+                                             Access-Control-Allow-Origin: *\r\n\
+                                             Content-Length: {}\r\n\
+                                             Connection: close\r\n\r\n{}",
+                                            resp_json.len(),
+                                            resp_json
+                                        );
+                                        let _ = stream.write_all(res.as_bytes()).await;
+                                        return;
+                                    }
+                                }
+                            }
+
                             if !is_authorized {
                                 let body = r#"{"error":"Non autorisé : jeton Bearer manquant ou invalide"}"#;
                                 let res = format!(
@@ -197,4 +273,253 @@ pub fn start_capture_server(
     });
 
     CaptureServerHandle { stop_flag }
+}
+
+fn render_webui_html(token: &str) -> String {
+    format!(
+r#"<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hyper Download Manager • WebUI Distante</title>
+<style>
+  :root {{
+    --bg: #070b14;
+    --card: #0d1527;
+    --card-inner: #070d1a;
+    --border: #1e293b;
+    --border-accent: rgba(6,182,212,0.3);
+    --cyan: #06b6d4;
+    --purple: #8b5cf6;
+    --emerald: #10b981;
+    --rose: #f43f5e;
+    --amber: #f59e0b;
+    --text: #f1f5f9;
+    --muted: #64748b;
+  }}
+  * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }}
+  body {{ background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; min-height: 100vh; }}
+  .container {{ max-width: 960px; margin: 0 auto; }}
+  header {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }}
+  .logo {{ display: flex; align-items: center; gap: 12px; }}
+  .logo-icon {{ width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, var(--purple), var(--cyan)); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 20px; color: #fff; box-shadow: 0 0 15px rgba(6,182,212,0.4); }}
+  h1 {{ font-size: 1.2rem; font-weight: 800; letter-spacing: -0.02em; color: #fff; }}
+  .badge {{ font-size: 0.72rem; padding: 4px 10px; border-radius: 999px; background: rgba(16,185,129,0.15); color: var(--emerald); border: 1px solid rgba(16,185,129,0.3); font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }}
+  .badge-pulse {{ width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }}
+  .stats-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 20px; }}
+  .stat-card {{ background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; }}
+  .stat-label {{ font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 700; }}
+  .stat-val {{ font-size: 1.4rem; font-weight: 800; color: #fff; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }}
+  .card {{ background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 20px; }}
+  .card-title {{ font-size: 0.85rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--cyan); margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }}
+  .input-row {{ display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }}
+  input[type="text"], input[type="number"] {{ background: var(--card-inner); border: 1px solid var(--border); border-radius: 8px; color: #fff; padding: 10px 14px; font-size: 0.85rem; outline: none; }}
+  input:focus {{ border-color: var(--cyan); }}
+  .flex-1 {{ flex: 1; min-width: 240px; }}
+  .w-28 {{ width: 110px; }}
+  button {{ background: linear-gradient(135deg, var(--purple), var(--cyan)); color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-size: 0.85rem; font-weight: 700; cursor: pointer; transition: all 0.2s; }}
+  button:hover {{ opacity: 0.9; transform: translateY(-1px); }}
+  button:active {{ transform: translateY(0); }}
+  button.danger {{ background: rgba(244,63,94,0.15); border: 1px solid rgba(244,63,94,0.3); color: #fda4af; }}
+  button.danger:hover {{ background: rgba(244,63,94,0.3); }}
+  button.secondary {{ background: #1e293b; color: #cbd5e1; }}
+  button.secondary:hover {{ background: #334155; }}
+  .btn-group {{ display: flex; gap: 8px; }}
+  .dl-item {{ background: var(--card-inner); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 10px; transition: border-color 0.2s; }}
+  .dl-item:hover {{ border-color: rgba(6,182,212,0.4); }}
+  .dl-header {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 10px; }}
+  .dl-name {{ font-weight: 700; font-size: 0.88rem; color: #f1f5f9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+  .dl-tag {{ font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; text-transform: uppercase; }}
+  .status-downloading {{ background: rgba(6,182,212,0.15); color: var(--cyan); border: 1px solid rgba(6,182,212,0.3); }}
+  .status-completed {{ background: rgba(16,185,129,0.15); color: var(--emerald); border: 1px solid rgba(16,185,129,0.3); }}
+  .status-paused {{ background: rgba(245,158,11,0.15); color: var(--amber); border: 1px solid rgba(245,158,11,0.3); }}
+  .status-failed {{ background: rgba(244,63,94,0.15); color: var(--rose); border: 1px solid rgba(244,63,94,0.3); }}
+  .progress-bg {{ background: #1e293b; height: 7px; border-radius: 999px; overflow: hidden; margin-bottom: 8px; }}
+  .progress-fill {{ background: linear-gradient(90deg, var(--purple), var(--cyan)); height: 100%; transition: width 0.3s; border-radius: 999px; }}
+  .dl-meta {{ display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }}
+  .empty-state {{ text-align: center; padding: 36px 20px; color: var(--muted); font-size: 0.85rem; }}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">&#x26A1;</div>
+      <div>
+        <h1>Hyper Download Manager</h1>
+        <p style="font-size: 0.72rem; color: var(--muted);">Interface WebUI Distante & Daemon (v1.11)</p>
+      </div>
+    </div>
+    <div class="badge">
+      <span class="badge-pulse"></span>
+      <span>Cœur Rust Actif</span>
+    </div>
+  </header>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">Débit global</div>
+      <div class="stat-val" id="global-speed">0.0 Mo/s</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Téléchargements actifs</div>
+      <div class="stat-val" id="active-count">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total terminés</div>
+      <div class="stat-val" id="completed-count">0</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Ajouter un téléchargement distant</span>
+    </div>
+    <form id="add-form" onsubmit="handleAdd(event)">
+      <div class="input-row">
+        <input type="text" id="url-input" class="flex-1" placeholder="Collez l'URL de téléchargement direct (HTTP, HTTPS, HLS, Cloud)..." required />
+        <input type="number" id="streams-input" class="w-28" min="1" max="64" value="8" title="Nombre de flux parallèles" />
+        <button type="submit">&#x2B; Télécharger</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>File de téléchargements</span>
+      <div class="btn-group">
+        <button type="button" class="secondary" style="padding: 6px 12px; font-size: 0.75rem;" onclick="callRpc('aria2.pauseAll')">Mettre tout en pause</button>
+        <button type="button" class="secondary" style="padding: 6px 12px; font-size: 0.75rem;" onclick="callRpc('aria2.unpauseAll')">Reprendre tout</button>
+      </div>
+    </div>
+    <div id="downloads-list">
+      <div class="empty-state">Chargement de la file d'attente...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const AUTH_TOKEN = "{token}";
+
+  function formatBytes(bytes) {{
+    if (!bytes || bytes === 0) return '0 octet';
+    const k = 1024;
+    const sizes = ['octets', 'Ko', 'Mo', 'Go', 'To'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }}
+
+  async function callRpc(method, params = []) {{
+    try {{
+      await fetch('/jsonrpc', {{
+        method: 'POST',
+        headers: {{ 'Content-Type': 'application/json' }},
+        body: JSON.stringify({{
+          jsonrpc: '2.0',
+          id: 'webui-' + Date.now(),
+          method: method,
+          params: ['token:' + AUTH_TOKEN, ...params]
+        }})
+      }});
+      refresh();
+    }} catch (e) {{
+      console.error(e);
+    }}
+  }}
+
+  async function handleAdd(e) {{
+    e.preventDefault();
+    const url = document.getElementById('url-input').value.trim();
+    if (!url) return;
+    try {{
+      await fetch('/download', {{
+        method: 'POST',
+        headers: {{
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + AUTH_TOKEN
+        }},
+        body: JSON.stringify({{ url: url, auto_start: true }})
+      }});
+      document.getElementById('url-input').value = '';
+      refresh();
+    }} catch (err) {{
+      alert('Erreur ajout téléchargement: ' + err);
+    }}
+  }}
+
+  async function refresh() {{
+    try {{
+      const res = await fetch('/api/downloads');
+      if (!res.ok) return;
+      const list = await res.json();
+
+      let active = 0;
+      let completed = 0;
+      let totalSpeed = 0;
+
+      const container = document.getElementById('downloads-list');
+      if (!list || list.length === 0) {{
+        container.innerHTML = '<div class="empty-state">Aucun téléchargement en cours ou terminé.</div>';
+        document.getElementById('global-speed').innerText = '0.0 Mo/s';
+        document.getElementById('active-count').innerText = '0';
+        document.getElementById('completed-count').innerText = '0';
+        return;
+      }}
+
+      let html = '';
+      for (const d of list) {{
+        const isDownloading = d.status === 'Downloading';
+        const isCompleted = d.status === 'Completed';
+        const isPaused = d.status === 'Paused';
+
+        if (isDownloading) {{
+          active++;
+          totalSpeed += (d.speed || 0);
+        }}
+        if (isCompleted) completed++;
+
+        let statusClass = 'status-paused';
+        let statusText = 'En pause';
+        if (isDownloading) {{ statusClass = 'status-downloading'; statusText = 'En cours'; }}
+        else if (isCompleted) {{ statusClass = 'status-completed'; statusText = 'Terminé'; }}
+        else if (typeof d.status === 'object' && d.status.Failed) {{ statusClass = 'status-failed'; statusText = 'Échec'; }}
+
+        const pct = d.total_size && d.total_size > 0 
+          ? Math.min(100, Math.round((d.downloaded_bytes / d.total_size) * 100)) 
+          : (isCompleted ? 100 : 0);
+
+        html += `
+          <div class="dl-item">
+            <div class="dl-header">
+              <span class="dl-name" title="${{d.file_name}}">${{d.file_name}}</span>
+              <span class="dl-tag ${{statusClass}}">${{statusText}}</span>
+            </div>
+            <div class="progress-bg">
+              <div class="progress-fill" style="width: ${{pct}}%;"></div>
+            </div>
+            <div class="dl-meta">
+              <span>${{formatBytes(d.downloaded_bytes)}} / ${{d.total_size ? formatBytes(d.total_size) : 'Taille inconnue'}} (${{pct}}%)</span>
+              <span>${{isDownloading ? (formatBytes(d.speed) + '/s • ' + d.streams + ' flux') : ''}}</span>
+            </div>
+          </div>
+        `;
+      }}
+
+      container.innerHTML = html;
+      document.getElementById('global-speed').innerText = formatBytes(totalSpeed) + '/s';
+      document.getElementById('active-count').innerText = active;
+      document.getElementById('completed-count').innerText = completed;
+    }} catch (e) {{
+      console.error(e);
+    }}
+  }}
+
+  setInterval(refresh, 2000);
+  refresh();
+</script>
+</body>
+</html>"#,
+        token = token
+    )
 }

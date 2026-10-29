@@ -193,6 +193,20 @@ pub struct AppSettings {
     pub proxy_url: String,
     #[serde(default)]
     pub custom_cookies: String,
+    #[serde(default)]
+    pub webhook_enabled: bool,
+    #[serde(default)]
+    pub webhook_url: String,
+    #[serde(default = "default_webhook_type")]
+    pub webhook_type: String,
+    #[serde(default = "default_true")]
+    pub webhook_on_complete: bool,
+    #[serde(default)]
+    pub webhook_on_error: bool,
+}
+
+fn default_webhook_type() -> String {
+    "discord".to_string()
 }
 
 fn default_debrid_provider() -> String {
@@ -247,6 +261,11 @@ impl Default for AppSettings {
             proxy_enabled: false,
             proxy_url: String::new(),
             custom_cookies: String::new(),
+            webhook_enabled: false,
+            webhook_url: String::new(),
+            webhook_type: "discord".to_string(),
+            webhook_on_complete: true,
+            webhook_on_error: false,
         }
     }
 }

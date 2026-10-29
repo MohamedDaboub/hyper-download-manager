@@ -309,6 +309,11 @@ pub async fn test_proxy_connection(proxy_url: String) -> Result<u64, String> {
 }
 
 #[tauri::command]
+pub async fn check_app_update(current_version: String) -> Result<crate::engine::updater::UpdateCheckResult, String> {
+    Ok(crate::engine::updater::check_for_updates(&current_version).await)
+}
+
+#[tauri::command]
 pub async fn test_debrid_account(provider: String, api_key: String) -> Result<String, String> {
     let clean_key = api_key.trim();
     if clean_key.is_empty() {
@@ -331,4 +336,9 @@ pub async fn test_debrid_account(provider: String, api_key: String) -> Result<St
 #[tauri::command]
 pub async fn resolve_debrid_link(provider: String, api_key: String, url: String) -> Result<String, String> {
     crate::engine::resolve_debrid_url(&provider, &api_key, &url).await
+}
+
+#[tauri::command]
+pub async fn test_webhook(webhook_url: String, webhook_type: String) -> Result<String, String> {
+    crate::engine::webhook::test_webhook(&webhook_url, &webhook_type).await
 }

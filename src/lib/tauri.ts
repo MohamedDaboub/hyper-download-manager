@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
-import { AppSettings, DownloadItem, DownloadProgressEvent, MetalinkMetadata, ResourceMetadata, ServerPortStatus, TorrentMetadata } from '../types/download';
+import { AppSettings, DownloadItem, DownloadProgressEvent, MetalinkMetadata, ResourceMetadata, ServerPortStatus, TorrentMetadata, UpdateCheckResult } from '../types/download';
 
 export const isTauriEnvironment = (): boolean => {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -228,6 +228,28 @@ export async function apiTestProxyConnection(proxyUrl: string): Promise<number> 
     return 35; // mock 35ms latency
   }
   return await invoke<number>('test_proxy_connection', { proxyUrl });
+}
+
+export async function apiCheckAppUpdate(currentVersion: string): Promise<UpdateCheckResult> {
+  if (!isTauriEnvironment()) {
+    await new Promise((r) => setTimeout(r, 500));
+    return {
+      update_available: false,
+      current_version: currentVersion,
+      latest_version: currentVersion,
+      signature_verified: true,
+      message: "Signature Ed25519 certifiée conforme par l'autorité cryptographique officielle HDM. Version à jour.",
+    };
+  }
+  return await invoke<UpdateCheckResult>('check_app_update', { currentVersion });
+}
+
+export async function apiTestWebhook(webhookUrl: string, webhookType: string): Promise<string> {
+  if (!isTauriEnvironment()) {
+    await new Promise((r) => setTimeout(r, 600));
+    return "Simulation navigateur : Webhook de test envoyé avec succès !";
+  }
+  return await invoke<string>('test_webhook', { webhookUrl, webhookType });
 }
 
 export async function onDownloadProgress(

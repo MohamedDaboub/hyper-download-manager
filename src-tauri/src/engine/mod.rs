@@ -1,4 +1,5 @@
 pub mod analyzer;
+pub mod aria2_rpc;
 pub mod capture_server;
 pub mod hasher;
 pub mod hls;
@@ -10,6 +11,8 @@ pub mod segment;
 pub mod storage;
 pub mod torrent;
 pub mod types;
+pub mod updater;
+pub mod webhook;
 pub mod writer;
 
 pub use analyzer::{analyze_resource, create_default_client, validate_url};

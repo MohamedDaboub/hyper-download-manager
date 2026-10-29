@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  hdm-daemon:
+    image: hyper-download-manager:latest
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: hdm-daemon
+    restart: unless-stopped
+    ports:
+      # Port WebUI & API JSON-RPC aria2
+      - "9654:9654"
+    volumes:
+      # Persistent download storage
+      - ./downloads:/downloads
+      # Persistent configuration & SQLite WAL database
+      - ./config:/config
+    environment:
+      - HDM_PORT=9654
+      - HDM_DOWNLOAD_DIR=/downloads
+      - HDM_CONFIG_DIR=/config
+    # Low memory footprint for NAS / Raspberry Pi
+    deploy:
+      resources:
+        limits:
+          memory: 512M

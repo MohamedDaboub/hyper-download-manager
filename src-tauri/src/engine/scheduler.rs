@@ -993,6 +993,33 @@ async fn run_download_task(
         let _ = storage.save_download(&item);
     }
 
+    if let Ok(settings) = storage.load_settings() {
+        if settings.webhook_enabled && settings.webhook_on_complete && !settings.webhook_url.is_empty() {
+            let webhook_url = settings.webhook_url.clone();
+            let webhook_type = settings.webhook_type.clone();
+            let file_name = {
+                let r = controller.item.read();
+                r.file_name.clone()
+            };
+            let avg_spd = {
+                let r = controller.item.read();
+                r.avg_speed
+            };
+            tokio::spawn(async move {
+                let _ = super::webhook::send_download_notification(
+                    &webhook_url,
+                    &webhook_type,
+                    &file_name,
+                    total_size,
+                    avg_spd,
+                    true,
+                    None,
+                )
+                .await;
+            });
+        }
+    }
+
     let (is_p2p, peers_count, seeds_count, ratio) = {
         let r = controller.item.read();
         (r.is_p2p, r.peers_count, r.seeds_count, r.ratio)
@@ -1189,6 +1216,28 @@ fn fail_download(
     item.error_message = Some(reason.clone());
     let is_p2p = item.is_p2p;
     let _ = storage.save_download(&item);
+
+    if let Ok(settings) = storage.load_settings() {
+        if settings.webhook_enabled && settings.webhook_on_error && !settings.webhook_url.is_empty() {
+            let webhook_url = settings.webhook_url.clone();
+            let webhook_type = settings.webhook_type.clone();
+            let file_name = item.file_name.clone();
+            let err_reason = reason.clone();
+            let sz = item.total_size;
+            tokio::spawn(async move {
+                let _ = super::webhook::send_download_notification(
+                    &webhook_url,
+                    &webhook_type,
+                    &file_name,
+                    sz,
+                    0,
+                    false,
+                    Some(&err_reason),
+                )
+                .await;
+            });
+        }
+    }
 
     let _ = event_tx.send(DownloadProgressEvent {
         id: id.to_string(),
