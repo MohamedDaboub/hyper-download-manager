@@ -7,6 +7,7 @@ import {
   Activity,
   Moon,
   Gauge,
+  Square,
 } from 'lucide-react';
 import { formatSpeed, formatSpeedPerMin } from '../../lib/formatters';
 
@@ -25,6 +26,7 @@ interface TopbarProps {
   serverPort?: number;
   serverOnline?: boolean;
   onOpenServerDiag?: () => void;
+  onPauseAll?: () => void;
 }
 
 export const Topbar: React.FC<TopbarProps> = ({
@@ -42,6 +44,7 @@ export const Topbar: React.FC<TopbarProps> = ({
   serverPort = 9654,
   serverOnline = true,
   onOpenServerDiag,
+  onPauseAll,
 }) => {
   const [speedDisplayMode, setSpeedDisplayMode] = useState<'both' | 'sec' | 'min'>('both');
 
@@ -141,6 +144,18 @@ export const Topbar: React.FC<TopbarProps> = ({
             <span className="text-slate-500 text-[10px] pl-1">
               ({activeDownloadsCount} actif{activeDownloadsCount > 1 ? 's' : ''})
             </span>
+          </button>
+        )}
+
+        {/* Stop All Emergency Button */}
+        {activeDownloadsCount > 0 && onPauseAll && (
+          <button
+            onClick={onPauseAll}
+            title="Arrêter / Mettre en pause immédiatement tous les téléchargements actifs"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900 border border-rose-500/40 text-rose-300 hover:text-white text-xs font-semibold transition-all shadow-sm cursor-pointer group active:scale-95"
+          >
+            <Square className="w-3.5 h-3.5 fill-rose-400 group-hover:scale-110 transition-transform" />
+            <span>Arrêter tout ({activeDownloadsCount})</span>
           </button>
         )}
 

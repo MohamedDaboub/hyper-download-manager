@@ -94,6 +94,11 @@ pub async fn pause_all_downloads(state: State<'_, AppState>) -> Result<(), Strin
 }
 
 #[tauri::command]
+pub async fn cancel_all_downloads(state: State<'_, AppState>) -> Result<(), String> {
+    state.engine.cancel_all()
+}
+
+#[tauri::command]
 pub async fn resume_all_downloads(state: State<'_, AppState>) -> Result<(), String> {
     state.engine.resume_all().await
 }

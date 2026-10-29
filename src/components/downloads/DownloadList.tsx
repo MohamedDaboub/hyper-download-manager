@@ -2,7 +2,7 @@ import React from 'react';
 import { DownloadItem } from '../../types/download';
 import { DownloadCard } from './DownloadCard';
 import { CategoryFilter } from '../layout/Sidebar';
-import { Download, Inbox, SearchX, Plus, Play, Pause, Trash2, ListPlus } from 'lucide-react';
+import { Download, Inbox, SearchX, Plus, Play, Trash2, ListPlus, Square, OctagonX } from 'lucide-react';
 import { formatBytes } from '../../lib/formatters';
 
 interface DownloadListProps {
@@ -20,6 +20,7 @@ interface DownloadListProps {
   onRetrySingleStream?: (id: string) => void;
   onOpenUpdateUrlModal?: (item: DownloadItem) => void;
   onPauseAll?: () => void;
+  onCancelAll?: () => void;
   onResumeAll?: () => void;
   onClearCompleted?: () => void;
   onOpenBatchModal?: () => void;
@@ -40,6 +41,7 @@ export const DownloadList: React.FC<DownloadListProps> = ({
   onRetrySingleStream,
   onOpenUpdateUrlModal,
   onPauseAll,
+  onCancelAll,
   onResumeAll,
   onClearCompleted,
   onOpenBatchModal,
@@ -149,22 +151,38 @@ export const DownloadList: React.FC<DownloadListProps> = ({
             <button
               onClick={onResumeAll}
               title="Reprendre tous les téléchargements en pause"
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-950/40 hover:bg-cyan-900/60 border border-cyan-500/30 text-cyan-300 text-xs font-semibold transition-colors"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-950/40 hover:bg-cyan-900/60 border border-cyan-500/30 text-cyan-300 text-xs font-semibold transition-colors cursor-pointer"
             >
               <Play className="w-3.5 h-3.5" />
               <span>Démarrer tout</span>
             </button>
           )}
 
-          {/* Pause All */}
+          {/* Arrêter tout (Stop All active & queued) */}
           {downloadingCount > 0 && onPauseAll && (
             <button
               onClick={onPauseAll}
-              title="Mettre en pause tous les téléchargements actifs"
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors"
+              title="Arrêter / Mettre en pause tous les téléchargements actifs"
+              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900 border border-rose-500/40 text-rose-300 text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer"
             >
-              <Pause className="w-3.5 h-3.5" />
-              <span>Pause tout</span>
+              <Square className="w-3 h-3 fill-rose-400" />
+              <span>Arrêter tout ({downloadingCount})</span>
+            </button>
+          )}
+
+          {/* Annuler tout */}
+          {(downloadingCount > 0 || pausedCount > 0) && onCancelAll && (
+            <button
+              onClick={() => {
+                if (window.confirm('Voulez-vous vraiment annuler tous les téléchargements en cours et en file d\'attente ?')) {
+                  onCancelAll();
+                }
+              }}
+              title="Annuler tous les téléchargements en cours et libérer les tâches"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-rose-950/40 border border-slate-700/80 hover:border-rose-500/30 text-slate-400 hover:text-rose-300 text-xs font-medium transition-colors cursor-pointer"
+            >
+              <OctagonX className="w-3.5 h-3.5" />
+              <span>Annuler tout</span>
             </button>
           )}
 
@@ -173,7 +191,7 @@ export const DownloadList: React.FC<DownloadListProps> = ({
             <button
               onClick={onClearCompleted}
               title="Nettoyer l'historique des téléchargements terminés"
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-slate-200 text-xs font-medium transition-colors"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-slate-200 text-xs font-medium transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Nettoyer terminés ({completedCount})</span>

@@ -136,6 +136,11 @@ export async function apiPauseAllDownloads(): Promise<void> {
   await invoke('pause_all_downloads');
 }
 
+export async function apiCancelAllDownloads(): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('cancel_all_downloads');
+}
+
 export async function apiResumeAllDownloads(): Promise<void> {
   if (!isTauriEnvironment()) return;
   await invoke('resume_all_downloads');

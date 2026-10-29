@@ -75,6 +75,17 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
     }
   }, [initialUrl]);
 
+  // Close on Escape key press
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   const [analyzing, setAnalyzing] = useState(false);
   const [analysis, setAnalysis] = useState<ResourceMetadata | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
@@ -354,30 +365,35 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm select-none">
-      <div className="glass-card w-full max-w-xl rounded-2xl border border-slate-700/80 shadow-2xl p-6 relative animate-in fade-in zoom-in-95 duration-200">
-        {/* Close Button */}
-        <button
-          onClick={onClose}
-          className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800/60 transition-colors"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <div className="flex items-center gap-3 mb-5">
-          <div className="p-2.5 rounded-xl gradient-accent shadow-glow-accent">
-            <Download className="w-5 h-5 text-white" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-sm select-none overflow-hidden">
+      <div className="glass-card w-full max-w-xl max-h-[90vh] flex flex-col rounded-2xl border border-slate-700/80 shadow-2xl relative animate-in fade-in zoom-in-95 duration-200 overflow-hidden">
+        {/* Sticky Pinned Header */}
+        <div className="flex items-center justify-between p-5 pb-4 border-b border-slate-800/80 flex-shrink-0 bg-slate-900/60">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl gradient-accent shadow-glow-accent">
+              <Download className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-white">Nouveau téléchargement</h2>
+              <p className="text-xs text-slate-400">
+                Analyse HTTP, segmentation multi-miroirs, débrideurs et P2P
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-lg font-bold text-white">Nouveau téléchargement</h2>
-            <p className="text-xs text-slate-400">
-              Analyse HTTP, segmentation multi-miroirs, débrideurs et P2P
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800/80 transition-colors cursor-pointer"
+            title="Fermer la fenêtre (Échap)"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* URL Input */}
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          {/* Scrollable Form Body */}
+          <div className="flex-1 overflow-y-auto p-5 space-y-4 custom-scrollbar">
+            {/* URL Input */}
           <div>
             <div className="flex items-center justify-between mb-1.5 flex-wrap gap-2">
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
@@ -1001,19 +1017,21 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
             </label>
           </div>
 
-          {/* Action Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+          </div>
+
+          {/* Sticky Pinned Footer */}
+          <div className="flex items-center justify-end gap-3 p-4 px-6 border-t border-slate-800/80 bg-slate-950/80 flex-shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 bg-slate-800/40 hover:bg-slate-800 transition-colors"
+              className="px-4 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 bg-slate-800/40 hover:bg-slate-800 transition-colors cursor-pointer"
             >
               Annuler
             </button>
             <button
               type="submit"
               disabled={submitting || !url.trim() || !isShaValid}
-              className="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-purple-600 to-cyan-500 hover:from-purple-500 hover:to-cyan-400 shadow-glow-accent disabled:opacity-50 transition-all active:scale-95 flex items-center gap-2"
+              className="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-purple-600 to-cyan-500 hover:from-purple-500 hover:to-cyan-400 shadow-glow-accent disabled:opacity-50 transition-all active:scale-95 flex items-center gap-2 cursor-pointer"
             >
               {submitting ? (
                 <>

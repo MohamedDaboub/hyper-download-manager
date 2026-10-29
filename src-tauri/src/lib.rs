@@ -68,6 +68,7 @@ pub fn run() {
             commands::update_download_url,
             commands::retry_single_stream,
             commands::cancel_download,
+            commands::cancel_all_downloads,
             commands::remove_download,
             commands::pause_all_downloads,
             commands::resume_all_downloads,

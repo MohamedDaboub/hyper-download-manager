@@ -9,6 +9,53 @@ use std::os::windows::fs::FileExt as WindowsFileExt;
 #[cfg(unix)]
 use std::os::unix::fs::FileExt as UnixFileExt;
 
+/// Inspects available free disk space on the partition hosting the specified path.
+#[cfg(windows)]
+pub fn get_available_disk_space(path: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+
+    let dir = if path.is_dir() {
+        path
+    } else {
+        path.parent().unwrap_or(path)
+    };
+
+    let path_str: Vec<u16> = dir.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+
+    extern "system" {
+        fn GetDiskFreeSpaceExW(
+            lpDirectoryName: *const u16,
+            lpFreeBytesAvailableToCaller: *mut u64,
+            lpTotalNumberOfBytes: *mut u64,
+            lpTotalNumberOfFreeBytes: *mut u64,
+        ) -> i32;
+    }
+
+    let mut free_bytes_available: u64 = 0;
+    let mut total_bytes: u64 = 0;
+    let mut total_free: u64 = 0;
+
+    let success = unsafe {
+        GetDiskFreeSpaceExW(
+            path_str.as_ptr(),
+            &mut free_bytes_available,
+            &mut total_bytes,
+            &mut total_free,
+        )
+    };
+
+    if success != 0 {
+        Some(free_bytes_available)
+    } else {
+        None
+    }
+}
+
+#[cfg(unix)]
+pub fn get_available_disk_space(_path: &Path) -> Option<u64> {
+    None
+}
+
 /// Safe cross-platform positional file writer.
 ///
 /// Permits multiple concurrent download tasks to write data to their assigned byte
@@ -21,11 +68,28 @@ pub struct PositionalFileWriter {
 
 impl PositionalFileWriter {
     /// Creates or opens the target file, ensuring parent directories exist,
-    /// and pre-allocates the logical size if known.
+    /// verifies available disk space, and pre-allocates the logical size if known.
     pub fn open_or_create(path: &Path, expected_size: Option<u64>) -> io::Result<Self> {
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() {
                 std::fs::create_dir_all(parent)?;
+            }
+        }
+
+        // Verify available disk space before opening/allocating file
+        if let Some(size) = expected_size {
+            if let Some(free_space) = get_available_disk_space(path) {
+                if free_space < size {
+                    let free_gb = (free_space as f64) / (1024.0 * 1024.0 * 1024.0);
+                    let required_gb = (size as f64) / (1024.0 * 1024.0 * 1024.0);
+                    return Err(Error::new(
+                        ErrorKind::Other,
+                        format!(
+                            "Espace disque insuffisant sur le lecteur : {:.2} Go disponibles mais {:.2} Go requis.",
+                            free_gb, required_gb
+                        ),
+                    ));
+                }
             }
         }
 
@@ -140,5 +204,26 @@ mod tests {
         assert_eq!(&content[15..20], b"12345");
 
         let _ = std::fs::remove_file(&test_file);
+    }
+
+    #[test]
+    fn test_disk_space_detection() {
+        let temp_dir = std::env::temp_dir();
+        if let Some(bytes) = get_available_disk_space(&temp_dir) {
+            assert!(bytes > 0, "Available disk space must be greater than 0");
+        }
+    }
+
+    #[test]
+    fn test_disk_space_insufficient_protection() {
+        let temp_dir = std::env::temp_dir();
+        let test_file = temp_dir.join(format!("test_hdm_huge_{}.bin", uuid::Uuid::new_v4()));
+
+        // Ask for 500 Terabytes (exceeds any normal consumer drive)
+        let astronomical_size = 500_000_000_000_000u64;
+        let res = PositionalFileWriter::open_or_create(&test_file, Some(astronomical_size));
+        assert!(res.is_err(), "Must reject pre-allocation when disk space is insufficient");
+        let err_msg = res.err().unwrap().to_string();
+        assert!(err_msg.contains("Espace disque insuffisant") || err_msg.contains("Failed to pre-allocate"));
     }
 }

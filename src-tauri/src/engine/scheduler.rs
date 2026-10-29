@@ -421,12 +421,36 @@ impl DownloadEngine {
         let ids: Vec<String> = {
             let map = self.downloads.read();
             map.iter()
-                .filter(|(_, ctrl)| matches!(ctrl.item.read().status, DownloadStatus::Downloading))
+                .filter(|(_, ctrl)| {
+                    matches!(
+                        ctrl.item.read().status,
+                        DownloadStatus::Downloading | DownloadStatus::Queued | DownloadStatus::VerifyingSha256
+                    )
+                })
                 .map(|(id, _)| id.clone())
                 .collect()
         };
         for id in ids {
             let _ = self.pause_download(&id);
+        }
+        Ok(())
+    }
+
+    pub fn cancel_all(&self) -> Result<(), String> {
+        let ids: Vec<String> = {
+            let map = self.downloads.read();
+            map.iter()
+                .filter(|(_, ctrl)| {
+                    !matches!(
+                        ctrl.item.read().status,
+                        DownloadStatus::Completed | DownloadStatus::Cancelled
+                    )
+                })
+                .map(|(id, _)| id.clone())
+                .collect()
+        };
+        for id in ids {
+            let _ = self.cancel_download(&id);
         }
         Ok(())
     }

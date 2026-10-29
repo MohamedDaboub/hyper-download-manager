@@ -56,6 +56,7 @@ export const App: React.FC = () => {
     cancelDownload,
     removeDownload,
     pauseAll,
+    cancelAll,
     resumeAll,
     clearCompleted,
     updateDownloadUrl,
@@ -166,6 +167,7 @@ export const App: React.FC = () => {
           serverPort={settings.local_server_port}
           serverOnline={settings.local_server_enabled}
           onOpenServerDiag={() => setIsServerDiagOpen(true)}
+          onPauseAll={pauseAll}
         />
 
         {/* Dynamic Views */}
@@ -185,6 +187,7 @@ export const App: React.FC = () => {
             onRetrySingleStream={retrySingleStream}
             onOpenUpdateUrlModal={(item) => setUpdateUrlItem(item)}
             onPauseAll={pauseAll}
+            onCancelAll={cancelAll}
             onResumeAll={resumeAll}
             onClearCompleted={clearCompleted}
             onOpenBatchModal={() => setIsBatchModalOpen(true)}

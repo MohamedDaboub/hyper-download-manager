@@ -11,6 +11,7 @@ import {
   apiAddDownload,
   apiOpenFolder,
   apiPauseAllDownloads,
+  apiCancelAllDownloads,
   apiResumeAllDownloads,
   apiClearCompletedDownloads,
   onDownloadProgress,
@@ -132,6 +133,25 @@ export function useDownloads() {
 
   const pauseAll = async () => {
     await apiPauseAllDownloads();
+    setDownloads((prev) =>
+      prev.map((d) =>
+        d.status === 'downloading' || d.status === 'queued'
+          ? { ...d, status: 'paused', speed: 0, eta_seconds: null }
+          : d
+      )
+    );
+    await refreshDownloads();
+  };
+
+  const cancelAll = async () => {
+    await apiCancelAllDownloads();
+    setDownloads((prev) =>
+      prev.map((d) =>
+        d.status !== 'completed'
+          ? { ...d, status: 'cancelled', speed: 0, eta_seconds: null }
+          : d
+      )
+    );
     await refreshDownloads();
   };
 
@@ -188,6 +208,7 @@ export function useDownloads() {
     cancelDownload,
     removeDownload,
     pauseAll,
+    cancelAll,
     resumeAll,
     clearCompleted,
     openFolder,
