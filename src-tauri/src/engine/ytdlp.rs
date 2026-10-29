@@ -419,6 +419,13 @@ mod tests {
     }
 
     #[test]
+    fn test_parse_ytdlp_fallback_line() {
+        let line = "[download]  45.2% of 120.50MiB at 12.30MiB/s ETA 00:05";
+        let (_, _, speed, _) = parse_ytdlp_progress_line(line).unwrap();
+        assert!((speed - (12.30 * 1024.0 * 1024.0)).abs() < 1000.0);
+    }
+
+    #[test]
     fn test_find_ffmpeg() {
         let ffmpeg = find_ffmpeg_binary();
         // ffmpeg is installed in scoop or PATH on the host

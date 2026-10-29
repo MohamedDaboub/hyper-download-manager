@@ -785,6 +785,26 @@ pub async fn analyze_resource_with_settings(
                 content_type = Some("video/mp4".to_string());
             }
         }
+        if suggested_filename.is_none() {
+            if let Ok(parsed) = Url::parse(&final_url) {
+                if let Some(query) = parsed.query() {
+                    for pair in query.split('&') {
+                        if pair.starts_with("v=") {
+                            let vid = &pair[2..];
+                            suggested_filename = Some(format!("YouTube_{}.mp4", vid));
+                            break;
+                        }
+                    }
+                }
+                if suggested_filename.is_none() {
+                    suggested_filename = Some("streaming_video.mp4".to_string());
+                }
+            }
+            accepts_ranges = true;
+            if content_type.is_none() {
+                content_type = Some("video/mp4".to_string());
+            }
+        }
     }
 
     // Determine final filename

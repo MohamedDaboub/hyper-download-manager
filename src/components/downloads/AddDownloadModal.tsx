@@ -354,6 +354,13 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
   const isMega = url.includes('mega.nz') || url.includes('mega.co.nz');
   const isGofile = url.includes('gofile.io');
   const isWeTransfer = url.includes('wetransfer.com') || url.includes('we.tl');
+  const isYouTubeOrVideo =
+    url.includes('youtube.com') ||
+    url.includes('youtu.be') ||
+    url.includes('vimeo.com') ||
+    url.includes('tiktok.com') ||
+    url.includes('twitch.tv') ||
+    url.includes('dailymotion.com');
 
   const handleConvertDriveUrl = () => {
     const id = extractDriveId(url);
@@ -772,6 +779,19 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
                   <span>Lien WeTransfer détecté : Jeton éphémère v4 & CDN S3 multi-flux</span>
                 </span>
                 <span className="text-[10px] text-teal-400/80 font-mono">S3 Direct</span>
+              </div>
+            )}
+
+            {/* YouTube & Streaming Video Auto-Resolve Badge */}
+            {isYouTubeOrVideo && (
+              <div className="mt-2 flex items-center justify-between p-2 rounded-lg bg-red-950/30 border border-red-500/40 text-xs">
+                <span className="text-red-300 flex items-center gap-1.5 font-medium">
+                  <Sparkles className="w-3.5 h-3.5 text-red-400" />
+                  <span>Vidéo Streaming / YouTube détectée : Téléchargement direct vidéo + audio (yt-dlp)</span>
+                </span>
+                <span className="text-[10px] text-red-400 font-mono font-bold bg-red-500/20 px-2 py-0.5 rounded border border-red-500/30">
+                  YouTube OK
+                </span>
               </div>
             )}
 

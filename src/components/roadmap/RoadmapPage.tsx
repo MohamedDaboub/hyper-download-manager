@@ -14,6 +14,12 @@ import {
   Server,
   Play,
   Terminal,
+  Wifi,
+  Smartphone,
+  Activity,
+  FileCheck,
+  Filter,
+  Globe,
 } from 'lucide-react';
 
 interface Milestone {
@@ -296,6 +302,199 @@ export const RoadmapPage: React.FC = () => {
         { name: 'Finalisation et stabilisation de l\'API publique v2.0', done: true, desc: 'Points d\'accès RESTful /api/v2/* versionnés, envelopes typées et spécification OpenAPI 3.0.' },
       ],
     },
+    {
+      version: 'v1.16',
+      title: 'Fiabilité Système & Résilience Réelle',
+      targetDate: 'T4 2026',
+      status: 'planned',
+      description:
+        'Survie aux aléas du système réel : mise en veille empêchée (keepawake), détection instantanée de bascule réseau (Wi-Fi/Ethernet), coupe-circuit VPN et gestion de saturation disque.',
+      icon: <Shield className="w-5 h-5 text-emerald-400" />,
+      tags: ['Keepawake', 'VPN Killswitch', 'Network-watch', 'FAT32 check', 'Anti-DNS-rebinding'],
+      features: [
+        { name: 'Empêcher la mise en veille pendant les téléchargements actifs', done: false, desc: 'Utilisation de SetThreadExecutionState sous Windows et systemd-inhibit pour éviter toute interruption.' },
+        { name: 'Détection des changements de réseau et reconnexion', done: false, desc: 'Fermeture des connexions fantômes et réouverture rapide en quelques secondes lors d\'un basculement d\'interface.' },
+        { name: 'Coupe-circuit VPN (VPN Killswitch)', done: false, desc: 'Option stricte interrompant les téléchargements sensibles si le tunnel VPN est déconnecté.' },
+        { name: 'Gestion globale de saturation de l\'espace disque', done: false, desc: 'Pause propre de l\'ensemble de la file avant erreur d\'écriture fatale.' },
+        { name: 'Dossier temporaire SSD & transfert atomique', done: false, desc: 'Écriture haute vitesse sur SSD local puis déplacement vérifié vers le dossier final (HDD/NAS).' },
+        { name: 'Protection anti-DNS rebinding', done: false, desc: 'Vérification stricte de l\'en-tête Host et rejet de toute requête externe ciblant 127.0.0.1.' },
+      ],
+    },
+    {
+      version: 'v1.17',
+      title: 'Intégrité Cryptographique & Confiance Automatique',
+      targetDate: 'T1 2027',
+      status: 'planned',
+      description:
+        'Validation automatique de l\'authenticité des fichiers sans saisie manuelle : Digest HTTP standardisé, signatures Minisign/PGP, Authenticode et réparation par segment.',
+      icon: <FileCheck className="w-5 h-5 text-cyan-400" />,
+      tags: ['RFC 3230/9530', 'Minisign', 'PGP', 'Zone.Identifier', 'Repair-segments'],
+      features: [
+        { name: 'Détection automatique d\'empreintes (Digest RFC 3230/9530)', done: false, desc: 'Extraction transparente des sommes de contrôle depuis les en-têtes HTTP et fichiers voisins.' },
+        { name: 'Vérification de signatures Minisign et PGP', done: false, desc: 'Validation cryptographique de confiance basée sur les fichiers de signature .minisig ou .asc.' },
+        { name: 'Marque d\'origine Mark of the Web (Zone.Identifier)', done: false, desc: 'Écriture du flux NTFS sous Windows pour une inspection transparente par SmartScreen/Defender.' },
+        { name: 'Vérification et réparation granulaire par segment', done: false, desc: 'Contrôle des blocs et retéléchargement ciblé des seuls morceaux altérés sans recommencer le fichier.' },
+        { name: 'Contrôle de réputation par hachage VirusTotal opt-in', done: false, desc: 'Envoi strict de l\'empreinte SHA-256 sans jamais transmettre le contenu du fichier.' },
+      ],
+    },
+    {
+      version: 'v1.18',
+      title: 'Capture Intelligente, Collecte & Native Messaging',
+      targetDate: 'T2 2027',
+      status: 'planned',
+      description:
+        'Collecte de liens par lots, Link Grabber de page web, vérificateur d\'état de disponibilité en ligne/hors-ligne et extension Native Messaging.',
+      icon: <Filter className="w-5 h-5 text-purple-400" />,
+      tags: ['Link Grabber', 'Native Messaging', 'Probe HEAD/0-0', 'Duplicate Filter'],
+      features: [
+        { name: 'Vérificateur d\'état de liens en parallèle (HEAD / Range 0-0)', done: false, desc: 'Affichage instantané du statut en ligne 🟢, hors ligne 🔴 ou inconnu 🟡 avant ajout.' },
+        { name: 'Détection proactive des doublons', done: false, desc: 'Identification d\'URL normalisée, de taille ou d\'empreinte déjà existante dans l\'historique.' },
+        { name: 'Link Grabber de pages web', done: false, desc: 'Extraction par lots de tous les fichiers téléchargeables d\'une page avec filtres puissants par extension.' },
+        { name: 'Intégration Native Messaging sans port ouvert', done: false, desc: 'Communication directe avec Chrome/Firefox via stdin/stdout sans exposer de port HTTP local.' },
+      ],
+    },
+    {
+      version: 'v1.19',
+      title: 'Moteur de Règles, Automatisation & Synchronisation Cloud',
+      targetDate: 'T3 2027',
+      status: 'planned',
+      description:
+        'Automatisation complète « Si... Alors... », surveillance de dossiers locaux, flux RSS/Atom et synchronisation vers Google Drive, S3 ou SFTP via rclone.',
+      icon: <Layers className="w-5 h-5 text-amber-400" />,
+      tags: ['Rules Engine', 'Watched Folder', 'RSS/Atom', 'rclone', 'CLI'],
+      features: [
+        { name: 'Moteur de règles automatisées « Si... Alors... »', done: false, desc: 'Routage automatique vers dossiers de destination selon domaine, extension, taille ou calendrier.' },
+        { name: 'Dossier surveillé (Watched Folder)', done: false, desc: 'Dépôt de fichiers .torrent, .metalink ou .txt pour ajout immédiat en file active.' },
+        { name: 'Lecteur de flux RSS/Atom automatisé', done: false, desc: 'Surveillance et téléchargement périodique des nouvelles parutions ou mises à jour logicielles.' },
+        { name: 'Envoi automatique vers le Cloud via rclone', done: false, desc: 'Copie post-téléchargement vers Google Drive, AWS S3, Backblaze B2, pCloud ou SFTP distant.' },
+        { name: 'Interface CLI complète scriptable', done: false, desc: 'Commandes en ligne hdm add, list, pause, resume avec sortie JSON exploitable.' },
+      ],
+    },
+    {
+      version: 'v1.20',
+      title: 'Protocoles Étendus & Stockage Distant',
+      targetDate: 'T4 2027',
+      status: 'planned',
+      description:
+        'Prise en charge de tous les protocoles réseau serveur : SFTP avec clés SSH, FTP/FTPS, stockage objet S3 direct et vrai WebDAV PROPFIND.',
+      icon: <Server className="w-5 h-5 text-blue-400" />,
+      tags: ['SFTP russh', 'FTPS', 'S3 OpenDAL', 'WebDAV PROPFIND', 'hdm:// URL'],
+      features: [
+        { name: 'Client SFTP natif multi-flux', done: false, desc: 'Téléchargement sécurisé par clé SSH ou mot de passe avec reprise de segment.' },
+        { name: 'Support FTP / FTPS avec commande REST', done: false, desc: 'Prise en charge du protocole de transfert de fichiers classique avec TLS explicite.' },
+        { name: 'Stockage Objet S3 natif (OpenDAL)', done: false, desc: 'URLs pré-signées et protocole s3:// avec trousseau d\'identifiants AWS/MinIO.' },
+        { name: 'Vrai client WebDAV avec commande PROPFIND', done: false, desc: 'Parcours des arborescences de dossiers distants et sélection fine de fichiers.' },
+        { name: 'Schéma d\'URL hdm:// pour déclenchement web', done: false, desc: 'Ajout de téléchargements depuis un lien cliquable dans n\'importe quel navigateur.' },
+      ],
+    },
+    {
+      version: 'v1.21',
+      title: 'Réseau Avancé & Multi-Homing Concurrent',
+      targetDate: 'T1 2028',
+      status: 'planned',
+      description:
+        'Agrégation multi-interfaces (Wi-Fi + Ethernet), contrôle de congestion poli style LEDBAT, DNS sécurisé (DoH) et Happy Eyeballs.',
+      icon: <Wifi className="w-5 h-5 text-indigo-400" />,
+      tags: ['Multi-interfaces', 'LEDBAT background', 'DoH', 'Happy Eyeballs', 'PAC Proxy'],
+      features: [
+        { name: 'Multi-interfaces concurrentes (Wi-Fi + Ethernet)', done: false, desc: 'Distribution des flux sur plusieurs cartes réseau simultanées pour contourner les plafonds par connexion.' },
+        { name: 'Mode arrière-plan poli style LEDBAT', done: false, desc: 'Surveillance de la latence passerelle et réduction dynamique pour préserver les jeux et visioconférences.' },
+        { name: 'Résolution DNS chiffrée (DNS-over-HTTPS)', done: false, desc: 'Protection de la vie privée et support IPv6 avec Happy Eyeballs.' },
+        { name: 'Règles de routage proxy et fichiers PAC', done: false, desc: 'Attribution de proxy dédiée par domaine ou par hébergeur spécifique.' },
+      ],
+    },
+    {
+      version: 'v1.22',
+      title: 'Moteur BitTorrent Pair-à-Pair Complet',
+      targetDate: 'T2 2028',
+      status: 'planned',
+      description:
+        'Intégration d\'un client P2P moderne via librqbit : DHT Kademlia, échange de pairs PEX, transport uTP, règles de seed et mode séquentiel.',
+      icon: <Globe className="w-5 h-5 text-rose-400" />,
+      tags: ['librqbit', 'DHT Kademlia', 'PEX', 'uTP', 'Seeding ratio'],
+      features: [
+        { name: 'Intégration du moteur P2P librqbit', done: false, desc: 'Protocole complet pair-à-pair avec DHT, trackers UDP/HTTP et échange PEX.' },
+        { name: 'Règles de partage et de ratio configurables', done: false, desc: 'Plafonds d\'émission, ratio cible et arrêt automatique après durée de seed.' },
+        { name: 'Mode séquentiel pour aperçu vidéo immédiat', done: false, desc: 'Téléchargement ordonné des pièces du début à la fin pour regarder pendant le transfert.' },
+      ],
+    },
+    {
+      version: 'v1.23',
+      title: 'Expérience Utilisateur Moderne & Intégration Système',
+      targetDate: 'T3 2028',
+      status: 'planned',
+      description:
+        'Palette de commandes clavier Ctrl+K, liste virtualisée pour 10 000+ éléments, mini-widget flottant et jauge dans la barre des tâches.',
+      icon: <Terminal className="w-5 h-5 text-emerald-400" />,
+      tags: ['Ctrl+K cmdk', 'Virtual list 10k+', 'Mini-widget', 'Taskbar progress', 'Wizard'],
+      features: [
+        { name: 'Palette de commandes rapide (Ctrl+K)', done: false, desc: 'Accès instantané au clavier à toutes les actions, filtres et paramètres.' },
+        { name: 'Liste virtualisée haute performance (@tanstack/react-virtual)', done: false, desc: 'Fluidité totale garantie même avec plus de 10 000 téléchargements dans la liste.' },
+        { name: 'Mini-widget flottant transparent', done: false, desc: 'Fenêtre compacte discrète toujours visible affichant le débit en direct.' },
+        { name: 'Jauge de progression dans la barre des tâches Windows', done: false, desc: 'Indicateur visuel vert/jaune d\'avancement direct sur l\'icône de la barre des tâches.' },
+      ],
+    },
+    {
+      version: 'v1.24',
+      title: 'Écosystème Mobile, Multi-Machines & Sécurité',
+      targetDate: 'T4 2028',
+      status: 'planned',
+      description:
+        'WebUI Progressive Web App (PWA), appairage instantané par QR Code, double authentification TOTP et coffre de secrets chiffré.',
+      icon: <Smartphone className="w-5 h-5 text-pink-400" />,
+      tags: ['PWA Mobile', 'QR Code Pair', 'TOTP 2FA', 'Scoped Tokens', 'Encrypted Vault'],
+      features: [
+        { name: 'Application PWA installable sur mobile & tablette', done: false, desc: 'Interface tactile ergonomique accessible depuis n\'importe quel smartphone sur le LAN.' },
+        { name: 'Appairage instantané par QR Code sécurisé', done: false, desc: 'Connexion mobile en un scan sans saisie de token ou d\'adresse IP.' },
+        { name: 'Double authentification TOTP pour la WebUI', done: false, desc: 'Sécurisation de l\'accès distant via Google Authenticator ou Bitwarden.' },
+        { name: 'Jetons d\'API avec restrictions de portée (scopes)', done: false, desc: 'Création de clés API spécifiques en lecture seule ou ajout seul avec journal d\'audit.' },
+      ],
+    },
+    {
+      version: 'v1.25',
+      title: 'Observabilité, Diagnostic & Tableau de Santé',
+      targetDate: 'T1 2029',
+      status: 'planned',
+      description:
+        'Surveillance proactive de l\'écosystème : tableau de santé des hébergeurs 🟢🟡🔴, métriques Prometheus /metrics et paquets de diagnostic sans secrets.',
+      icon: <Activity className="w-5 h-5 text-emerald-400" />,
+      tags: ['Resolver Health', 'Prometheus /metrics', 'HAR trace', 'Sanitized diag'],
+      features: [
+        { name: 'Tableau de santé des résolveurs en direct (🟢🟡🔴)', done: false, desc: 'Indicateur de statut, taux d\'échec sur 7 jours et bouton de test pour chaque hébergeur.' },
+        { name: 'Génération de paquets de diagnostic expurgés', done: false, desc: 'Rapports d\'erreurs techniques anonymisés masquant automatiquement clés API et cookies privés.' },
+        { name: 'Point de métriques Prometheus (/metrics)', done: false, desc: 'Supervision des débits et erreurs sous Grafana pour installations NAS et serveurs.' },
+      ],
+    },
+    {
+      version: 'v1.26',
+      title: 'Chaîne d\'Approvisionnement & Confiance Logicielle',
+      targetDate: 'T2 2029',
+      status: 'planned',
+      description:
+        'Sécurité de la chaîne de compilation : audit continu des dépendances (cargo-deny), SBOM CycloneDX, attestations Cosign et signature binaire Authenticode/macOS.',
+      icon: <Package className="w-5 h-5 text-cyan-400" />,
+      tags: ['cargo-deny', 'SBOM CycloneDX', 'Cosign', 'Authenticode', 'Notarisation'],
+      features: [
+        { name: 'Audit automatisé des vulnérabilités de dépendances (cargo-deny)', done: false, desc: 'Contrôle continu des failles de sécurité et licences de toutes les crates Rust.' },
+        { name: 'Génération de SBOM normalisé (CycloneDX)', done: false, desc: 'Fourniture de la liste complète des composants logiciels pour chaque release officielle.' },
+        { name: 'Signature numérique Authenticode & notarisation Apple', done: false, desc: 'Installation sereine sous Windows et macOS sans alertes SmartScreen ou Gatekeeper.' },
+      ],
+    },
+    {
+      version: 'v2.0',
+      title: 'Stabilisation Finale & Publication Majeure',
+      targetDate: 'T3 2029',
+      status: 'vision',
+      description:
+        'Aboutissement complet du projet Hyper Download Manager : API publique figée, guides de migration, benchmarks certifiés et suite de tests à 100 % au vert.',
+      icon: <Sparkles className="w-5 h-5 text-yellow-400" />,
+      tags: ['Stable Release', 'Zero Blocker', 'Migration Guides', 'Certified Benchmarks'],
+      features: [
+        { name: 'Gel officiel de l\'API publique v2.0', done: false, desc: 'Garantie de compatibilité ascendante stricte pour l\'ensemble des scripts et intégrations externes.' },
+        { name: 'Guides de migration assistés depuis JDownloader et IDM', done: false, desc: 'Import facile de l\'historique, des paramètres de connexion et des listes de liens.' },
+        { name: 'Publication des rapports de benchmarks certifiés', done: false, desc: 'Comparaisons documentées sur réseaux réels et latences simulées démontrant la supériorité du moteur Rust.' },
+      ],
+    },
   ];
 
   const filteredMilestones = milestones.filter((m) => {
@@ -349,7 +548,7 @@ export const RoadmapPage: React.FC = () => {
             <h1 className="text-xl font-bold text-white flex items-center gap-2">
               <span>Feuille de Route Produit</span>
               <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                Roadmap 2026 - 2028
+                Roadmap v1.0 → v2.0 (2026 - 2029)
               </span>
             </h1>
             <p className="text-xs text-slate-400 mt-1">
@@ -362,10 +561,10 @@ export const RoadmapPage: React.FC = () => {
       {/* Filter Tabs */}
       <div className="flex items-center gap-2 mb-6">
         {[
-          { id: 'all', label: 'Toutes les versions' },
-          { id: 'completed', label: '✅ Complétées (v1.0 & v1.1)' },
-          { id: 'in_progress', label: '🔄 En cours (v1.2)' },
-          { id: 'planned', label: '📅 Planifiées' },
+          { id: 'all', label: 'Toutes les versions (v1.0 → v2.0)' },
+          { id: 'completed', label: '✅ Complétées (v1.0 → v1.14)' },
+          { id: 'in_progress', label: '🔄 En cours (v1.15)' },
+          { id: 'planned', label: '📅 Planifiées (v1.16 → v2.0)' },
         ].map((btn) => (
           <button
             key={btn.id}

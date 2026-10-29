@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -7,6 +8,8 @@ use std::time::{Duration, Instant};
 use futures_util::StreamExt;
 use parking_lot::RwLock;
 use reqwest::header::{RANGE, REFERER};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
+use tokio::process::Command;
 use tokio::sync::{broadcast, mpsc};
 
 use super::analyzer::{
@@ -564,6 +567,251 @@ impl DownloadEngine {
     }
 }
 
+async fn run_ytdlp_download_task(
+    id: String,
+    controller: Arc<DownloadController>,
+    storage: Arc<Storage>,
+    _settings: Arc<RwLock<AppSettings>>,
+    event_tx: broadcast::Sender<DownloadProgressEvent>,
+) {
+    let (url, dest_path_buf) = {
+        let item = controller.item.read();
+        (item.url.clone(), PathBuf::from(&item.dest_path))
+    };
+
+    // Ensure yt-dlp binary is available (auto-install if missing)
+    let ytdlp_bin = match super::ytdlp::find_ytdlp_binary() {
+        Some(bin) => bin,
+        None => match super::ytdlp::install_or_update_ytdlp().await {
+            Ok(p) => PathBuf::from(p),
+            Err(e) => {
+                fail_download(
+                    &id,
+                    &controller,
+                    &storage,
+                    &event_tx,
+                    format!("yt-dlp introuvable et échec de l'installation automatique : {}", e),
+                );
+                return;
+            }
+        },
+    };
+
+    let cancel_flag = Arc::clone(&controller.cancel_flag);
+    let pause_flag = Arc::clone(&controller.pause_flag);
+
+    if let Some(parent) = dest_path_buf.parent() {
+        let _ = tokio::fs::create_dir_all(parent).await;
+    }
+
+    let mut cmd = Command::new(&ytdlp_bin);
+    cmd.arg(&url);
+    cmd.args(["-o", &dest_path_buf.to_string_lossy()]);
+    cmd.args(["--newline", "--no-playlist"]);
+    cmd.args([
+        "--progress-template",
+        "HDM:%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.speed)s|%(progress.eta)s",
+    ]);
+    cmd.args([
+        "-f",
+        "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best[ext=mp4]/best",
+    ]);
+
+    if let Some(ffmpeg) = super::ytdlp::find_ffmpeg_binary() {
+        cmd.arg("--ffmpeg-location");
+        cmd.arg(ffmpeg);
+    }
+
+    cmd.stdout(Stdio::piped());
+    cmd.stderr(Stdio::piped());
+
+    #[cfg(target_os = "windows")]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => {
+            fail_download(
+                &id,
+                &controller,
+                &storage,
+                &event_tx,
+                format!("Échec du lancement de yt-dlp : {}", e),
+            );
+            return;
+        }
+    };
+
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+
+    let controller_c = Arc::clone(&controller);
+    let event_tx_c = event_tx.clone();
+
+    // Read stdout progress lines
+    let stdout_handle = tokio::spawn(async move {
+        if let Some(out) = stdout {
+            let mut reader = BufReader::new(out).lines();
+            let mut last_emit = Instant::now();
+
+            while let Ok(Some(line)) = reader.next_line().await {
+                if let Some((downloaded, total, speed, eta)) =
+                    super::ytdlp::parse_ytdlp_progress_line(&line)
+                {
+                    controller_c.total_downloaded.store(downloaded, Ordering::Relaxed);
+                    {
+                        let mut item = controller_c.item.write();
+                        item.downloaded_bytes = downloaded;
+                        if let Some(tot) = total {
+                            item.total_size = Some(tot);
+                        }
+                        item.speed = speed as u64;
+                        item.eta_seconds = eta;
+                        if !item.segments.is_empty() {
+                            item.segments[0].downloaded_bytes = downloaded;
+                            item.segments[0].speed = speed as u64;
+                            if let Some(tot) = total {
+                                item.segments[0].end = tot.saturating_sub(1);
+                            }
+                        }
+                    }
+
+                    if last_emit.elapsed() >= Duration::from_millis(250) {
+                        last_emit = Instant::now();
+                        let item = controller_c.item.read();
+                        let _ = event_tx_c.send(DownloadProgressEvent::from_item(
+                            &item,
+                            item.speed,
+                            item.eta_seconds,
+                        ));
+                    }
+                }
+            }
+        }
+    });
+
+    let mut ticker = tokio::time::interval(Duration::from_millis(200));
+    let mut exit_status = None;
+
+    loop {
+        tokio::select! {
+            _ = ticker.tick() => {
+                if cancel_flag.load(Ordering::SeqCst) || pause_flag.load(Ordering::SeqCst) {
+                    let _ = child.kill().await;
+                    break;
+                }
+            }
+            res = child.wait() => {
+                match res {
+                    Ok(st) => {
+                        exit_status = Some(st);
+                        break;
+                    }
+                    Err(e) => {
+                        fail_download(&id, &controller, &storage, &event_tx, format!("Erreur processus yt-dlp : {}", e));
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    let _ = stdout_handle.await;
+
+    if cancel_flag.load(Ordering::SeqCst) {
+        return;
+    }
+
+    if pause_flag.load(Ordering::SeqCst) {
+        let mut item = controller.item.write();
+        item.status = DownloadStatus::Paused;
+        item.speed = 0;
+        let _ = storage.save_download(&item);
+        let _ = event_tx.send(DownloadProgressEvent::from_item(&item, 0, None));
+        return;
+    }
+
+    if let Some(st) = exit_status {
+        if !st.success() {
+            let mut err_msg = "yt-dlp s'est arrêté avec une erreur.".to_string();
+            if let Some(mut err) = stderr {
+                let mut buf = Vec::new();
+                if let Ok(_) = err.read_to_end(&mut buf).await {
+                    let s = String::from_utf8_lossy(&buf);
+                    if !s.trim().is_empty() {
+                        err_msg = format!("Erreur yt-dlp : {}", s.trim());
+                    }
+                }
+            }
+            fail_download(&id, &controller, &storage, &event_tx, err_msg);
+            return;
+        }
+    }
+
+    // Locate actual created file (check if ext changed)
+    let actual_path = if dest_path_buf.exists() {
+        dest_path_buf.clone()
+    } else if dest_path_buf.with_extension("mkv").exists() {
+        dest_path_buf.with_extension("mkv")
+    } else if dest_path_buf.with_extension("webm").exists() {
+        dest_path_buf.with_extension("webm")
+    } else {
+        dest_path_buf.clone()
+    };
+
+    let final_bytes = tokio::fs::metadata(&actual_path)
+        .await
+        .map(|m| m.len())
+        .unwrap_or_else(|_| controller.total_downloaded.load(Ordering::Relaxed));
+
+    {
+        let mut item = controller.item.write();
+        item.dest_path = actual_path.to_string_lossy().to_string();
+        if let Some(name) = actual_path.file_name() {
+            item.file_name = name.to_string_lossy().to_string();
+        }
+        item.status = DownloadStatus::Completed;
+        item.downloaded_bytes = final_bytes;
+        item.total_size = Some(final_bytes);
+        item.speed = 0;
+        item.eta_seconds = None;
+        if !item.segments.is_empty() {
+            item.segments[0].completed = true;
+            item.segments[0].downloaded_bytes = final_bytes;
+            item.segments[0].speed = 0;
+            item.segments[0].end = final_bytes.saturating_sub(1);
+        }
+        let _ = storage.save_download(&item);
+    }
+
+    let item = controller.item.read();
+    let _ = event_tx.send(DownloadProgressEvent::from_item(&item, 0, None));
+
+    if let Ok(settings) = storage.load_settings() {
+        if settings.webhook_enabled && settings.webhook_on_complete && !settings.webhook_url.is_empty() {
+            let webhook_url = settings.webhook_url.clone();
+            let webhook_type = settings.webhook_type.clone();
+            let file_name = item.file_name.clone();
+            let avg_spd = item.avg_speed;
+            tokio::spawn(async move {
+                let _ = super::webhook::send_download_notification(
+                    &webhook_url,
+                    &webhook_type,
+                    &file_name,
+                    Some(final_bytes),
+                    avg_spd,
+                    true,
+                    None,
+                )
+                .await;
+            });
+        }
+    }
+}
+
 async fn run_download_task(
     id: String,
     controller: Arc<DownloadController>,
@@ -571,6 +819,16 @@ async fn run_download_task(
     settings: Arc<RwLock<AppSettings>>,
     event_tx: broadcast::Sender<DownloadProgressEvent>,
 ) {
+    let (url, resolved_by) = {
+        let item = controller.item.read();
+        (item.url.clone(), item.resolved_by.clone())
+    };
+
+    if resolved_by.as_deref() == Some("YT-DLP") || super::ytdlp::is_video_streaming_url(&url) {
+        run_ytdlp_download_task(id, controller, storage, settings, event_tx).await;
+        return;
+    }
+
     let (url, dest_path, total_size, segments, resumable, initial_downloaded, mirrors) = {
         let item = controller.item.read();
         (
