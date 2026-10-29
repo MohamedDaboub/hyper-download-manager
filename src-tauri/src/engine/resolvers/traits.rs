@@ -12,6 +12,7 @@ pub struct HosterCredentials {
     pub turbobit_api_key: Option<String>,
     pub nitroflare_user: Option<String>,
     pub nitroflare_key: Option<String>,
+    pub gofile_token: Option<String>,
 }
 
 #[derive(Debug, Clone)]

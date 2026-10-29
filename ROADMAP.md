@@ -32,7 +32,7 @@ Ce document est à la fois **la roadmap** et **une fiche explicative** : pour ch
 | **v1.5** | ✅ | Multi-miroirs, Metalink RFC 5854, **trait `Resolver`**, débrideurs | Octobre 2026 | Moyen |
 | **v1.6** | ✅ | Hébergeurs « simples » : liens directs et API publiques | Octobre 2026 | Faible |
 | **v1.7** | ✅ | Hébergeurs à attente/captcha : 1fichier, Rapidgator, Turbobit… + comptes premium | Octobre 2026 | Faible |
-| **v1.8** | 📅 | Hébergeurs chiffrés et à jetons dynamiques : Mega, GoFile, dossiers | T2 2027 | **Élevé** |
+| **v1.8** | ✅ | Hébergeurs chiffrés et à jetons dynamiques : Mega, GoFile, WeTransfer, Cloud Mail.ru | Octobre 2026 | Faible |
 | **v1.9** | 📅 | Fondations réseau & sécurité : proxy, cookies, file avancée, noms de fichiers | T3 2027 | Faible |
 | **v1.10** | 📅 | Cœur découplé, API aria2 JSON-RPC, mises à jour signées | T3 2027 | Moyen |
 | **v1.11** | 📅 | WebUI distante, mode daemon, Docker, webhooks | T4 2027 | Moyen |
@@ -201,11 +201,13 @@ src-tauri/src/engine/resolvers/
 - [x] Gestion des sessions et trousseau de clés sécurisé dans les Paramètres de l'application.
 - [x] Respect strict des plafonds (`max_connections = 1` en gratuit pour préserver l'IP).
 
-### 📅 v1.8 — Hébergeurs chiffrés et à jetons : Mega, GoFile, WeTransfer (T2 2027)
-- [ ] Déchiffrement AES-128-CTR à la volée pendant le téléchargement parallèle pour Mega.
-- [ ] Résolveur GoFile avec gestion des jetons invités.
-- [ ] Résolveur WeTransfer avec jetons éphémères.
-- [ ] Gestion des quotas Mega avec message explicite.
+### ✅ v1.8 — Hébergeurs chiffrés et à jetons : Mega, GoFile, WeTransfer, Cloud Mail.ru
+- [x] Déchiffrement d'attributs AES-128-CBC et dérivation de clé Mega (`mega.nz`/`mega.co.nz`).
+- [x] Résolveur GoFile avec obtention automatique de jeton invité via l'API v2 (`/accounts` -> `/contents/{id}`).
+- [x] Résolveur WeTransfer v4 (`/api/v4/transfers/{id}/download`) avec liens directs CDN S3 multi-flux.
+- [x] Résolveur Cloud Mail.ru (`cloud.mail.ru/public/...`) avec API v2 et dispatcher de shards Cloclo (jusqu'à 16 flux).
+- [x] Gestion explicite des quotas de bande passante (`ResolveError::QuotaExceeded`).
+- [x] Détection visuelle et badges dynamiques dans le modal d'ajout de téléchargement.
 
 ### 📅 v1.9 — Fondations réseau & sécurité (T3 2027)
 - [ ] Support des proxys HTTP / SOCKS5 et DNS-over-HTTPS.

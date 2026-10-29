@@ -316,6 +316,10 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
   const isDriveUrl = Boolean(extractDriveId(url));
   const isSwissTransfer = url.includes('swisstransfer.com');
   const isFileMirage = url.includes('filemirage.com');
+  const isMailRu = url.includes('cloud.mail.ru') || url.includes('datacloudmail.ru');
+  const isMega = url.includes('mega.nz') || url.includes('mega.co.nz');
+  const isGofile = url.includes('gofile.io');
+  const isWeTransfer = url.includes('wetransfer.com') || url.includes('we.tl');
 
   const handleConvertDriveUrl = () => {
     const id = extractDriveId(url);
@@ -665,6 +669,50 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
                   <span>Lien FileMirage détecté : Résolution directe & Referer automatique</span>
                 </span>
                 <span className="text-[10px] text-cyan-400/80 font-mono">Miroir direct</span>
+              </div>
+            )}
+
+            {/* Cloud Mail.ru Auto-Resolve Badge */}
+            {isMailRu && (
+              <div className="mt-2 flex items-center justify-between p-2 rounded-lg bg-blue-950/30 border border-blue-500/30 text-xs">
+                <span className="text-blue-300 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+                  <span>Cloud Mail.ru détecté : Dispatcher & Shards Cloclo (jusqu'à 16 flux)</span>
+                </span>
+                <span className="text-[10px] text-blue-400/80 font-mono">Mail.ru OK</span>
+              </div>
+            )}
+
+            {/* Mega Auto-Resolve Badge */}
+            {isMega && (
+              <div className="mt-2 flex items-center justify-between p-2 rounded-lg bg-rose-950/30 border border-rose-500/30 text-xs">
+                <span className="text-rose-300 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-rose-400" />
+                  <span>Lien Mega.nz détecté : Dérivation de clé AES-128 & CDN direct</span>
+                </span>
+                <span className="text-[10px] text-rose-400/80 font-mono">Mega API</span>
+              </div>
+            )}
+
+            {/* GoFile Auto-Resolve Badge */}
+            {isGofile && (
+              <div className="mt-2 flex items-center justify-between p-2 rounded-lg bg-amber-950/30 border border-amber-500/30 text-xs">
+                <span className="text-amber-300 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Lien GoFile détecté : Jeton invité dynamique & CDN haute vitesse</span>
+                </span>
+                <span className="text-[10px] text-amber-400/80 font-mono">GoFile API</span>
+              </div>
+            )}
+
+            {/* WeTransfer Auto-Resolve Badge */}
+            {isWeTransfer && (
+              <div className="mt-2 flex items-center justify-between p-2 rounded-lg bg-teal-950/30 border border-teal-500/30 text-xs">
+                <span className="text-teal-300 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-teal-400" />
+                  <span>Lien WeTransfer détecté : Jeton éphémère v4 & CDN S3 multi-flux</span>
+                </span>
+                <span className="text-[10px] text-teal-400/80 font-mono">S3 Direct</span>
               </div>
             )}
 

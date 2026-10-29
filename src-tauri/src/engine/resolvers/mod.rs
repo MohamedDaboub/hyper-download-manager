@@ -3,8 +3,11 @@ pub mod direct;
 pub mod dropbox;
 pub mod filemirage;
 pub mod gdrive;
+pub mod gofile;
 pub mod huggingface;
+pub mod mailru;
 pub mod mediafire;
+pub mod mega;
 pub mod nextcloud;
 pub mod nitroflare;
 pub mod onedrive;
@@ -16,6 +19,7 @@ pub mod sourceforge;
 pub mod swisstransfer;
 pub mod traits;
 pub mod turbobit;
+pub mod wetransfer;
 pub mod xfilesharing;
 pub mod yandex;
 
@@ -28,8 +32,11 @@ use direct::DirectResolver;
 use dropbox::DropboxResolver;
 use filemirage::FileMirageResolver;
 use gdrive::GDriveResolver;
+use gofile::GofileResolver;
 use huggingface::HuggingFaceResolver;
+use mailru::MailRuResolver;
 use mediafire::MediaFireResolver;
+use mega::MegaResolver;
 use nextcloud::NextcloudResolver;
 use nitroflare::NitroflareResolver;
 use onedrive::OneDriveResolver;
@@ -40,6 +47,7 @@ use rapidgator::RapidgatorResolver;
 use sourceforge::SourceForgeResolver;
 use swisstransfer::SwissTransferResolver;
 use turbobit::TurbobitResolver;
+use wetransfer::WeTransferResolver;
 use xfilesharing::XFileSharingResolver;
 use yandex::YandexDiskResolver;
 
@@ -81,6 +89,10 @@ impl ResolverRegistry {
                 Box::new(GDriveResolver),
                 Box::new(SwissTransferResolver),
                 Box::new(FileMirageResolver),
+                Box::new(MailRuResolver),
+                Box::new(MegaResolver),
+                Box::new(GofileResolver),
+                Box::new(WeTransferResolver),
                 Box::new(DropboxResolver),
                 Box::new(PixeldrainResolver),
                 Box::new(NextcloudResolver),
@@ -344,5 +356,26 @@ mod tests {
             }
             _ => panic!("Expected NeedsUser(Wait) for DDownload"),
         }
+    }
+
+    #[test]
+    fn test_registry_matches_v1_8_hosters() {
+        let registry = ResolverRegistry::new();
+        assert!(registry.resolvers.iter().any(|r| r.id() == "mailru"));
+        assert!(registry.resolvers.iter().any(|r| r.id() == "mega"));
+        assert!(registry.resolvers.iter().any(|r| r.id() == "gofile"));
+        assert!(registry.resolvers.iter().any(|r| r.id() == "wetransfer"));
+
+        let mailru_url = Url::parse("https://cloud.mail.ru/public/abc/xyz").unwrap();
+        assert!(registry.resolvers.iter().any(|r| r.matches(&mailru_url)));
+
+        let mega_url = Url::parse("https://mega.nz/file/123#456").unwrap();
+        assert!(registry.resolvers.iter().any(|r| r.matches(&mega_url)));
+
+        let gofile_url = Url::parse("https://gofile.io/d/abc123xyz").unwrap();
+        assert!(registry.resolvers.iter().any(|r| r.matches(&gofile_url)));
+
+        let wt_url = Url::parse("https://wetransfer.com/downloads/123/456").unwrap();
+        assert!(registry.resolvers.iter().any(|r| r.matches(&wt_url)));
     }
 }

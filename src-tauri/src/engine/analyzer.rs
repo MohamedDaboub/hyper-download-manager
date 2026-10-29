@@ -491,6 +491,7 @@ pub async fn analyze_resource_with_settings(
             turbobit_api_key: if !s.turbobit_api_key.trim().is_empty() { Some(s.turbobit_api_key.clone()) } else { None },
             nitroflare_user: if !s.nitroflare_user.trim().is_empty() { Some(s.nitroflare_user.clone()) } else { None },
             nitroflare_key: if !s.nitroflare_key.trim().is_empty() { Some(s.nitroflare_key.clone()) } else { None },
+            gofile_token: None,
         };
         (debrid_p, debrid_k, Some(creds))
     } else {
