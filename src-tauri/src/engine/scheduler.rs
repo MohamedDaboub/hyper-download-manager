@@ -118,7 +118,27 @@ impl DownloadEngine {
         let id = uuid::Uuid::new_v4().to_string();
         let default_settings = self.get_settings();
         let num_streams = streams.unwrap_or(default_settings.default_streams).clamp(1, 64);
-        let target_dir = dest_dir.unwrap_or_else(|| default_settings.download_dir.clone());
+        let base_download_dir = PathBuf::from(&default_settings.download_dir);
+
+        let target_dir = match dest_dir {
+            Some(ref d) if !d.trim().is_empty() => {
+                let p = PathBuf::from(d.trim());
+                if p.is_absolute() {
+                    p
+                } else {
+                    let mut safe_rel = PathBuf::new();
+                    for comp in p.components() {
+                        let comp_str = comp.as_os_str().to_string_lossy();
+                        let clean_comp = sanitize_filename(&comp_str);
+                        if !clean_comp.is_empty() && clean_comp != "download.bin" {
+                            safe_rel.push(clean_comp);
+                        }
+                    }
+                    base_download_dir.join(safe_rel)
+                }
+            }
+            _ => base_download_dir,
+        };
 
         // Analyze URL to determine filename and size using hoster credentials if configured
         let mut meta = super::analyzer::analyze_resource_with_settings(&url, Some(&default_settings))
@@ -130,9 +150,9 @@ impl DownloadEngine {
         meta.file_name = safe_name;
 
         let category_dir = if default_settings.auto_categorize {
-            PathBuf::from(&target_dir).join(super::types::get_category_subfolder(&meta.file_name))
+            target_dir.join(super::types::get_category_subfolder(&meta.file_name))
         } else {
-            PathBuf::from(&target_dir)
+            target_dir
         };
         let full_path = category_dir.join(&meta.file_name);
 
@@ -687,39 +707,48 @@ async fn run_download_task(
     }
     drop(chunk_tx); // Drop initial sender so rx can finish when workers exit
 
-    // Monitor progress and broadcast events every 500ms
+    // Monitor progress and broadcast events every 250ms (4 updates per second)
+    let mut tick_timer = tokio::time::interval(Duration::from_millis(250));
+    tick_timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
     let mut last_tick = Instant::now();
     let mut last_bytes = initial_downloaded;
+    let mut last_checkpoint = Instant::now();
+    let mut smoothed_speed: f64 = 0.0;
+    let mut last_seg_bytes: HashMap<usize, u64> = HashMap::new();
     let start_time = Instant::now();
 
     loop {
         tokio::select! {
-            maybe_chunk = chunk_rx.recv() => {
-                if let Some((seg_idx, bytes_written)) = maybe_chunk {
-                    controller.total_downloaded.fetch_add(bytes_written, Ordering::Relaxed);
-                    let mut segs = segment_states.write();
-                    if let Some(s) = segs.get_mut(seg_idx) {
-                        s.downloaded_bytes += bytes_written;
-                        if total_size.is_some() && s.downloaded_bytes >= (s.end - s.start + 1) {
-                            s.completed = true;
-                        }
-                    }
-                } else {
-                    // All segment senders closed
-                    break;
-                }
-            }
-            _ = tokio::time::sleep(Duration::from_millis(500)) => {
+            biased;
+
+            _ = tick_timer.tick() => {
                 // Periodic tick
                 let now = Instant::now();
                 let elapsed = now.duration_since(last_tick).as_secs_f64();
                 let current_bytes = controller.total_downloaded.load(Ordering::Relaxed);
 
-                let instant_speed = if elapsed > 0.0 {
-                    ((current_bytes.saturating_sub(last_bytes)) as f64 / elapsed) as u64
+                let raw_speed = if elapsed > 0.0 {
+                    (current_bytes.saturating_sub(last_bytes)) as f64 / elapsed
                 } else {
-                    0
+                    0.0
                 };
+
+                // Exponential Moving Average (EMA) for responsive and stable speed display
+                if smoothed_speed <= 0.0 {
+                    smoothed_speed = raw_speed;
+                } else if raw_speed == 0.0 {
+                    // Decay rapidly when no data arrives
+                    smoothed_speed = (smoothed_speed * 0.4).max(0.0);
+                    if smoothed_speed < 10.0 {
+                        smoothed_speed = 0.0;
+                    }
+                } else {
+                    // 75% current tick + 25% previous EMA
+                    smoothed_speed = smoothed_speed * 0.25 + raw_speed * 0.75;
+                }
+
+                let instant_speed = smoothed_speed.round() as u64;
 
                 let total_elapsed = now.duration_since(start_time).as_secs_f64();
                 let avg_speed = if total_elapsed > 0.0 {
@@ -741,7 +770,18 @@ async fn run_download_task(
                 last_tick = now;
                 last_bytes = current_bytes;
 
-                let segs_snapshot = segment_states.read().clone();
+                let mut segs_snapshot = segment_states.read().clone();
+                for seg in &mut segs_snapshot {
+                    let prev = last_seg_bytes.entry(seg.index).or_insert(seg.downloaded_bytes);
+                    let seg_bytes = seg.downloaded_bytes.saturating_sub(*prev);
+                    *prev = seg.downloaded_bytes;
+                    seg.speed = if elapsed > 0.0 {
+                        ((seg_bytes as f64) / elapsed) as u64
+                    } else {
+                        0
+                    };
+                }
+
                 {
                     let mut item = controller.item.write();
                     item.downloaded_bytes = current_bytes;
@@ -751,8 +791,11 @@ async fn run_download_task(
                     item.segments = segs_snapshot.clone();
                 }
 
-                // Checkpoint to SQLite
-                let _ = storage.save_segments_checkpoint(&id, &segs_snapshot, current_bytes);
+                // Checkpoint to SQLite every 2 seconds
+                if now.duration_since(last_checkpoint).as_secs() >= 2 {
+                    last_checkpoint = now;
+                    let _ = storage.save_segments_checkpoint(&id, &segs_snapshot, current_bytes);
+                }
 
                 let (is_p2p, peers_count, seeds_count, ratio) = {
                     let r = controller.item.read();
@@ -779,6 +822,22 @@ async fn run_download_task(
                     upload_speed: if is_p2p { Some(upload_speed) } else { None },
                     ratio: if is_p2p { Some(ratio) } else { None },
                 });
+            }
+
+            maybe_chunk = chunk_rx.recv() => {
+                if let Some((seg_idx, bytes_written)) = maybe_chunk {
+                    controller.total_downloaded.fetch_add(bytes_written, Ordering::Relaxed);
+                    let mut segs = segment_states.write();
+                    if let Some(s) = segs.get_mut(seg_idx) {
+                        s.downloaded_bytes += bytes_written;
+                        if total_size.is_some() && s.downloaded_bytes >= (s.end - s.start + 1) {
+                            s.completed = true;
+                        }
+                    }
+                } else {
+                    // All segment senders closed
+                    break;
+                }
             }
         }
 

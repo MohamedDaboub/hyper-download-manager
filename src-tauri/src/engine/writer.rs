@@ -24,7 +24,9 @@ impl PositionalFileWriter {
     /// and pre-allocates the logical size if known.
     pub fn open_or_create(path: &Path, expected_size: Option<u64>) -> io::Result<Self> {
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)?;
+            }
         }
 
         let file = OpenOptions::new()
