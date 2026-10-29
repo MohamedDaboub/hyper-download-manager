@@ -189,17 +189,17 @@ export const RoadmapPage: React.FC = () => {
     {
       version: 'v1.9',
       title: 'Fondations Réseau & Sécurité',
-      targetDate: 'T3 2027',
-      status: 'planned',
+      targetDate: 'Octobre 2026',
+      status: 'completed',
       description:
-        'Robustesse réseau maximale face aux cas réels : proxys, cookies de session, assainissement strict des fichiers et contrôle disque.',
-      icon: <Layers className="w-5 h-5 text-blue-400" />,
-      tags: ['Proxy SOCKS5/HTTP', 'Cookies Netscape', 'File d\'attente', 'Sanitizer Windows'],
+        'Robustesse réseau maximale face aux cas réels : proxys HTTP/SOCKS5, cookies Netscape, arrêt d\'urgence, assainissement strict et contrôle d\'espace disque.',
+      icon: <Layers className="w-5 h-5 text-emerald-400" />,
+      tags: ['Proxy SOCKS5/HTTP', 'Cookies Netscape', 'Arrêt d\'urgence', 'Contrôle Disque', 'Sanitizer Windows'],
       features: [
-        { name: 'Support des proxys HTTP / SOCKS5 et DNS-over-HTTPS', done: false, desc: 'Routage configurable par téléchargement ou globalement pour préserver l\'anonymat.' },
-        { name: 'Import de cookies Netscape (cookies.txt)', done: false, desc: 'Transmettre une session de navigateur authentifiée pour les sites protégés.' },
-        { name: 'File d\'attente avancée et priorités', done: false, desc: 'Ordonnancement fin des tâches, pause intelligente et limites par hôte.' },
-        { name: 'Assainissement strict des noms de fichiers & vérification disque', done: false, desc: 'Neutralisation des noms réservés Windows (CON, NUL, COM1) et contrôle d\'espace avant set_len.' },
+        { name: 'Support des proxys HTTP / SOCKS5 et testeur de latence', done: true, desc: 'Routage transparent configurable avec test de connectivité en direct depuis les paramètres.' },
+        { name: 'Import de cookies Netscape (cookies.txt)', done: true, desc: 'Authentification par session de navigateur injectée automatiquement par domaine.' },
+        { name: 'Boutons d\'urgence Arrêter tout & Annuler tout', done: true, desc: 'Arrêt instantané de tous les flux actifs et de la file d\'attente depuis la barre supérieure ou la liste.' },
+        { name: 'Contrôle d\'espace disque avant allocation & assainissement Windows', done: true, desc: 'Protection anti-saturation disque (GetDiskFreeSpaceExW) et neutralisation des erreurs Windows os error 123.' },
       ],
     },
     {

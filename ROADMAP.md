@@ -33,7 +33,7 @@ Ce document est à la fois **la roadmap** et **une fiche explicative** : pour ch
 | **v1.6** | ✅ | Hébergeurs « simples » : liens directs et API publiques | Octobre 2026 | Faible |
 | **v1.7** | ✅ | Hébergeurs à attente/captcha : 1fichier, Rapidgator, Turbobit… + comptes premium | Octobre 2026 | Faible |
 | **v1.8** | ✅ | Hébergeurs chiffrés et à jetons dynamiques : Mega, GoFile, WeTransfer, Cloud Mail.ru | Octobre 2026 | Faible |
-| **v1.9** | 📅 | Fondations réseau & sécurité : proxy, cookies, file avancée, noms de fichiers | T3 2027 | Faible |
+| **v1.9** | ✅ | Fondations réseau & sécurité : proxy, cookies, file avancée, noms de fichiers | Octobre 2026 | Faible |
 | **v1.10** | 📅 | Cœur découplé, API aria2 JSON-RPC, mises à jour signées | T3 2027 | Moyen |
 | **v1.11** | 📅 | WebUI distante, mode daemon, Docker, webhooks | T4 2027 | Moyen |
 | **v1.12** | 📅 | Extracteur d'archives sécurisé + scan antivirus local | T4 2027 | Moyen |
@@ -209,11 +209,12 @@ src-tauri/src/engine/resolvers/
 - [x] Gestion explicite des quotas de bande passante (`ResolveError::QuotaExceeded`).
 - [x] Détection visuelle et badges dynamiques dans le modal d'ajout de téléchargement.
 
-### 📅 v1.9 — Fondations réseau & sécurité (T3 2027)
-- [ ] Support des proxys HTTP / SOCKS5 et DNS-over-HTTPS.
-- [ ] Import de cookies Netscape (`cookies.txt`).
-- [ ] File d'attente avancée : priorités, limites de bande passante par téléchargement.
-- [ ] Assainissement strict des noms de fichiers (`sanitize_filename` étendu) et vérification d'espace disque avant allocation.
+### ✅ v1.9 — Fondations réseau & sécurité
+- [x] Support des proxys HTTP / HTTPS et SOCKS5 (avec testeur de latence et routage transparent des segments).
+- [x] Import de cookies d'authentification au format Netscape (`cookies.txt`) avec injection par domaine.
+- [x] Boutons d'urgence « Arrêter tout » et « Annuler tout » accessibles depuis le Topbar et la barre d'outils.
+- [x] Assainissement strict des noms de fichiers (`sanitize_filename` étendu) et vérification d'espace disque avant allocation (`get_available_disk_space`).
+- [x] Interface réactive avec en-tête et pied de page ancrés évitant tout dépassement d'écran sur les grands dossiers.
 
 ### 📅 v1.10 — Cœur découplé, API aria2, mises à jour signées (T3 2027)
 - [ ] Workspace Cargo séparé (`hdm-core`, `hdm-cli`, `hdm-daemon`, `src-tauri`).

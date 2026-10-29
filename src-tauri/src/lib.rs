@@ -86,6 +86,7 @@ pub fn run() {
             commands::parse_metalink_content,
             commands::test_debrid_account,
             commands::resolve_debrid_link,
+            commands::test_proxy_connection,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

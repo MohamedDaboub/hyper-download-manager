@@ -20,11 +20,14 @@ import {
   EyeOff,
   CheckCircle2,
   AlertCircle,
+  Network,
+  Globe,
+  Cookie,
 } from 'lucide-react';
 import { AppSettings } from '../../types/download';
 import { ExtensionSnippetModal } from './ExtensionSnippetModal';
 import { playDownloadCompleteChime } from '../../lib/audio';
-import { apiTestDebridAccount } from '../../lib/tauri';
+import { apiTestDebridAccount, apiTestProxyConnection } from '../../lib/tauri';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -55,6 +58,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [showNitroflareKey, setShowNitroflareKey] = useState(false);
   const [testingDebrid, setTestingDebrid] = useState(false);
   const [debridTestResult, setDebridTestResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [testingProxy, setTestingProxy] = useState(false);
+  const [proxyTestResult, setProxyTestResult] = useState<{ success: boolean; message: string } | null>(null);
+
+  const handleTestProxy = async () => {
+    if (!form.proxy_url || !form.proxy_url.trim()) {
+      setProxyTestResult({ success: false, message: 'Veuillez renseigner une URL de proxy (ex: socks5://127.0.0.1:9050)' });
+      return;
+    }
+    setTestingProxy(true);
+    setProxyTestResult(null);
+    try {
+      const latency = await apiTestProxyConnection(form.proxy_url);
+      setProxyTestResult({ success: true, message: `Connexion proxy réussie ! Latence : ${latency} ms` });
+    } catch (err: any) {
+      setProxyTestResult({ success: false, message: typeof err === 'string' ? err : err.message || 'Échec de connexion proxy' });
+    } finally {
+      setTestingProxy(false);
+    }
+  };
 
   const handleTestDebrid = async () => {
     const provider = form.debrid_provider || 'none';
@@ -733,7 +755,110 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
 
-            {/* Section 7: Privacy & Security Guarantee */}
+            {/* Section 7: Réseau, Proxy HTTP / SOCKS5 & Cookies Netscape (v1.9) */}
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="p-1.5 rounded-lg bg-cyan-950/60 border border-cyan-500/30 text-cyan-400">
+                    <Globe className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-bold text-slate-200">
+                      Fondations réseau : Proxy HTTP / SOCKS5 & Cookies
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Routage sécurisé des flux et authentification par cookies Netscape
+                    </p>
+                  </div>
+                </div>
+
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.proxy_enabled || false}
+                    onChange={(e) => setForm({ ...form, proxy_enabled: e.target.checked })}
+                    className="sr-only peer"
+                  />
+                  <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-500"></div>
+                </label>
+              </div>
+
+              {form.proxy_enabled && (
+                <div className="space-y-3 pt-2 border-t border-slate-800/80">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-300 mb-1">
+                      Adresse du serveur Proxy (HTTP, HTTPS ou SOCKS5)
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={form.proxy_url || ''}
+                        onChange={(e) => setForm({ ...form, proxy_url: e.target.value })}
+                        placeholder="socks5://127.0.0.1:9050 ou http://127.0.0.1:8080"
+                        className="flex-1 glass-input rounded-lg px-3 py-1.5 font-mono text-xs text-slate-200 placeholder-slate-600"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleTestProxy}
+                        disabled={testingProxy || !form.proxy_url}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold text-cyan-300 bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-500/30 transition-all disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shrink-0"
+                      >
+                        {testingProxy ? (
+                          <>
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            <span>Test...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Network className="w-3.5 h-3.5" />
+                            <span>Tester le proxy</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    {proxyTestResult && (
+                      <div
+                        className={`mt-2 p-2 rounded-lg text-xs flex items-center gap-2 ${
+                          proxyTestResult.success
+                            ? 'bg-emerald-950/50 border border-emerald-500/30 text-emerald-300'
+                            : 'bg-rose-950/50 border border-rose-500/30 text-rose-300'
+                        }`}
+                      >
+                        {proxyTestResult.success ? (
+                          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+                        ) : (
+                          <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                        )}
+                        <span>{proxyTestResult.message}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Netscape Cookies Import */}
+              <div className="pt-2 border-t border-slate-800/80">
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-medium text-slate-300 flex items-center gap-1.5">
+                    <Cookie className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Cookies d'authentification personnalisés (format Netscape cookies.txt)</span>
+                  </label>
+                </div>
+                <textarea
+                  rows={3}
+                  value={form.custom_cookies || ''}
+                  onChange={(e) => setForm({ ...form, custom_cookies: e.target.value })}
+                  placeholder={`# Collez ici vos cookies exportés au format cookies.txt\n.domaine.com\tTRUE\t/\tTRUE\t1793284788\tsession_id\tabc123`}
+                  className="w-full glass-input rounded-lg px-3 py-1.5 font-mono text-[11px] text-slate-200 placeholder-slate-600 custom-scrollbar resize-none"
+                />
+                <p className="text-[10px] text-slate-500 mt-1">
+                  Les requêtes vers les domaines correspondants incluront automatiquement ces cookies pour passer les accès privés.
+                </p>
+              </div>
+            </div>
+
+            {/* Section 8: Privacy & Security Guarantee */}
             <div className="p-3.5 rounded-xl bg-slate-900/50 border border-slate-800 space-y-1.5 text-[11px] text-slate-400">
               <div className="flex items-center gap-2 text-slate-200 font-semibold">
                 <Shield className="w-4 h-4 text-emerald-400" />

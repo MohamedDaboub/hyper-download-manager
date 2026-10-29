@@ -170,6 +170,9 @@ export interface AppSettings {
   turbobit_api_key?: string;
   nitroflare_user?: string;
   nitroflare_key?: string;
+  proxy_enabled?: boolean;
+  proxy_url?: string;
+  custom_cookies?: string;
 }
 
 export interface ServerPortStatus {

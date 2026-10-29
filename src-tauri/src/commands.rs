@@ -304,6 +304,11 @@ pub async fn parse_metalink_content(content: String) -> Result<crate::engine::Me
 }
 
 #[tauri::command]
+pub async fn test_proxy_connection(proxy_url: String) -> Result<u64, String> {
+    crate::engine::network::test_proxy_connection(&proxy_url).await
+}
+
+#[tauri::command]
 pub async fn test_debrid_account(provider: String, api_key: String) -> Result<String, String> {
     let clean_key = api_key.trim();
     if clean_key.is_empty() {

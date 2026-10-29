@@ -222,6 +222,14 @@ export async function apiResolveDebridLink(provider: string, apiKey: string, url
   return await invoke<string>('resolve_debrid_link', { provider, apiKey, url });
 }
 
+export async function apiTestProxyConnection(proxyUrl: string): Promise<number> {
+  if (!isTauriEnvironment()) {
+    await new Promise((r) => setTimeout(r, 400));
+    return 35; // mock 35ms latency
+  }
+  return await invoke<number>('test_proxy_connection', { proxyUrl });
+}
+
 export async function onDownloadProgress(
   callback: (event: DownloadProgressEvent) => void
 ): Promise<UnlistenFn> {

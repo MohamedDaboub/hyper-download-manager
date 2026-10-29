@@ -3,6 +3,7 @@ pub mod capture_server;
 pub mod hasher;
 pub mod hls;
 pub mod mirrors;
+pub mod network;
 pub mod resolvers;
 pub mod scheduler;
 pub mod segment;

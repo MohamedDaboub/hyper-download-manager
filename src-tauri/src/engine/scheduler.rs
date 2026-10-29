@@ -10,7 +10,7 @@ use reqwest::header::{RANGE, REFERER};
 use tokio::sync::{broadcast, mpsc};
 
 use super::analyzer::{
-    create_default_client, get_default_referer, sanitize_filename, validate_url,
+    get_default_referer, sanitize_filename, validate_url,
 };
 use super::hasher::{compute_file_sha256, is_valid_sha256_format};
 use super::segment::calculate_segments;
@@ -641,11 +641,25 @@ async fn run_download_task(
         }
     };
 
-    let client = match create_default_client(30) {
+    let client = match super::network::create_client_with_settings(30, Some(&settings.read())) {
         Ok(c) => c,
         Err(e) => {
             fail_download(&id, &controller, &storage, &event_tx, format!("Erreur client HTTP : {}", e));
             return;
+        }
+    };
+
+    let cookie_header = {
+        let s = settings.read();
+        if !s.custom_cookies.trim().is_empty() {
+            if let Ok(parsed_u) = url::Url::parse(&url) {
+                let parsed_cookies = super::network::parse_netscape_cookies(&s.custom_cookies);
+                super::network::get_cookie_header_for_url(&parsed_cookies, &parsed_u)
+            } else {
+                None
+            }
+        } else {
+            None
         }
     };
 
@@ -696,6 +710,8 @@ async fn run_download_task(
         let is_range_supported = resumable && total_size.is_some();
         let stream_limit = speed_limit_per_stream;
 
+        let cookie_c = cookie_header.clone();
+
         let handle = tokio::spawn(async move {
             if is_magnet {
                 p2p_magnet_worker(
@@ -723,6 +739,7 @@ async fn run_download_task(
                     pause_c,
                     is_range_supported,
                     stream_limit,
+                    cookie_c,
                 ).await
             }
         });
@@ -1014,6 +1031,7 @@ async fn download_segment_worker(
     pause_flag: Arc<AtomicBool>,
     range_supported: bool,
     speed_limit_per_stream: u64,
+    cookie_header: Option<String>,
 ) -> Result<(), String> {
     let mut attempts = 0;
     let max_attempts = 5;
@@ -1030,6 +1048,11 @@ async fn download_segment_worker(
         let mut req = client.get(&url);
         if let Some(ref_val) = get_default_referer(&url) {
             req = req.header(REFERER, ref_val);
+        }
+        if let Some(ref c) = cookie_header {
+            if let Ok(hv) = reqwest::header::HeaderValue::from_str(c) {
+                req = req.header(reqwest::header::COOKIE, hv);
+            }
         }
         if range_supported {
             req = req.header(RANGE, format!("bytes={}-{}", current_offset, seg_end));

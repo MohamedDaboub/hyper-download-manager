@@ -187,6 +187,12 @@ pub struct AppSettings {
     pub nitroflare_user: String,
     #[serde(default)]
     pub nitroflare_key: String,
+    #[serde(default)]
+    pub proxy_enabled: bool,
+    #[serde(default)]
+    pub proxy_url: String,
+    #[serde(default)]
+    pub custom_cookies: String,
 }
 
 fn default_debrid_provider() -> String {
@@ -238,6 +244,9 @@ impl Default for AppSettings {
             turbobit_api_key: String::new(),
             nitroflare_user: String::new(),
             nitroflare_key: String::new(),
+            proxy_enabled: false,
+            proxy_url: String::new(),
+            custom_cookies: String::new(),
         }
     }
 }
