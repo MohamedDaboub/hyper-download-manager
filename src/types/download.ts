@@ -124,6 +124,11 @@ export interface DownloadItem {
   ratio?: number;
   mirrors?: string[] | null;
   resolved_by?: string | null;
+  antivirus_status?: AntivirusStatusType | null;
+  is_archive?: boolean;
+  archive_format?: string | null;
+  is_multi_part?: boolean;
+  archive_extracted?: boolean;
 }
 
 export interface DownloadProgressEvent {
@@ -144,6 +149,10 @@ export interface DownloadProgressEvent {
   upload_speed?: number | null;
   ratio?: number | null;
   resolved_by?: string | null;
+  antivirus_status?: AntivirusStatusType | null;
+  is_archive?: boolean;
+  archive_format?: string | null;
+  archive_extracted?: boolean;
 }
 
 export interface AppSettings {
@@ -178,6 +187,8 @@ export interface AppSettings {
   webhook_type?: 'discord' | 'telegram' | 'ntfy' | 'custom';
   webhook_on_complete?: boolean;
   webhook_on_error?: boolean;
+  antivirus_scan_enabled?: boolean;
+  auto_extract_archives?: boolean;
 }
 
 export interface ServerPortStatus {
@@ -206,4 +217,48 @@ export interface UpdateCheckResult {
   signature_verified: boolean;
   release?: SignedReleaseManifest | null;
   message: string;
+}
+
+export type AntivirusStatusType =
+  | 'Pending'
+  | 'Scanning'
+  | { Clean: { scanner: string; scanned_at: string } }
+  | { Infected: { scanner: string; threat_name: string; scanned_at: string } }
+  | { Error: { message: string } }
+  | 'NotConfigured';
+
+export interface AntivirusScanResult {
+  is_clean: boolean;
+  scanner_name: string;
+  threat_name?: string | null;
+  message: string;
+  duration_ms: number;
+}
+
+export interface ExtractionResult {
+  success: boolean;
+  extracted_files_count: number;
+  total_uncompressed_bytes: number;
+  destination_dir: string;
+  message: string;
+}
+
+export interface ArchiveInspection {
+  format: string;
+  format_name: string;
+  is_archive: boolean;
+  is_multi_part: boolean;
+  part_index?: number | null;
+  total_parts?: number | null;
+  all_parts_present: boolean;
+  found_parts: string[];
+  missing_parts: string[];
+}
+
+export interface SecurityToolsStatus {
+  antivirus?: { name: string; path: string; version?: string } | null;
+  archive_tool?: { name: string; exe_path: string } | null;
+  native_formats: string[];
+  zip_slip_protection: boolean;
+  zip_bomb_protection: boolean;
 }

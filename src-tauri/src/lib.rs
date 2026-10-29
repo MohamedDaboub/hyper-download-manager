@@ -89,6 +89,10 @@ pub fn run() {
             commands::test_proxy_connection,
             commands::check_app_update,
             commands::test_webhook,
+            commands::scan_file_antivirus,
+            commands::extract_archive,
+            commands::inspect_archive_file,
+            commands::get_security_tools_status,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

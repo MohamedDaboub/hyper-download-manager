@@ -342,3 +342,51 @@ pub async fn resolve_debrid_link(provider: String, api_key: String, url: String)
 pub async fn test_webhook(webhook_url: String, webhook_type: String) -> Result<String, String> {
     crate::engine::webhook::test_webhook(&webhook_url, &webhook_type).await
 }
+
+#[tauri::command]
+pub async fn scan_file_antivirus(
+    state: State<'_, AppState>,
+    download_id: String,
+) -> Result<crate::engine::antivirus::AntivirusScanResult, String> {
+    let item = state.engine.get_download(&download_id)
+        .ok_or_else(|| format!("Téléchargement introuvable : {}", download_id))?;
+    let path = std::path::PathBuf::from(&item.dest_path);
+    crate::engine::antivirus::scan_downloaded_file(&path).await
+}
+
+#[tauri::command]
+pub async fn extract_archive(
+    state: State<'_, AppState>,
+    download_id: String,
+    dest_dir: Option<String>,
+) -> Result<crate::engine::extractor::ExtractionResult, String> {
+    let item = state.engine.get_download(&download_id)
+        .ok_or_else(|| format!("Téléchargement introuvable : {}", download_id))?;
+    let path = std::path::PathBuf::from(&item.dest_path);
+    let custom_dest = dest_dir.map(std::path::PathBuf::from);
+    crate::engine::extractor::extract_archive_safe(&path, custom_dest.as_deref()).await
+}
+
+#[tauri::command]
+pub async fn inspect_archive_file(
+    state: State<'_, AppState>,
+    download_id: String,
+) -> Result<crate::engine::extractor::ArchiveInspection, String> {
+    let item = state.engine.get_download(&download_id)
+        .ok_or_else(|| format!("Téléchargement introuvable : {}", download_id))?;
+    let path = std::path::PathBuf::from(&item.dest_path);
+    Ok(crate::engine::extractor::inspect_archive(&path))
+}
+
+#[tauri::command]
+pub async fn get_security_tools_status() -> Result<serde_json::Value, String> {
+    let av_scanner = crate::engine::antivirus::detect_available_scanner();
+    let arch_tool = crate::engine::extractor::detect_archive_utility();
+    Ok(serde_json::json!({
+        "antivirus": av_scanner,
+        "archive_tool": arch_tool,
+        "native_formats": ["zip", "tar.gz", "tar"],
+        "zip_slip_protection": true,
+        "zip_bomb_protection": true
+    }))
+}

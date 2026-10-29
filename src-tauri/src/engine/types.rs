@@ -125,6 +125,16 @@ pub struct DownloadItem {
     pub mirrors: Option<Vec<String>>,
     #[serde(default)]
     pub resolved_by: Option<String>,
+    #[serde(default)]
+    pub antivirus_status: Option<super::antivirus::AntivirusStatus>,
+    #[serde(default)]
+    pub is_archive: bool,
+    #[serde(default)]
+    pub archive_format: Option<String>,
+    #[serde(default)]
+    pub is_multi_part: bool,
+    #[serde(default)]
+    pub archive_extracted: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -150,6 +160,41 @@ pub struct DownloadProgressEvent {
     pub upload_speed: Option<u64>,
     #[serde(default)]
     pub ratio: Option<f32>,
+    #[serde(default)]
+    pub antivirus_status: Option<super::antivirus::AntivirusStatus>,
+    #[serde(default)]
+    pub is_archive: bool,
+    #[serde(default)]
+    pub archive_format: Option<String>,
+    #[serde(default)]
+    pub archive_extracted: bool,
+}
+
+impl DownloadProgressEvent {
+    pub fn from_item(item: &DownloadItem, speed: u64, eta_seconds: Option<u64>) -> Self {
+        Self {
+            id: item.id.clone(),
+            downloaded_bytes: item.downloaded_bytes,
+            total_size: item.total_size,
+            speed,
+            avg_speed: item.avg_speed,
+            eta_seconds,
+            status: item.status.clone(),
+            segments: item.segments.clone(),
+            sha256_status: item.sha256_status.clone(),
+            computed_sha256: item.computed_sha256.clone(),
+            error_message: item.error_message.clone(),
+            is_p2p: item.is_p2p,
+            peers_count: if item.is_p2p { Some(item.peers_count) } else { None },
+            seeds_count: if item.is_p2p { Some(item.seeds_count) } else { None },
+            upload_speed: if item.is_p2p { Some(item.upload_speed) } else { None },
+            ratio: if item.is_p2p { Some(item.ratio) } else { None },
+            antivirus_status: item.antivirus_status.clone(),
+            is_archive: item.is_archive,
+            archive_format: item.archive_format.clone(),
+            archive_extracted: item.archive_extracted,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -203,6 +248,10 @@ pub struct AppSettings {
     pub webhook_on_complete: bool,
     #[serde(default)]
     pub webhook_on_error: bool,
+    #[serde(default = "default_true")]
+    pub antivirus_scan_enabled: bool,
+    #[serde(default)]
+    pub auto_extract_archives: bool,
 }
 
 fn default_webhook_type() -> String {
@@ -266,6 +315,8 @@ impl Default for AppSettings {
             webhook_type: "discord".to_string(),
             webhook_on_complete: true,
             webhook_on_error: false,
+            antivirus_scan_enabled: true,
+            auto_extract_archives: false,
         }
     }
 }

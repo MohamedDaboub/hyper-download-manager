@@ -271,11 +271,14 @@ impl Storage {
                 _ => Sha256Status::None,
             };
 
+            let dest_path_str: String = row.get(3)?;
+            let inspection = super::extractor::inspect_archive(std::path::Path::new(&dest_path_str));
+
             Ok(DownloadItem {
                 id: row.get(0)?,
                 url: row.get(1)?,
                 file_name: row.get(2)?,
-                dest_path: row.get(3)?,
+                dest_path: dest_path_str,
                 total_size: total_size.map(|s| s as u64),
                 downloaded_bytes: row.get::<_, i64>(5)? as u64,
                 status,
@@ -303,6 +306,11 @@ impl Storage {
                 ratio: 0.0,
                 mirrors,
                 resolved_by,
+                antivirus_status: Some(crate::engine::antivirus::AntivirusStatus::Pending),
+                is_archive: inspection.is_archive,
+                archive_format: if inspection.is_archive { Some(inspection.format_name) } else { None },
+                is_multi_part: inspection.is_multi_part,
+                archive_extracted: false,
             })
         })?;
 
@@ -433,6 +441,11 @@ mod tests {
             ratio: 0.0,
             mirrors: None,
             resolved_by: None,
+            antivirus_status: Some(crate::engine::antivirus::AntivirusStatus::Pending),
+            is_archive: true,
+            archive_format: Some("Archive ZIP".to_string()),
+            is_multi_part: false,
+            archive_extracted: false,
         };
 
         storage.save_download(&item).unwrap();

@@ -22,8 +22,14 @@ import {
   RotateCcw,
   Zap,
   Link2,
+  PackageOpen,
+  CheckCircle2,
+  AlertTriangle,
+  Loader2,
+  Shield,
 } from 'lucide-react';
-import { DownloadItem } from '../../types/download';
+import { AntivirusScanResult, DownloadItem, ExtractionResult } from '../../types/download';
+import { apiExtractArchive, apiScanFileAntivirus } from '../../lib/tauri';
 import {
   formatBytes,
   formatDuration,
@@ -62,6 +68,38 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
 }) => {
   const [showSegments, setShowSegments] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [extracting, setExtracting] = useState(false);
+  const [extractResult, setExtractResult] = useState<ExtractionResult | null>(null);
+  const [extractError, setExtractError] = useState<string | null>(null);
+  const [scanningAv, setScanningAv] = useState(false);
+  const [avResult, setAvResult] = useState<AntivirusScanResult | null>(null);
+  const [avError, setAvError] = useState<string | null>(null);
+
+  const handleExtractArchive = async () => {
+    setExtracting(true);
+    setExtractError(null);
+    try {
+      const res = await apiExtractArchive(item.id);
+      setExtractResult(res);
+    } catch (err: any) {
+      setExtractError(typeof err === 'string' ? err : err.message || "Erreur d'extraction de l'archive");
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const handleScanAntivirus = async () => {
+    setScanningAv(true);
+    setAvError(null);
+    try {
+      const res = await apiScanFileAntivirus(item.id);
+      setAvResult(res);
+    } catch (err: any) {
+      setAvError(typeof err === 'string' ? err : err.message || "Erreur d'analyse antivirus");
+    } finally {
+      setScanningAv(false);
+    }
+  };
 
   const isDownloading = item.status === 'downloading';
   const isPaused = item.status === 'paused' || item.status === 'idle';
@@ -341,6 +379,108 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
               <span>Réessayer</span>
             </button>
           </div>
+        </div>
+      )}
+
+      {/* v1.12 Post-Download Security & Archive Extraction Banner */}
+      {isCompleted && (
+        <div className="mt-2.5 p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Antivirus Status / Action */}
+            <div className="flex items-center gap-2">
+              {avResult ? (
+                avResult.is_clean ? (
+                  <span className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Sain (Windows Defender • {avResult.duration_ms} ms)</span>
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-rose-950/60 text-rose-300 border border-rose-500/40 text-[11px] font-bold">
+                    <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
+                    <span>{avResult.threat_name || 'Menace détectée'}</span>
+                  </span>
+                )
+              ) : item.antivirus_status === 'Scanning' || scanningAv ? (
+                <span className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-cyan-950/60 text-cyan-300 border border-cyan-500/30 text-[11px]">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-400" />
+                  <span>Analyse Windows Defender en cours...</span>
+                </span>
+              ) : typeof item.antivirus_status === 'object' && item.antivirus_status && 'Clean' in item.antivirus_status ? (
+                <span className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Sain (Windows Defender)</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleScanAntivirus}
+                  disabled={scanningAv}
+                  title="Scanner immédiatement le fichier téléchargé avec Windows Defender local"
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition-colors cursor-pointer"
+                >
+                  <Shield className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Scanner Windows Defender</span>
+                </button>
+              )}
+            </div>
+
+            {/* Archive Extraction Action */}
+            {(item.is_archive || extractResult || item.archive_format || item.file_name.match(/\.(zip|rar|7z|tar\.gz|tgz|tar|iso)$/i)) && (
+              <div className="flex items-center gap-2">
+                {extractResult?.success || item.archive_extracted ? (
+                  <div className="flex items-center gap-2">
+                    <span className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-cyan-950/60 text-cyan-300 border border-cyan-500/30 text-[11px] font-semibold">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />
+                      <span>Archive extraite ({extractResult?.extracted_files_count || 'OK'} fichiers)</span>
+                    </span>
+                    {extractResult?.destination_dir && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenFolder(extractResult.destination_dir)}
+                        className="flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-cyan-300 border border-slate-700 transition-colors cursor-pointer"
+                      >
+                        <FolderOpen className="w-3 h-3" />
+                        <span>Voir dossier</span>
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleExtractArchive}
+                    disabled={extracting}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-950/60 hover:bg-purple-900/60 text-purple-200 border border-purple-500/40 text-[11px] font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    {extracting ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-400" />
+                        <span>Décompression sécurisée...</span>
+                      </>
+                    ) : (
+                      <>
+                        <PackageOpen className="w-3.5 h-3.5 text-purple-400" />
+                        <span>Extraire l'archive ({item.archive_format || 'Auto'})</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {extractError && (
+            <div className="p-2 rounded-lg bg-rose-950/60 border border-rose-500/30 text-rose-300 text-[11px] flex items-center gap-2">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-400" />
+              <span>{extractError}</span>
+            </div>
+          )}
+
+          {avError && (
+            <div className="p-2 rounded-lg bg-rose-950/60 border border-rose-500/30 text-rose-300 text-[11px] flex items-center gap-2">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-400" />
+              <span>{avError}</span>
+            </div>
+          )}
         </div>
       )}
 

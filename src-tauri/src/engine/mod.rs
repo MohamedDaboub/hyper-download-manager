@@ -1,6 +1,8 @@
 pub mod analyzer;
+pub mod antivirus;
 pub mod aria2_rpc;
 pub mod capture_server;
+pub mod extractor;
 pub mod hasher;
 pub mod hls;
 pub mod mirrors;

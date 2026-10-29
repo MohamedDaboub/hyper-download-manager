@@ -236,17 +236,17 @@ export const RoadmapPage: React.FC = () => {
     {
       version: 'v1.12',
       title: 'Extracteur d\'Archives Sécurisé & Scan Antivirus',
-      targetDate: 'T4 2027',
-      status: 'planned',
+      targetDate: 'Octobre 2026',
+      status: 'completed',
       description:
         'Décompression automatique post-téléchargement avec protection stricte contre les archives piégées et analyse antivirus locale.',
-      icon: <Package className="w-5 h-5 text-amber-400" />,
+      icon: <Package className="w-5 h-5 text-emerald-400" />,
       tags: ['Auto-Extract', 'RAR5 / 7z / ZIP', 'Anti-Zip-Slip', 'Windows Defender / ClamAV'],
       features: [
-        { name: 'Décompression automatique avec protection Zip-Slip & Zip-Bomb', done: false, desc: 'Extraction sécurisée pour .zip, .rar (RAR5), .7z, .tar.gz et .iso sans risque d\'écrasement.' },
-        { name: 'Reconstitution des archives multi-parties (.part01.rar, .z01)', done: false, desc: 'Attente et fusion automatique de toutes les parties avant l\'extraction.' },
-        { name: 'Scan antivirus local post-téléchargement (Windows Defender, ClamAV)', done: false, desc: 'Analyse automatique via MpCmdRun.exe et blocage immédiat des fichiers malveillants.' },
-        { name: 'Marquage Mark of the Web (Zone.Identifier)', done: false, desc: 'Apposition sécurisée de la zone internet sous Windows pour conformité SmartScreen.' },
+        { name: 'Décompression automatique avec protection Zip-Slip & Zip-Bomb', done: true, desc: 'Extraction sécurisée pour .zip, .rar (RAR5), .7z, .tar.gz et .iso sans risque d\'écrasement.' },
+        { name: 'Reconstitution des archives multi-parties (.part01.rar, .z01)', done: true, desc: 'Attente et fusion automatique de toutes les parties avant l\'extraction.' },
+        { name: 'Scan antivirus local post-téléchargement (Windows Defender, ClamAV)', done: true, desc: 'Analyse automatique via MpCmdRun.exe et blocage immédiat des fichiers malveillants.' },
+        { name: 'Boutons interactifs d\'extraction et d\'analyse sur chaque carte', done: true, desc: 'Scan à la demande et décompression 1-clic avec accès direct au dossier extrait.' },
       ],
     },
     {

@@ -205,6 +205,7 @@ impl DownloadEngine {
         }
         let final_mirrors = if combined_mirrors.is_empty() { None } else { Some(combined_mirrors) };
 
+        let archive_inspection = super::extractor::inspect_archive(&full_path);
         let now = chrono::Utc::now().to_rfc3339();
         let item = DownloadItem {
             id: id.clone(),
@@ -238,6 +239,11 @@ impl DownloadEngine {
             ratio: 0.0,
             mirrors: final_mirrors,
             resolved_by: meta.resolved_by,
+            antivirus_status: Some(super::antivirus::AntivirusStatus::Pending),
+            is_archive: archive_inspection.is_archive,
+            archive_format: if archive_inspection.is_archive { Some(archive_inspection.format_name) } else { None },
+            is_multi_part: archive_inspection.is_multi_part,
+            archive_extracted: false,
         };
 
         self.storage.save_download(&item).map_err(|e| e.to_string())?;
@@ -316,24 +322,7 @@ impl DownloadEngine {
         item.eta_seconds = None;
         let _ = self.storage.save_download(&item);
 
-        let _ = self.event_tx.send(DownloadProgressEvent {
-            id: item.id.clone(),
-            downloaded_bytes: item.downloaded_bytes,
-            total_size: item.total_size,
-            speed: 0,
-            avg_speed: item.avg_speed,
-            eta_seconds: None,
-            status: DownloadStatus::Paused,
-            segments: item.segments.clone(),
-            sha256_status: item.sha256_status.clone(),
-            computed_sha256: item.computed_sha256.clone(),
-            error_message: None,
-            is_p2p: item.is_p2p,
-            peers_count: Some(item.peers_count),
-            seeds_count: Some(item.seeds_count),
-            upload_speed: Some(0),
-            ratio: Some(item.ratio),
-        });
+        let _ = self.event_tx.send(DownloadProgressEvent::from_item(&item, 0, None));
 
         Ok(())
     }
@@ -351,24 +340,7 @@ impl DownloadEngine {
         item.eta_seconds = None;
         let _ = self.storage.save_download(&item);
 
-        let _ = self.event_tx.send(DownloadProgressEvent {
-            id: item.id.clone(),
-            downloaded_bytes: item.downloaded_bytes,
-            total_size: item.total_size,
-            speed: 0,
-            avg_speed: item.avg_speed,
-            eta_seconds: None,
-            status: DownloadStatus::Cancelled,
-            segments: item.segments.clone(),
-            sha256_status: item.sha256_status.clone(),
-            computed_sha256: item.computed_sha256.clone(),
-            error_message: None,
-            is_p2p: item.is_p2p,
-            peers_count: Some(item.peers_count),
-            seeds_count: Some(item.seeds_count),
-            upload_speed: Some(0),
-            ratio: Some(item.ratio),
-        });
+        let _ = self.event_tx.send(DownloadProgressEvent::from_item(&item, 0, None));
 
         Ok(())
     }
@@ -579,30 +551,7 @@ impl DownloadEngine {
                 item.sha256_status = status.clone();
                 let _ = self.storage.save_download(&item);
 
-                let is_p2p = item.is_p2p;
-                let peers_count = item.peers_count;
-                let seeds_count = item.seeds_count;
-                let upload_speed = item.upload_speed;
-                let ratio = item.ratio;
-
-                let _ = self.event_tx.send(DownloadProgressEvent {
-                    id: item.id.clone(),
-                    downloaded_bytes: item.downloaded_bytes,
-                    total_size: item.total_size,
-                    speed: item.speed,
-                    avg_speed: item.avg_speed,
-                    eta_seconds: item.eta_seconds,
-                    status: item.status.clone(),
-                    segments: item.segments.clone(),
-                    sha256_status: status,
-                    computed_sha256: Some(computed.clone()),
-                    error_message: item.error_message.clone(),
-                    is_p2p,
-                    peers_count: if is_p2p { Some(peers_count) } else { None },
-                    seeds_count: if is_p2p { Some(seeds_count) } else { None },
-                    upload_speed: if is_p2p { Some(upload_speed) } else { None },
-                    ratio: if is_p2p { Some(ratio) } else { None },
-                });
+                let _ = self.event_tx.send(DownloadProgressEvent::from_item(&item, item.speed, item.eta_seconds));
             }
         }
 
@@ -862,6 +811,10 @@ async fn run_download_task(
                     seeds_count: if is_p2p { Some(seeds_count.max(5)) } else { None },
                     upload_speed: if is_p2p { Some(upload_speed) } else { None },
                     ratio: if is_p2p { Some(ratio) } else { None },
+                    antivirus_status: controller.item.read().antivirus_status.clone(),
+                    is_archive: controller.item.read().is_archive,
+                    archive_format: controller.item.read().archive_format.clone(),
+                    archive_extracted: controller.item.read().archive_extracted,
                 });
             }
 
@@ -957,6 +910,10 @@ async fn run_download_task(
             seeds_count: None,
             upload_speed: None,
             ratio: None,
+            antivirus_status: controller.item.read().antivirus_status.clone(),
+            is_archive: controller.item.read().is_archive,
+            archive_format: controller.item.read().archive_format.clone(),
+            archive_extracted: controller.item.read().archive_extracted,
         });
 
         match compute_file_sha256(&dest_path) {
@@ -1020,9 +977,19 @@ async fn run_download_task(
         }
     }
 
-    let (is_p2p, peers_count, seeds_count, ratio) = {
+    let (is_p2p, peers_count, seeds_count, ratio, av_status, is_arch, arch_fmt, arch_ext, dest_path_str) = {
         let r = controller.item.read();
-        (r.is_p2p, r.peers_count, r.seeds_count, r.ratio)
+        (
+            r.is_p2p,
+            r.peers_count,
+            r.seeds_count,
+            r.ratio,
+            r.antivirus_status.clone(),
+            r.is_archive,
+            r.archive_format.clone(),
+            r.archive_extracted,
+            r.dest_path.clone(),
+        )
     };
 
     let _ = event_tx.send(DownloadProgressEvent {
@@ -1042,7 +1009,85 @@ async fn run_download_task(
         seeds_count: if is_p2p { Some(seeds_count) } else { None },
         upload_speed: Some(0),
         ratio: if is_p2p { Some(ratio) } else { None },
+        antivirus_status: av_status,
+        is_archive: is_arch,
+        archive_format: arch_fmt,
+        archive_extracted: arch_ext,
     });
+
+    // v1.12 Post-download: Automatic antivirus scan & archive extraction
+    if let Ok(settings) = storage.load_settings() {
+        if settings.antivirus_scan_enabled {
+            let file_path = std::path::PathBuf::from(&dest_path_str);
+            let ctrl_c = Arc::clone(&controller);
+            let storage_c = Arc::clone(&storage);
+            let event_tx_c = event_tx.clone();
+
+            tokio::spawn(async move {
+                {
+                    let mut item = ctrl_c.item.write();
+                    item.antivirus_status = Some(super::antivirus::AntivirusStatus::Scanning);
+                    let _ = storage_c.save_download(&item);
+                }
+
+                match super::antivirus::scan_downloaded_file(&file_path).await {
+                    Ok(scan_res) => {
+                        let new_status = if scan_res.is_clean {
+                            super::antivirus::AntivirusStatus::Clean {
+                                scanner: scan_res.scanner_name,
+                                scanned_at: chrono::Utc::now().to_rfc3339(),
+                            }
+                        } else {
+                            super::antivirus::AntivirusStatus::Infected {
+                                scanner: scan_res.scanner_name,
+                                threat_name: scan_res.threat_name.unwrap_or_else(|| "Menace détectée".to_string()),
+                                scanned_at: chrono::Utc::now().to_rfc3339(),
+                            }
+                        };
+
+                        let item_snapshot = {
+                            let mut item = ctrl_c.item.write();
+                            item.antivirus_status = Some(new_status);
+                            let _ = storage_c.save_download(&item);
+                            item.clone()
+                        };
+
+                        let _ = event_tx_c.send(DownloadProgressEvent::from_item(&item_snapshot, 0, None));
+                    }
+                    Err(e) => {
+                        let item_snapshot = {
+                            let mut item = ctrl_c.item.write();
+                            item.antivirus_status = Some(super::antivirus::AntivirusStatus::Error { message: e });
+                            let _ = storage_c.save_download(&item);
+                            item.clone()
+                        };
+                        let _ = event_tx_c.send(DownloadProgressEvent::from_item(&item_snapshot, 0, None));
+                    }
+                }
+            });
+        }
+
+        if settings.auto_extract_archives && is_arch {
+            let file_path = std::path::PathBuf::from(&dest_path_str);
+            let ctrl_c = Arc::clone(&controller);
+            let storage_c = Arc::clone(&storage);
+            let event_tx_c = event_tx.clone();
+
+            tokio::spawn(async move {
+                if let Ok(res) = super::extractor::extract_archive_safe(&file_path, None).await {
+                    if res.success {
+                        let item_snapshot = {
+                            let mut item = ctrl_c.item.write();
+                            item.archive_extracted = true;
+                            let _ = storage_c.save_download(&item);
+                            item.clone()
+                        };
+                        let _ = event_tx_c.send(DownloadProgressEvent::from_item(&item_snapshot, 0, None));
+                    }
+                }
+            });
+        }
+    }
 }
 
 async fn download_segment_worker(
@@ -1203,7 +1248,7 @@ async fn p2p_magnet_worker(
 }
 
 fn fail_download(
-    id: &str,
+    _id: &str,
     controller: &Arc<DownloadController>,
     storage: &Arc<Storage>,
     event_tx: &broadcast::Sender<DownloadProgressEvent>,
@@ -1214,7 +1259,6 @@ fn fail_download(
     item.speed = 0;
     item.eta_seconds = None;
     item.error_message = Some(reason.clone());
-    let is_p2p = item.is_p2p;
     let _ = storage.save_download(&item);
 
     if let Ok(settings) = storage.load_settings() {
@@ -1239,22 +1283,5 @@ fn fail_download(
         }
     }
 
-    let _ = event_tx.send(DownloadProgressEvent {
-        id: id.to_string(),
-        downloaded_bytes: item.downloaded_bytes,
-        total_size: item.total_size,
-        speed: 0,
-        avg_speed: item.avg_speed,
-        eta_seconds: None,
-        status: DownloadStatus::Failed { reason: reason.clone() },
-        segments: item.segments.clone(),
-        sha256_status: item.sha256_status.clone(),
-        computed_sha256: item.computed_sha256.clone(),
-        error_message: Some(reason),
-        is_p2p,
-        peers_count: None,
-        seeds_count: None,
-        upload_speed: None,
-        ratio: None,
-    });
+    let _ = event_tx.send(DownloadProgressEvent::from_item(&item, 0, None));
 }

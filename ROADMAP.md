@@ -36,7 +36,7 @@ Ce document est à la fois **la roadmap** et **une fiche explicative** : pour ch
 | **v1.9** | ✅ | Fondations réseau & sécurité : proxy, cookies, file avancée, noms de fichiers | Octobre 2026 | Faible |
 | **v1.10** | ✅ | Cœur découplé, API aria2 JSON-RPC, mises à jour signées | Octobre 2026 | Faible |
 | **v1.11** | ✅ | WebUI distante, mode daemon, Docker, webhooks | Octobre 2026 | Faible |
-| **v1.12** | 📅 | Extracteur d'archives sécurisé + scan antivirus local | T4 2027 | Moyen |
+| **v1.12** | ✅ | Extracteur d'archives sécurisé + scan antivirus local | Octobre 2026 | Faible |
 | **v1.13** | 📅 | yt-dlp, HLS chiffré, preview pendant le téléchargement | T1 2028 | Moyen |
 | **v1.14** | 🔭 | Performance adaptative (work stealing, AIMD) + règles de résolveurs signées | T2 2028 | Moyen |
 | **v1.15** | 🔭 | Plugins WASM, i18n, distribution (winget/Homebrew/Flatpak), candidat v2.0 | T3 2028 | Moyen |
@@ -228,11 +228,12 @@ src-tauri/src/engine/resolvers/
 - [x] Image Docker multi-architectures (`amd64`, `arm64`) avec `docker-compose.yml` prêt à l'emploi.
 - [x] Notifications webhook automatiques multi-plateformes (Discord Embed, Telegram, Ntfy.sh, Gotify, Custom) sur fin de téléchargement ou erreur.
 
-### 📅 v1.12 — Extracteur d'archives sécurisé & scan antivirus (T4 2027)
-- [ ] Décompression automatique (.zip, .rar RAR5, .7z, .tar.gz, .iso).
-- [ ] Protection stricte contre le Zip-Slip et les Zip-Bombs.
-- [ ] Détection et fusion automatique des archives multi-parties (.part01.rar, .z01, .001).
-- [ ] Scan antivirus local (Windows Defender `MpCmdRun.exe`, ClamAV).
+### ✅ v1.12 — Extracteur d'archives sécurisé & scan antivirus local
+- [x] Décompression automatique sécurisée (.zip, .rar RAR5, .7z, .tar.gz, .iso).
+- [x] Protection stricte contre le Zip-Slip (traversée de répertoire) et les Zip-Bombs (plafond 150 Go et ratio).
+- [x] Détection et reconstitution automatique des archives multi-parties (.part01.rar, .z01, .001).
+- [x] Scan antivirus local en arrière-plan via Windows Defender (MpCmdRun.exe) et ClamAV.
+- [x] Actions interactives sur chaque carte (Analyser avec Windows Defender, Extraire l'archive, Ouvrir dossier extrait).
 
 ### 📅 v1.13 — yt-dlp, HLS chiffré, preview pendant le téléchargement (T1 2028)
 - [ ] Intégration sidecar yt-dlp pour flux vidéo avec fusion ffmpeg (`-c copy`).

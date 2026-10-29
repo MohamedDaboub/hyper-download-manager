@@ -1,6 +1,19 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
-import { AppSettings, DownloadItem, DownloadProgressEvent, MetalinkMetadata, ResourceMetadata, ServerPortStatus, TorrentMetadata, UpdateCheckResult } from '../types/download';
+import {
+  AntivirusScanResult,
+  AppSettings,
+  ArchiveInspection,
+  DownloadItem,
+  DownloadProgressEvent,
+  ExtractionResult,
+  MetalinkMetadata,
+  ResourceMetadata,
+  SecurityToolsStatus,
+  ServerPortStatus,
+  TorrentMetadata,
+  UpdateCheckResult,
+} from '../types/download';
 
 export const isTauriEnvironment = (): boolean => {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -250,6 +263,64 @@ export async function apiTestWebhook(webhookUrl: string, webhookType: string): P
     return "Simulation navigateur : Webhook de test envoyé avec succès !";
   }
   return await invoke<string>('test_webhook', { webhookUrl, webhookType });
+}
+
+export async function apiScanFileAntivirus(downloadId: string): Promise<AntivirusScanResult> {
+  if (!isTauriEnvironment()) {
+    await new Promise((r) => setTimeout(r, 800));
+    return {
+      is_clean: true,
+      scanner_name: 'Windows Defender (MpCmdRun.exe) [Simulation]',
+      threat_name: null,
+      message: 'Aucune menace détectée. Fichier certifié sain.',
+      duration_ms: 120,
+    };
+  }
+  return await invoke<AntivirusScanResult>('scan_file_antivirus', { downloadId });
+}
+
+export async function apiExtractArchive(downloadId: string, destDir?: string): Promise<ExtractionResult> {
+  if (!isTauriEnvironment()) {
+    await new Promise((r) => setTimeout(r, 1000));
+    return {
+      success: true,
+      extracted_files_count: 5,
+      total_uncompressed_bytes: 45000000,
+      destination_dir: 'C:/Downloads/extracted',
+      message: 'Archive extraite avec succès (simulation navigateur).',
+    };
+  }
+  return await invoke<ExtractionResult>('extract_archive', { downloadId, destDir: destDir || null });
+}
+
+export async function apiInspectArchiveFile(downloadId: string): Promise<ArchiveInspection> {
+  if (!isTauriEnvironment()) {
+    return {
+      format: 'Zip',
+      format_name: 'Archive ZIP',
+      is_archive: true,
+      is_multi_part: false,
+      part_index: null,
+      total_parts: null,
+      all_parts_present: true,
+      found_parts: ['archive.zip'],
+      missing_parts: [],
+    };
+  }
+  return await invoke<ArchiveInspection>('inspect_archive_file', { downloadId });
+}
+
+export async function apiGetSecurityToolsStatus(): Promise<SecurityToolsStatus> {
+  if (!isTauriEnvironment()) {
+    return {
+      antivirus: { name: 'Windows Defender (MpCmdRun.exe)', path: 'C:/ProgramData/Microsoft/Windows Defender/Platform/MpCmdRun.exe' },
+      archive_tool: { name: '7-Zip (7z.exe)', exe_path: 'C:/Users/33665/scoop/shims/7z.exe' },
+      native_formats: ['zip', 'tar.gz', 'tar'],
+      zip_slip_protection: true,
+      zip_bomb_protection: true,
+    };
+  }
+  return await invoke<SecurityToolsStatus>('get_security_tools_status');
 }
 
 export async function onDownloadProgress(

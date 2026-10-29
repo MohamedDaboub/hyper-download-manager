@@ -28,6 +28,7 @@ import {
   Download,
   Sparkles,
   Send,
+  PackageOpen,
 } from 'lucide-react';
 import { AppSettings, UpdateCheckResult } from '../../types/download';
 import { ExtensionSnippetModal } from './ExtensionSnippetModal';
@@ -1106,6 +1107,87 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   )}
                 </div>
               )}
+            </div>
+
+            {/* Section: Sécurité Antivirus & Extracteur d'Archives (v1.12) */}
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="p-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/30 text-emerald-400">
+                    <Shield className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-bold text-slate-200">
+                      Sécurité Antivirus & Décompression d'Archives
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Protection Windows Defender, décompression post-téléchargement et neutralisation Zip-Slip
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] border border-emerald-500/30">
+                  v1.12 Sécurité
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                {/* Antivirus Toggle */}
+                <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-200 font-semibold text-[11px] flex items-center gap-1.5">
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Scan Windows Defender automatique</span>
+                    </span>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={form.antivirus_scan_enabled ?? true}
+                        onChange={(e) => setForm({ ...form, antivirus_scan_enabled: e.target.checked })}
+                        className="sr-only peer"
+                      />
+                      <div className="w-8 h-4 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-500"></div>
+                    </label>
+                  </div>
+                  <p className="text-[10px] text-slate-400">
+                    Analyse locale via <code>MpCmdRun.exe</code> dès qu'un téléchargement se termine. Aucune donnée envoyée sur le cloud.
+                  </p>
+                </div>
+
+                {/* Auto Extract Toggle */}
+                <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-200 font-semibold text-[11px] flex items-center gap-1.5">
+                      <PackageOpen className="w-3.5 h-3.5 text-purple-400" />
+                      <span>Décompression automatique</span>
+                    </span>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={form.auto_extract_archives ?? false}
+                        onChange={(e) => setForm({ ...form, auto_extract_archives: e.target.checked })}
+                        className="sr-only peer"
+                      />
+                      <div className="w-8 h-4 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-purple-500"></div>
+                    </label>
+                  </div>
+                  <p className="text-[10px] text-slate-400">
+                    Décompresse automatiquement les archives (.zip, .rar, .7z, .tar.gz) dans un sous-dossier dédié.
+                  </p>
+                </div>
+              </div>
+
+              {/* Security features pills */}
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-[10px] font-mono">
+                <span className="px-2 py-0.5 rounded bg-emerald-950/40 text-emerald-300 border border-emerald-500/30">
+                  ✓ Protection Anti-Zip-Slip active
+                </span>
+                <span className="px-2 py-0.5 rounded bg-emerald-950/40 text-emerald-300 border border-emerald-500/30">
+                  ✓ Protection Anti-Zip-Bomb (Plafond 150 Go)
+                </span>
+                <span className="px-2 py-0.5 rounded bg-cyan-950/40 text-cyan-300 border border-cyan-500/30">
+                  ✓ Reconstitution Multi-parties (.part01.rar, .001)
+                </span>
+              </div>
             </div>
 
             {/* Section: Mises à jour signées cryptographiquement (v1.10) */}
