@@ -562,7 +562,21 @@ pub async fn analyze_resource_with_settings(
                 };
                 needs_user_action = Some(action_info);
             }
-            super::resolvers::Resolution::Many(_) => {}
+            super::resolvers::Resolution::Many(direct_links) => {
+                if let Some(first) = direct_links.first() {
+                    target_url = first.url.to_string();
+                    custom_headers = first.headers.clone();
+                    if let Some(ref fname) = first.filename {
+                        resolved_suggested_filename = Some(sanitize_filename(fname));
+                    }
+                    if let Some(sz) = first.size {
+                        resolved_size = Some(sz);
+                    }
+                    if first.resolver_id != "direct" {
+                        resolved_by_name = Some(first.resolver_id.to_string());
+                    }
+                }
+            }
         }
     }
 
