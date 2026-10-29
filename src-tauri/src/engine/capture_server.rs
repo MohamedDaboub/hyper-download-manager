@@ -246,6 +246,59 @@ pub fn start_capture_server(
                                 return;
                             }
 
+                            // Handle REST API v2.0 stable (/api/v2/*)
+                            if request.contains(" /api/v2") {
+                                let first_line = request.lines().next().unwrap_or("");
+                                let parts: Vec<&str> = first_line.split_whitespace().collect();
+                                if parts.len() >= 2 {
+                                    let method = parts[0];
+                                    let path = parts[1];
+
+                                    let has_token = path.contains(&format!("token={}", token_c));
+                                    let is_public = path.starts_with("/api/v2/version") || path.starts_with("/api/v2/openapi.json") || path.starts_with("/api/v2/spec");
+
+                                    if !is_authorized && !has_token && !is_public {
+                                        let err_body = r#"{"success":false,"error":{"code":"UNAUTHORIZED","message":"Jeton Bearer ou paramètre ?token manquant ou invalide"}}"#;
+                                        let res = format!(
+                                            "HTTP/1.1 401 Unauthorized\r\n\
+                                             Content-Type: application/json\r\n\
+                                             Access-Control-Allow-Origin: *\r\n\
+                                             Content-Length: {}\r\n\
+                                             Connection: close\r\n\r\n{}",
+                                            err_body.len(),
+                                            err_body
+                                        );
+                                        let _ = stream.write_all(res.as_bytes()).await;
+                                        return;
+                                    }
+
+                                    let body_str = request.find("\r\n\r\n").map(|pos| &request[pos + 4..]).unwrap_or("");
+                                    let (status_code, resp_body) = super::api_v2::handle_api_v2_request(&engine_c, method, path, body_str).await;
+
+                                    let status_text = match status_code {
+                                        200 => "200 OK",
+                                        201 => "201 Created",
+                                        400 => "400 Bad Request",
+                                        401 => "401 Unauthorized",
+                                        404 => "404 Not Found",
+                                        _ => "500 Internal Server Error",
+                                    };
+
+                                    let res = format!(
+                                        "HTTP/1.1 {}\r\n\
+                                         Content-Type: application/json\r\n\
+                                         Access-Control-Allow-Origin: *\r\n\
+                                         Content-Length: {}\r\n\
+                                         Connection: close\r\n\r\n{}",
+                                        status_text,
+                                        resp_body.len(),
+                                        resp_body
+                                    );
+                                    let _ = stream.write_all(res.as_bytes()).await;
+                                    return;
+                                }
+                            }
+
                             // Handle aria2 JSON-RPC 2.0 (POST /jsonrpc and POST /rpc)
                             if request.starts_with("POST /jsonrpc ") || request.starts_with("POST /rpc ") {
                                 if let Some(body_start) = request.find("\r\n\r\n") {

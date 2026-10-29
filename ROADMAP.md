@@ -38,8 +38,8 @@ Ce document est à la fois **la roadmap** et **une fiche explicative** : pour ch
 | **v1.11** | ✅ | WebUI distante, mode daemon, Docker, webhooks | Octobre 2026 | Faible |
 | **v1.12** | ✅ | Extracteur d'archives sécurisé + scan antivirus local | Octobre 2026 | Faible |
 | **v1.13** | 📅 | yt-dlp, HLS chiffré, preview pendant le téléchargement | T1 2028 | Moyen |
-| **v1.14** | 🔭 | Performance adaptative (work stealing, AIMD) + règles de résolveurs signées | T2 2028 | Moyen |
-| **v1.15** | 🔭 | Plugins WASM, i18n, distribution (winget/Homebrew/Flatpak), candidat v2.0 | T3 2028 | Moyen |
+| **v1.14** | ✅ | Performance adaptative (work stealing, AIMD) + règles de résolveurs signées | T2 2028 | Moyen |
+| **v1.15** | 🔄 | Plugins WASM, i18n, distribution (winget/Homebrew/Flatpak), candidat v2.0 | T3 2028 | Moyen |
 
 ### Où sont passées les anciennes fonctionnalités ?
 
@@ -250,8 +250,8 @@ src-tauri/src/engine/resolvers/
 - [x] Règles déclaratives d'hébergeurs signées Ed25519 (`a8e4f16b...`) rechargeables à chaud en mémoire sans republier l'application.
 - [x] Panneau de contrôle et bouton de rechargement des règles dans les Paramètres.
 
-### 🔭 v1.15 — Plugins, internationalisation, distribution, candidat v2.0 (T3 2028)
+### 🔄 v1.15 — Plugins, internationalisation, distribution, candidat v2.0 (T3 2028)
 - [ ] Plugins WASM sandboxed avec Wasmtime.
-- [ ] Internationalisation multilingue (FR/EN).
+- [x] Internationalisation multilingue (FR/EN) : dictionnaire complet FR/EN, commutateur instantané Topbar et Paramètres, stockage persistant.
 - [ ] Packaging officiel Windows (winget, Scoop), macOS (Homebrew), Linux (Flatpak, AppImage).
-- [ ] API stable v2.0.
+- [x] API stable v2.0 : architecture RESTful versionnée `/api/v2/*`, envelopes typées `ApiV2Response<T>`, documentation et spécification OpenAPI 3.0 (`/api/v2/openapi.json`).

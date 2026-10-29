@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { DownloadItem } from '../../types/download';
 import { formatSpeed } from '../../lib/formatters';
+import { useI18n } from '../../lib/i18n';
 
 export type CategoryFilter = 'all' | 'downloading' | 'paused' | 'completed' | 'failed';
 export type ActiveView = 'downloads' | 'guide' | 'roadmap';
@@ -39,6 +40,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   serverOnline,
   clipboardEnabled,
 }) => {
+  const { t } = useI18n();
   const counts = {
     all: downloads.length,
     downloading: downloads.filter((d) => d.status === 'downloading' || d.status === 'queued' || d.status === 'verifying_sha256').length,
@@ -50,11 +52,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const totalSpeed = downloads.reduce((acc, d) => (d.status === 'downloading' ? acc + (d.speed || 0) : acc), 0);
 
   const navItems: { id: CategoryFilter; label: string; icon: React.ReactNode; count: number; colorClass: string }[] = [
-    { id: 'all', label: 'Tous', icon: <Download className="w-4 h-4" />, count: counts.all, colorClass: 'text-slate-300' },
-    { id: 'downloading', label: 'En cours', icon: <ArrowDownCircle className="w-4 h-4" />, count: counts.downloading, colorClass: 'text-cyan-400' },
-    { id: 'paused', label: 'En pause', icon: <PauseCircle className="w-4 h-4" />, count: counts.paused, colorClass: 'text-amber-400' },
-    { id: 'completed', label: 'Terminés', icon: <CheckCircle2 className="w-4 h-4" />, count: counts.completed, colorClass: 'text-emerald-400' },
-    { id: 'failed', label: 'Échecs', icon: <AlertCircle className="w-4 h-4" />, count: counts.failed, colorClass: 'text-rose-400' },
+    { id: 'all', label: t('nav.all'), icon: <Download className="w-4 h-4" />, count: counts.all, colorClass: 'text-slate-300' },
+    { id: 'downloading', label: t('nav.downloading'), icon: <ArrowDownCircle className="w-4 h-4" />, count: counts.downloading, colorClass: 'text-cyan-400' },
+    { id: 'paused', label: t('nav.paused'), icon: <PauseCircle className="w-4 h-4" />, count: counts.paused, colorClass: 'text-amber-400' },
+    { id: 'completed', label: t('nav.completed'), icon: <CheckCircle2 className="w-4 h-4" />, count: counts.completed, colorClass: 'text-emerald-400' },
+    { id: 'failed', label: t('nav.failed'), icon: <AlertCircle className="w-4 h-4" />, count: counts.failed, colorClass: 'text-rose-400' },
   ];
 
   return (
@@ -70,10 +72,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
           <div>
             <h1 className="text-base font-bold tracking-wider gradient-text uppercase">
-              Hyper DM
+              {t('nav.brandTitle')}
             </h1>
             <p className="text-[10px] text-slate-400 font-mono tracking-tight">
-              High Performance Engine
+              {t('nav.brandSubtitle')}
             </p>
           </div>
         </div>
@@ -81,7 +83,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Section: Téléchargements */}
         <div className="mb-4">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2 font-mono">
-            Téléchargements
+            {t('nav.sectionDownloads')}
           </div>
           <nav className="space-y-1">
             {navItems.map((item) => {
@@ -125,7 +127,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Section: Découvrir & Comprendre */}
         <div className="pt-2 border-t border-slate-800/60">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2 font-mono">
-            Système & Vision
+            {t('nav.sectionDiscover')}
           </div>
           <nav className="space-y-1">
             <button
@@ -137,7 +139,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }`}
             >
               <BookOpen className={`w-4 h-4 ${activeView === 'guide' ? 'text-cyan-400' : 'text-purple-400'}`} />
-              <span>Comment ça marche</span>
+              <span>{t('nav.howItWorks')}</span>
             </button>
 
             <button
@@ -149,7 +151,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }`}
             >
               <Compass className={`w-4 h-4 ${activeView === 'roadmap' ? 'text-cyan-400' : 'text-blue-400'}`} />
-              <span>Feuille de route (Roadmap)</span>
+              <span>{t('nav.roadmap')}</span>
             </button>
           </nav>
         </div>
@@ -163,7 +165,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
               <span className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-                <span>Débit global</span>
+                <span>{t('nav.globalSpeed')}</span>
               </span>
               <span className="text-cyan-400 font-mono font-bold">
                 {formatSpeed(totalSpeed)}
@@ -180,10 +182,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="flex items-center justify-between py-1 px-2 rounded bg-slate-900/60 border border-slate-800/60">
             <span className="flex items-center gap-1.5">
               <Radio className={`w-3.5 h-3.5 ${serverOnline ? 'text-emerald-400' : 'text-slate-500'}`} />
-              <span>Capture locale</span>
+              <span>{t('nav.localCapture')}</span>
             </span>
             <span className={`font-mono text-[10px] ${serverOnline ? 'text-emerald-400' : 'text-slate-500'}`}>
-              {serverOnline ? ':9654' : 'Désactivé'}
+              {serverOnline ? ':9654' : t('common.inactive')}
             </span>
           </div>
 
@@ -191,9 +193,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="flex items-center justify-between py-1 px-2 rounded bg-slate-900/60 border border-slate-800/60 text-cyan-400">
               <span className="flex items-center gap-1.5">
                 <ClipboardCheck className="w-3.5 h-3.5 text-cyan-400" />
-                <span>Presse-papiers</span>
+                <span>{t('nav.clipboard')}</span>
               </span>
-              <span className="font-mono text-[10px]">Actif</span>
+              <span className="font-mono text-[10px]">{t('common.active')}</span>
             </div>
           )}
         </div>
@@ -204,7 +206,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800/40 hover:bg-slate-800/80 transition-colors border border-slate-700/40"
         >
           <Settings className="w-4 h-4 text-purple-400" />
-          <span>Paramètres & Intégrations</span>
+          <span>{t('nav.settingsAndIntegrations')}</span>
         </button>
       </div>
     </aside>

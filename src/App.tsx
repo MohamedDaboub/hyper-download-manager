@@ -16,6 +16,7 @@ import { useClipboardMonitor } from './hooks/useClipboardMonitor';
 import { AppSettings, DownloadItem } from './types/download';
 import { apiGetSettings, apiUpdateSettings, apiTriggerSystemAction } from './lib/tauri';
 import { playDownloadCompleteChime } from './lib/audio';
+import { I18nProvider, Language } from './lib/i18n';
 
 export const App: React.FC = () => {
   const [activeView, setActiveView] = useState<ActiveView>('downloads');
@@ -46,6 +47,7 @@ export const App: React.FC = () => {
     schedule_end_time: '06:00',
     post_download_action: 'notify',
     play_sound_on_complete: true,
+    language: 'fr',
   });
 
   const {
@@ -136,7 +138,13 @@ export const App: React.FC = () => {
   }, [downloads, settings.play_sound_on_complete, settings.post_download_action]);
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#0B0F17] text-slate-100 font-sans">
+    <I18nProvider
+      initialLanguage={settings.language || 'fr'}
+      onLanguageChange={(newLang: Language) => {
+        handleSaveSettings({ ...settings, language: newLang });
+      }}
+    >
+      <div className="flex h-screen w-screen overflow-hidden bg-[#0B0F17] text-slate-100 font-sans">
       {/* Sidebar navigation */}
       <Sidebar
         activeView={activeView}
@@ -272,5 +280,6 @@ export const App: React.FC = () => {
         onAddBatch={handleBatchAdd}
       />
     </div>
+  </I18nProvider>
   );
 };

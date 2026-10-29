@@ -284,16 +284,16 @@ export const RoadmapPage: React.FC = () => {
       version: 'v1.15',
       title: 'Plugins WASM, Internationalisation, Distribution & Candidat v2.0',
       targetDate: 'T3 2028',
-      status: 'vision',
+      status: 'in_progress',
       description:
         'Ouverture aux extensions communautaires WASM sandboxed, traduction multilingue complète et distribution officielle tout OS.',
       icon: <Cpu className="w-5 h-5 text-indigo-400" />,
       tags: ['Plugins WASM Wasmtime', 'i18n FR/EN', 'winget / Scoop / Flatpak', 'Candidat v2.0'],
       features: [
         { name: 'Architecture de plugins WASM sandboxed (Wasmtime)', done: false, desc: 'Ajout de nouveaux résolveurs par la communauté sans accès disque avec permissions déclarées.' },
-        { name: 'Internationalisation multilingue (Français & Anglais)', done: false, desc: 'Support complet i18n et codes d\'erreurs traduits pour l\'audience mondiale.' },
+        { name: 'Internationalisation multilingue (Français & Anglais)', done: true, desc: 'Support complet i18n réactif FR/EN avec commutateur instantané et stockage persistant.' },
         { name: 'Distribution sur les gestionnaires de paquets officiels', done: false, desc: 'Publication officielle sur winget, Scoop, Homebrew Cask, Flatpak et AppImage.' },
-        { name: 'Finalisation et stabilisation de l\'API publique v2.0', done: false, desc: 'Garantie de compatibilité ascendante de l\'écosystème Hyper Download Manager.' },
+        { name: 'Finalisation et stabilisation de l\'API publique v2.0', done: true, desc: 'Points d\'accès RESTful /api/v2/* versionnés, envelopes typées et spécification OpenAPI 3.0.' },
       ],
     },
   ];

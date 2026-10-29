@@ -30,7 +30,9 @@ import {
   Send,
   PackageOpen,
   Film,
+  Languages,
 } from 'lucide-react';
+import { useI18n } from '../../lib/i18n';
 import { AppSettings, SignedDeclarativeRulesManifest, UpdateCheckResult, YtdlpStatus } from '../../types/download';
 import { ExtensionSnippetModal } from './ExtensionSnippetModal';
 import { playDownloadCompleteChime } from '../../lib/audio';
@@ -62,7 +64,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   if (!isOpen) return null;
 
-  const [form, setForm] = useState<AppSettings>({ ...settings });
+  const { t, language, setLanguage } = useI18n();
+  const [form, setForm] = useState<AppSettings>({ ...settings, language: settings.language || language });
   const [tokenCopied, setTokenCopied] = useState(false);
   const [isExtensionModalOpen, setIsExtensionModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -262,6 +265,60 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6 text-xs">
+            {/* Language Selector */}
+            <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-slate-200 font-semibold flex items-center gap-2">
+                  <Languages className="w-4 h-4 text-cyan-400" />
+                  <span>{t('settings.languageLabel')}</span>
+                </label>
+                <span className="text-[10px] text-slate-400 font-mono">
+                  {form.language === 'en' ? 'English (UK/US)' : 'Français (FR)'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400">
+                {t('settings.languageDesc')}
+              </p>
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForm({ ...form, language: 'fr' });
+                    setLanguage('fr');
+                  }}
+                  className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                    (form.language || 'fr') === 'fr'
+                      ? 'bg-cyan-950/40 border-cyan-500 text-white shadow-glow-cyan/20'
+                      : 'bg-slate-950/50 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                  }`}
+                >
+                  <span className="text-base">🇫🇷</span>
+                  <div className="text-left">
+                    <div className="font-medium">Français</div>
+                    <div className="text-[9px] text-slate-400 font-normal">Interface en français</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForm({ ...form, language: 'en' });
+                    setLanguage('en');
+                  }}
+                  className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                    form.language === 'en'
+                      ? 'bg-cyan-950/40 border-cyan-500 text-white shadow-glow-cyan/20'
+                      : 'bg-slate-950/50 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                  }`}
+                >
+                  <span className="text-base">🇬🇧</span>
+                  <div className="text-left">
+                    <div className="font-medium">English</div>
+                    <div className="text-[9px] text-slate-400 font-normal">English interface</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+
             {/* Section 1: General & Network */}
             <div className="space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
@@ -550,6 +607,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             title="Ouvrir dans le navigateur"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] text-slate-400 mb-1">API RESTful v2.0 (Spécification OpenAPI 3.0) :</label>
+                        <div className="flex gap-1.5 items-center">
+                          <input
+                            type="text"
+                            readOnly
+                            value={`http://127.0.0.1:${form.local_server_port}/api/v2/openapi.json`}
+                            className="flex-1 glass-input rounded-lg px-2 py-1 font-mono text-[10px] text-cyan-300 bg-slate-950/80 select-all"
+                          />
+                          <a
+                            href={`http://127.0.0.1:${form.local_server_port}/api/v2/openapi.json`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="p-1 rounded-lg bg-cyan-950/60 hover:bg-cyan-900/60 text-cyan-300 border border-cyan-500/30 transition-colors shrink-0 flex items-center gap-1 text-[10px] px-2"
+                            title="Consulter OpenAPI 3.0"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>Spécification</span>
                           </a>
                         </div>
                       </div>

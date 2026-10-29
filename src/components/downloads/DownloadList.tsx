@@ -4,6 +4,7 @@ import { DownloadCard } from './DownloadCard';
 import { CategoryFilter } from '../layout/Sidebar';
 import { Download, Inbox, SearchX, Plus, Play, Trash2, ListPlus, Square, OctagonX } from 'lucide-react';
 import { formatBytes } from '../../lib/formatters';
+import { useI18n } from '../../lib/i18n';
 
 interface DownloadListProps {
   downloads: DownloadItem[];
@@ -46,6 +47,8 @@ export const DownloadList: React.FC<DownloadListProps> = ({
   onClearCompleted,
   onOpenBatchModal,
 }) => {
+  const { t } = useI18n();
+
   // Filter by category
   const categoryFiltered = downloads.filter((d) => {
     switch (currentFilter) {
@@ -86,17 +89,17 @@ export const DownloadList: React.FC<DownloadListProps> = ({
           <Download className="w-8 h-8 text-white" />
         </div>
         <h3 className="text-base font-bold text-white mb-1">
-          Aucun téléchargement en cours
+          {t('downloadList.emptyTitle')}
         </h3>
         <p className="text-xs text-slate-400 max-w-sm mb-6">
-          Collez une URL HTTP ou HTTPS pour démarrer un téléchargement haute performance avec multi-flux et écriture directe sur disque.
+          {t('downloadList.emptyDesc')}
         </p>
         <button
           onClick={onOpenAddModal}
           className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-purple-600 to-cyan-500 hover:from-purple-500 hover:to-cyan-400 shadow-glow-accent transition-all active:scale-95"
         >
           <Plus className="w-4 h-4" />
-          <span>Ajouter votre premier téléchargement</span>
+          <span>{t('downloadList.addFirst')}</span>
         </button>
       </div>
     );
@@ -111,13 +114,13 @@ export const DownloadList: React.FC<DownloadListProps> = ({
         </div>
         <h3 className="text-sm font-semibold text-slate-200 mb-1">
           {searchQuery
-            ? 'Aucun résultat trouvé'
-            : 'Aucun téléchargement dans cette catégorie'}
+            ? t('downloadList.noResults')
+            : t('downloadList.noCategoryResults')}
         </h3>
         <p className="text-xs text-slate-500">
           {searchQuery
-            ? `Aucun fichier ne correspond à "${searchQuery}".`
-            : 'Changez de filtre ou ajoutez un nouveau téléchargement.'}
+            ? t('downloadList.noResultsDesc', { query: searchQuery })
+            : t('downloadList.changeFilterDesc')}
         </p>
       </div>
     );
@@ -128,9 +131,14 @@ export const DownloadList: React.FC<DownloadListProps> = ({
       {/* Batch Actions Toolbar */}
       <div className="flex items-center justify-between pb-2 border-b border-slate-800/60 text-xs">
         <div className="flex items-center gap-2 text-slate-400 font-mono text-[11px]">
-          <span>{searchFiltered.length} téléchargement{searchFiltered.length > 1 ? 's' : ''}</span>
+          <span>
+            {t('downloadList.downloadsCount', {
+              count: searchFiltered.length,
+              plural: searchFiltered.length > 1 ? 's' : '',
+            })}
+          </span>
           <span>•</span>
-          <span>{formatBytes(totalDownloadedBytes)} transférés</span>
+          <span>{t('downloadList.transferred', { bytes: formatBytes(totalDownloadedBytes) })}</span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -138,11 +146,11 @@ export const DownloadList: React.FC<DownloadListProps> = ({
           {onOpenBatchModal && (
             <button
               onClick={onOpenBatchModal}
-              title="Importer ou exporter des liens en masse (TXT / JSON)"
+              title={t('downloadList.batchTitle')}
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-950/40 hover:bg-purple-900/60 border border-purple-500/30 text-purple-300 text-xs font-semibold transition-colors"
             >
               <ListPlus className="w-3.5 h-3.5" />
-              <span>Import / Export</span>
+              <span>{t('downloadList.batchImportExport')}</span>
             </button>
           )}
 
@@ -150,11 +158,11 @@ export const DownloadList: React.FC<DownloadListProps> = ({
           {pausedCount > 0 && onResumeAll && (
             <button
               onClick={onResumeAll}
-              title="Reprendre tous les téléchargements en pause"
+              title={t('downloadList.resumeAllTitle')}
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-950/40 hover:bg-cyan-900/60 border border-cyan-500/30 text-cyan-300 text-xs font-semibold transition-colors cursor-pointer"
             >
               <Play className="w-3.5 h-3.5" />
-              <span>Démarrer tout</span>
+              <span>{t('downloadList.resumeAll')}</span>
             </button>
           )}
 
@@ -162,11 +170,11 @@ export const DownloadList: React.FC<DownloadListProps> = ({
           {downloadingCount > 0 && onPauseAll && (
             <button
               onClick={onPauseAll}
-              title="Arrêter / Mettre en pause tous les téléchargements actifs"
+              title={t('topbar.stopAllTitle')}
               className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900 border border-rose-500/40 text-rose-300 text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer"
             >
               <Square className="w-3 h-3 fill-rose-400" />
-              <span>Arrêter tout ({downloadingCount})</span>
+              <span>{t('downloadList.stopAll', { count: downloadingCount })}</span>
             </button>
           )}
 
@@ -178,11 +186,11 @@ export const DownloadList: React.FC<DownloadListProps> = ({
                   onCancelAll();
                 }
               }}
-              title="Annuler tous les téléchargements en cours et libérer les tâches"
+              title={t('downloadList.cancelAllTitle')}
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-rose-950/40 border border-slate-700/80 hover:border-rose-500/30 text-slate-400 hover:text-rose-300 text-xs font-medium transition-colors cursor-pointer"
             >
               <OctagonX className="w-3.5 h-3.5" />
-              <span>Annuler tout</span>
+              <span>{t('downloadList.cancelAll')}</span>
             </button>
           )}
 
@@ -190,11 +198,11 @@ export const DownloadList: React.FC<DownloadListProps> = ({
           {completedCount > 0 && onClearCompleted && (
             <button
               onClick={onClearCompleted}
-              title="Nettoyer l'historique des téléchargements terminés"
+              title={t('downloadList.clearCompletedTitle')}
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-slate-200 text-xs font-medium transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>Nettoyer terminés ({completedCount})</span>
+              <span>{t('downloadList.clearCompleted')} ({completedCount})</span>
             </button>
           )}
         </div>

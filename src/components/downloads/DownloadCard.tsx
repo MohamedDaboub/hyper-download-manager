@@ -41,6 +41,7 @@ import {
   getStatusText,
 } from '../../lib/formatters';
 import { SegmentGrid } from './SegmentGrid';
+import { useI18n } from '../../lib/i18n';
 
 interface DownloadCardProps {
   item: DownloadItem;
@@ -67,6 +68,7 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
   onRetrySingleStream,
   onOpenUpdateUrlModal,
 }) => {
+  const { language } = useI18n();
   const [showSegments, setShowSegments] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showVideoPreview, setShowVideoPreview] = useState(false);
@@ -339,7 +341,7 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
                   : 'bg-slate-800 text-slate-400'
               }`}
             >
-              {getStatusText(item.status)}
+              {getStatusText(item.status, language)}
             </span>
           )}
         </div>

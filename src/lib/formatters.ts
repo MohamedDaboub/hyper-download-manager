@@ -68,7 +68,33 @@ export function formatPercentage(downloaded: number, total: number | null | unde
   return `${pct.toFixed(1).replace('.', ',')} %`;
 }
 
-export function getStatusText(status: DownloadStatus): string {
+export function getStatusText(status: DownloadStatus, lang: 'fr' | 'en' = 'fr'): string {
+  if (lang === 'en') {
+    if (typeof status === 'string') {
+      switch (status) {
+        case 'idle':
+          return 'Idle';
+        case 'analyzing':
+          return 'Analyzing';
+        case 'queued':
+          return 'Queued';
+        case 'downloading':
+          return 'Downloading';
+        case 'paused':
+          return 'Paused';
+        case 'completed':
+          return 'Completed';
+        case 'verifying_sha256':
+          return 'Verifying SHA-256';
+        case 'cancelled':
+          return 'Cancelled';
+      }
+    } else if ('failed' in status) {
+      return `Failed: ${status.failed.reason}`;
+    }
+    return 'Unknown';
+  }
+
   if (typeof status === 'string') {
     switch (status) {
       case 'idle':

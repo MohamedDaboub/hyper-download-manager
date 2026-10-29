@@ -1,6 +1,7 @@
 pub mod aimd;
 pub mod analyzer;
 pub mod antivirus;
+pub mod api_v2;
 pub mod aria2_rpc;
 pub mod capture_server;
 pub mod endgame;

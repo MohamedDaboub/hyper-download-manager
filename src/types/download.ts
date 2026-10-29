@@ -189,6 +189,7 @@ export interface AppSettings {
   webhook_on_error?: boolean;
   antivirus_scan_enabled?: boolean;
   auto_extract_archives?: boolean;
+  language?: 'fr' | 'en';
 }
 
 export interface ServerPortStatus {

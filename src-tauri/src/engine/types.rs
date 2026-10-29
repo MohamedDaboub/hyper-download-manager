@@ -252,6 +252,12 @@ pub struct AppSettings {
     pub antivirus_scan_enabled: bool,
     #[serde(default)]
     pub auto_extract_archives: bool,
+    #[serde(default = "default_language")]
+    pub language: String,
+}
+
+fn default_language() -> String {
+    "fr".to_string()
 }
 
 fn default_webhook_type() -> String {
@@ -317,6 +323,7 @@ impl Default for AppSettings {
             webhook_on_error: false,
             antivirus_scan_enabled: true,
             auto_extract_archives: false,
+            language: "fr".to_string(),
         }
     }
 }
