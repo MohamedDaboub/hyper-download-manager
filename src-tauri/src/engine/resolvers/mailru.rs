@@ -69,6 +69,31 @@ struct MailRuShardUrl {
     url: Option<String>,
 }
 
+/// URL encodes a path segment safely so characters like '#', '?', '(', ')', spaces, etc.
+/// are not misinterpreted as URL fragments or query separators by HTTP parsers.
+pub fn encode_path_segment(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        match b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char);
+            }
+            _ => {
+                out.push_str(&format!("%{:02X}", b));
+            }
+        }
+    }
+    out
+}
+
+pub fn encode_weblink_path(weblink: &str) -> String {
+    weblink
+        .split('/')
+        .map(encode_path_segment)
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
 pub fn extract_mailru_weblink(url: &Url) -> Option<String> {
     let path = url.path();
     if let Some(pos) = path.find("/public/") {
@@ -122,6 +147,7 @@ impl Resolver for MailRuResolver {
         let mut filename: Option<String> = None;
         let mut total_size: Option<u64> = None;
         let mut is_folder = false;
+        let mut folder_items: Vec<MailRuFolderItem> = Vec::new();
 
         // 1. Fetch metadata via official Mail.ru Cloud API
         let meta_api_url = format!("https://cloud.mail.ru/api/v2/file?weblink={}", weblink);
@@ -133,6 +159,9 @@ impl Resolver for MailRuResolver {
                 if let Some(body) = file_json.body {
                     if body.kind.as_deref() == Some("folder") {
                         is_folder = true;
+                        if let Some(name) = body.name {
+                            filename = Some(sanitize_filename(&name));
+                        }
                     } else {
                         if let Some(name) = body.name {
                             filename = Some(sanitize_filename(&name));
@@ -152,23 +181,16 @@ impl Resolver for MailRuResolver {
                         return Err(ResolveError::FileRemoved);
                     }
                     if let Some(body) = folder_json.body {
+                        if filename.is_none() {
+                            if let Some(name) = body.name {
+                                filename = Some(sanitize_filename(&name));
+                            }
+                        }
                         if let Some(list) = body.list {
-                            let files: Vec<MailRuFolderItem> = list
+                            folder_items = list
                                 .into_iter()
                                 .filter(|item| item.kind.as_deref() == Some("file"))
                                 .collect();
-
-                            if let Some(first_file) = files.into_iter().next() {
-                                if let Some(wl) = first_file.weblink {
-                                    target_weblink = wl;
-                                }
-                                if let Some(name) = first_file.name {
-                                    filename = Some(sanitize_filename(&name));
-                                }
-                                if let Some(sz) = first_file.size {
-                                    total_size = Some(sz);
-                                }
-                            }
                         }
                     }
                 }
@@ -195,22 +217,67 @@ impl Resolver for MailRuResolver {
             }
         }
 
-        // 4. Construct direct download URL with real file weblink
-        let direct_download_url = format!(
-            "{}{}",
-            shard_base.trim_end_matches('/'),
-            if target_weblink.starts_with('/') { target_weblink } else { format!("/{}", target_weblink) }
-        );
-
-        let mut final_url = Url::parse(&direct_download_url)
-            .map_err(|e| ResolveError::Other(format!("URL Cloud Mail.ru invalide : {}", e)))?;
-
         let mut headers = HeaderMap::new();
         if let Ok(hv) = HeaderValue::from_str("https://cloud.mail.ru/") {
             headers.insert(REFERER, hv);
         }
 
-        // 5. Send probe with Range: bytes=0-0 to follow 301 to active datacloud storage node and extract exact headers
+        // 4. Case A: Multi-file folder (> 1 file) -> return Resolution::Many with each file's direct link
+        if folder_items.len() > 1 {
+            let mut links = Vec::with_capacity(folder_items.len());
+            for item in &folder_items {
+                if let Some(ref wl) = item.weblink {
+                    let encoded_wl = encode_weblink_path(wl);
+                    let direct_str = format!(
+                        "{}{}",
+                        shard_base.trim_end_matches('/'),
+                        if encoded_wl.starts_with('/') { encoded_wl } else { format!("/{}", encoded_wl) }
+                    );
+                    if let Ok(u) = Url::parse(&direct_str) {
+                        links.push(DirectLink {
+                            url: u,
+                            headers: headers.clone(),
+                            filename: item.name.as_ref().map(|n| sanitize_filename(n)),
+                            size: item.size,
+                            max_connections: 16,
+                            expires_at: None,
+                            ip_bound: false,
+                            resolver_id: "mailru",
+                        });
+                    }
+                }
+            }
+            if !links.is_empty() {
+                return Ok(Resolution::Many(links));
+            }
+        }
+
+        // 5. Case B: Single file inside folder
+        if folder_items.len() == 1 {
+            let single = folder_items.into_iter().next().unwrap();
+            if let Some(wl) = single.weblink {
+                target_weblink = wl;
+            }
+            if let Some(name) = single.name {
+                filename = Some(sanitize_filename(&name));
+            }
+            if let Some(sz) = single.size {
+                total_size = Some(sz);
+            }
+        }
+
+        // 6. Construct direct download URL for single file with safely encoded path
+        let encoded_target = encode_weblink_path(&target_weblink);
+        let direct_download_url = format!(
+            "{}{}",
+            shard_base.trim_end_matches('/'),
+            if encoded_target.starts_with('/') { encoded_target } else { format!("/{}", encoded_target) }
+        );
+
+        let mut final_url = Url::parse(&direct_download_url)
+            .map_err(|e| ResolveError::Other(format!("URL Cloud Mail.ru invalide : {}", e)))?;
+
+        // 7. Probe with Range: bytes=0-0 to follow 301 redirect to active datacloud storage node
         let probe_req = ctx
             .client
             .get(direct_download_url.as_str())
@@ -238,7 +305,7 @@ impl Resolver for MailRuResolver {
             }
         }
 
-        // 6. Fallback: Parse HTML if metadata was still missing
+        // 8. Fallback: Parse HTML if metadata was still missing
         if filename.is_none() {
             if let Ok(page_res) = ctx.client.get(url.as_str()).send().await {
                 if let Ok(html) = page_res.text().await {
@@ -272,6 +339,13 @@ impl Resolver for MailRuResolver {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_encode_path_segment() {
+        assert_eq!(encode_path_segment("#file.md5"), "%23file.md5");
+        assert_eq!(encode_path_segment("my file (1).zip"), "my%20file%20%281%29.zip");
+        assert_eq!(encode_weblink_path("a/b/#c.bin"), "a/b/%23c.bin");
+    }
 
     #[test]
     fn test_extract_mailru_weblink() {
@@ -308,7 +382,7 @@ mod tests {
             hoster_credentials: None,
         };
 
-        // URL without filename in path (shared folder / public share)
+        // URL without filename in path (shared folder with 1 file)
         let folder_url = Url::parse("https://cloud.mail.ru/public/Y5C8/KRwhz4JHW").unwrap();
         let res = resolver.resolve(&ctx, &folder_url).await;
         assert!(res.is_ok(), "Mail.ru folder resolution failed: {:?}", res.err());
@@ -319,6 +393,31 @@ mod tests {
             assert_eq!(link.max_connections, 16);
         } else {
             panic!("Expected Resolution::Ready");
+        }
+    }
+
+    #[tokio::test]
+    async fn test_resolve_multi_file_mailru_folder() {
+        let resolver = MailRuResolver;
+        let client = reqwest::Client::new();
+        let ctx = ResolveCtx {
+            client,
+            debrid_provider: None,
+            debrid_api_key: None,
+            hoster_credentials: None,
+        };
+
+        // The user's exact URL with 31 files
+        let folder_url = Url::parse("https://cloud.mail.ru/public/Lq9D/5Aw3NX8gn").unwrap();
+        let res = resolver.resolve(&ctx, &folder_url).await;
+        assert!(res.is_ok(), "Mail.ru multi-file folder resolution failed: {:?}", res.err());
+        if let Ok(Resolution::Many(links)) = res {
+            assert_eq!(links.len(), 31);
+            let first = &links[0];
+            assert_eq!(first.filename, Some("#control_resonant.md5".to_string()));
+            assert!(first.url.as_str().contains("%23control_resonant.md5"));
+        } else {
+            panic!("Expected Resolution::Many with 31 files");
         }
     }
 }

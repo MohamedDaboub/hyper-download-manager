@@ -365,7 +365,30 @@ impl DownloadEngine {
             if delete_file {
                 let path = PathBuf::from(&item.dest_path);
                 if path.exists() {
-                    let _ = std::fs::remove_file(path);
+                    let _ = std::fs::remove_file(&path);
+                }
+
+                // 1. Remove parent directory if it was an auto-created subfolder and is now empty
+                if let Some(parent) = path.parent() {
+                    if let Ok(mut entries) = std::fs::read_dir(parent) {
+                        if entries.next().is_none() {
+                            let _ = std::fs::remove_dir(parent);
+                        }
+                    }
+                }
+
+                // 2. Clean up any empty category subfolders (Archives, Others, etc.) in the download dir
+                let settings = self.get_settings();
+                let category_names = ["Archives", "Videos", "Music", "Documents", "Programs", "Others"];
+                for cat in &category_names {
+                    let cat_path = PathBuf::from(&settings.download_dir).join(cat);
+                    if cat_path.is_dir() {
+                        if let Ok(mut entries) = std::fs::read_dir(&cat_path) {
+                            if entries.next().is_none() {
+                                let _ = std::fs::remove_dir(&cat_path);
+                            }
+                        }
+                    }
                 }
             }
         }

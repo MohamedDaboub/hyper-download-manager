@@ -479,6 +479,8 @@ pub async fn analyze_resource_with_settings(
     let mut resolved_size: Option<u64> = None;
     let mut custom_headers = reqwest::header::HeaderMap::new();
     let mut needs_user_action = None;
+    let mut resolved_folder_files: Option<Vec<super::torrent::TorrentFileItem>> = None;
+    let mut resolved_folder_mirrors: Option<Vec<String>> = None;
 
     // Build context with optional user credentials & debrider
     let (debrid_provider, debrid_api_key, hoster_credentials) = if let Some(s) = settings {
@@ -563,17 +565,34 @@ pub async fn analyze_resource_with_settings(
                 needs_user_action = Some(action_info);
             }
             super::resolvers::Resolution::Many(direct_links) => {
-                if let Some(first) = direct_links.first() {
-                    target_url = first.url.to_string();
-                    custom_headers = first.headers.clone();
-                    if let Some(ref fname) = first.filename {
-                        resolved_suggested_filename = Some(sanitize_filename(fname));
+                if !direct_links.is_empty() {
+                    let sub_items: Vec<super::torrent::TorrentFileItem> = direct_links
+                        .iter()
+                        .map(|l| super::torrent::TorrentFileItem {
+                            path: l.filename.clone().unwrap_or_else(|| "file.bin".to_string()),
+                            length: l.size.unwrap_or(0),
+                            selected: true,
+                        })
+                        .collect();
+
+                    let sum_size: u64 = sub_items.iter().map(|i| i.length).sum();
+
+                    if resolved_suggested_filename.is_none() {
+                        if let Some(first) = direct_links.first() {
+                            resolved_suggested_filename = first.filename.clone();
+                        }
                     }
-                    if let Some(sz) = first.size {
-                        resolved_size = Some(sz);
-                    }
-                    if first.resolver_id != "direct" {
-                        resolved_by_name = Some(first.resolver_id.to_string());
+
+                    resolved_size = Some(sum_size);
+                    resolved_folder_files = Some(sub_items);
+                    resolved_folder_mirrors = Some(direct_links.iter().map(|l| l.url.to_string()).collect());
+
+                    if let Some(first) = direct_links.first() {
+                        target_url = first.url.to_string();
+                        custom_headers = first.headers.clone();
+                        if first.resolver_id != "direct" {
+                            resolved_by_name = Some(first.resolver_id.to_string());
+                        }
                     }
                 }
             }
@@ -593,13 +612,17 @@ pub async fn analyze_resource_with_settings(
 
     let mut final_url = target_url.clone();
     let mut total_size: Option<u64> = resolved_size;
-    let mut accepts_ranges = false;
+    let mut accepts_ranges = resolved_folder_files.is_some();
     let mut etag: Option<String> = None;
     let mut last_modified: Option<String> = None;
-    let mut content_type: Option<String> = None;
+    let mut content_type: Option<String> = if resolved_folder_files.is_some() {
+        Some("application/x-directory".to_string())
+    } else {
+        None
+    };
     let mut suggested_filename: Option<String> = resolved_suggested_filename;
 
-    let mut need_range_probe = true;
+    let mut need_range_probe = resolved_folder_files.is_none();
 
     if let Ok(res) = head_result {
         if res.status().is_success() {
@@ -778,7 +801,11 @@ pub async fn analyze_resource_with_settings(
 
     let is_explicit_html_extension = file_name.ends_with(".html") || file_name.ends_with(".htm");
 
-    let is_html_landing_page = is_html && (!is_explicit_html_extension || total_size.unwrap_or(0) < 500_000);
+    let is_html_landing_page = if resolved_folder_files.is_some() {
+        false
+    } else {
+        is_html && (!is_explicit_html_extension || total_size.unwrap_or(0) < 500_000)
+    };
 
     let warning = if is_html_landing_page {
         Some("⚠️ Attention : Cette URL renvoie une page web HTML (~50 Ko) et non le fichier binaire attendu. S'il s'agit d'un lien Google Drive (>100 Mo) ou d'un hébergeur, consultez l'onglet 'Google Drive & Hébergeurs' du guide pour obtenir le lien direct sans passer par la page de confirmation.".to_string())
@@ -797,7 +824,7 @@ pub async fn analyze_resource_with_settings(
             Some(11),
         )
     } else {
-        (false, None, None, None, None, None, None)
+        (false, None, resolved_folder_files, None, None, None, None)
     };
 
     Ok(ResourceMetadata {
@@ -805,7 +832,7 @@ pub async fn analyze_resource_with_settings(
         final_url,
         file_name,
         total_size,
-        accepts_ranges: if is_p2p { true } else { accepts_ranges },
+        accepts_ranges: if is_p2p || torrent_files.is_some() { true } else { accepts_ranges },
         etag,
         last_modified,
         content_type,
@@ -820,7 +847,7 @@ pub async fn analyze_resource_with_settings(
         web_seeds,
         peers_count,
         seeds_count,
-        mirrors: None,
+        mirrors: resolved_folder_mirrors,
         resolved_by: resolved_by_name,
         needs_user_action,
     })

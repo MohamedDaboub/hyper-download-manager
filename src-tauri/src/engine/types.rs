@@ -224,7 +224,7 @@ impl Default for AppSettings {
             local_server_token,
             clipboard_watch_enabled: false,
             auto_verify_sha256: true,
-            auto_categorize: true,
+            auto_categorize: false,
             schedule_enabled: false,
             schedule_start_time: "02:00".to_string(),
             schedule_end_time: "06:00".to_string(),

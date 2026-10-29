@@ -251,14 +251,37 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
     setSubmitting(true);
     try {
       const validMirrors = mirrors.filter((m) => m.trim().length > 0);
-      await onAdd(
-        url.trim(),
-        destDir.trim() || undefined,
-        streams,
-        expectedSha256.trim() || undefined,
-        autoStart,
-        validMirrors.length > 0 ? validMirrors : undefined
-      );
+
+      // Multi-file folder (e.g. Cloud Mail.ru folder with 31 files):
+      if (
+        analysis?.torrent_files &&
+        analysis.torrent_files.length > 1 &&
+        analysis.mirrors &&
+        analysis.mirrors.length > 1 &&
+        !analysis.is_p2p
+      ) {
+        const folderName = analysis.file_name || 'download_folder';
+        const folderDestDir = destDir.trim() ? `${destDir.trim()}/${folderName}` : folderName;
+        for (const fileUrl of analysis.mirrors) {
+          await onAdd(
+            fileUrl,
+            folderDestDir,
+            streams,
+            undefined,
+            autoStart,
+            undefined
+          );
+        }
+      } else {
+        await onAdd(
+          url.trim(),
+          destDir.trim() || undefined,
+          streams,
+          expectedSha256.trim() || undefined,
+          autoStart,
+          validMirrors.length > 0 ? validMirrors : undefined
+        );
+      }
       onClose();
       // Reset form
       setUrl('');
@@ -603,30 +626,50 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
               </div>
             )}
 
-            {/* Granular Torrent Files List */}
+            {/* Granular Files List (Torrent or Multi-file Cloud Folder) */}
             {analysis && analysis.torrent_files && analysis.torrent_files.length > 0 && (
               <div className="mt-2 p-3 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs space-y-2">
                 <div className="flex items-center justify-between text-slate-300 font-medium">
                   <span className="flex items-center gap-1.5">
                     <Share2 className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>Contenu du Torrent ({analysis.torrent_files.length} fichier{analysis.torrent_files.length > 1 ? 's' : ''})</span>
+                    <span>
+                      {analysis.is_p2p ? 'Contenu du Torrent' : 'Contenu du dossier partagé'} (
+                      {analysis.torrent_files.length} fichier
+                      {analysis.torrent_files.length > 1 ? 's' : ''})
+                    </span>
                   </span>
                   <span className="text-[11px] text-cyan-300 font-mono font-semibold">
                     {formatBytes(analysis.total_size)}
                   </span>
                 </div>
-                <div className="max-h-36 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
+                <div className="max-h-44 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
                   {analysis.torrent_files.map((file, idx) => (
                     <div
                       key={idx}
-                      className="flex items-center justify-between text-[11px] p-1.5 rounded bg-slate-800/60 hover:bg-slate-800 border border-slate-700/40"
+                      className="flex items-center justify-between text-[11px] p-1.5 rounded bg-slate-800/60 hover:bg-slate-800 border border-slate-700/40 gap-2"
                     >
-                      <span className="truncate max-w-[340px] text-slate-200 font-mono">
+                      <span className="truncate max-w-[280px] text-slate-200 font-mono" title={file.path}>
                         {file.path}
                       </span>
-                      <span className="text-slate-400 font-mono shrink-0 ml-2">
-                        {formatBytes(file.length)}
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-slate-400 font-mono">
+                          {formatBytes(file.length)}
+                        </span>
+                        {analysis.mirrors && analysis.mirrors[idx] && !analysis.is_p2p && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const singleUrl = analysis.mirrors![idx];
+                              setUrl(singleUrl);
+                              handleAnalyze(singleUrl);
+                            }}
+                            className="px-1.5 py-0.5 rounded bg-cyan-950/60 hover:bg-cyan-800/80 border border-cyan-500/40 text-cyan-300 text-[10px] transition-colors"
+                            title="Analyser et télécharger ce fichier uniquement"
+                          >
+                            Seul
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -980,7 +1023,11 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
               ) : (
                 <>
                   <Download className="w-4 h-4" />
-                  <span>Lancer le téléchargement</span>
+                  <span>
+                    {analysis?.torrent_files && analysis.torrent_files.length > 1 && !analysis.is_p2p
+                      ? `Télécharger tout le dossier (${analysis.torrent_files.length} fichiers)`
+                      : 'Lancer le téléchargement'}
+                  </span>
                 </>
               )}
             </button>
