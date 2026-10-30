@@ -311,6 +311,10 @@ impl Storage {
                 archive_format: if inspection.is_archive { Some(inspection.format_name) } else { None },
                 is_multi_part: inspection.is_multi_part,
                 archive_extracted: false,
+                signature_info: None,
+                motw_applied: false,
+                detected_checksum: None,
+                checksum_source: None,
             })
         })?;
 
@@ -446,6 +450,10 @@ mod tests {
             archive_format: Some("Archive ZIP".to_string()),
             is_multi_part: false,
             archive_extracted: false,
+            signature_info: None,
+            motw_applied: false,
+            detected_checksum: None,
+            checksum_source: None,
         };
 
         storage.save_download(&item).unwrap();

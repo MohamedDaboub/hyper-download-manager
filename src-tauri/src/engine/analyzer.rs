@@ -466,6 +466,8 @@ pub async fn analyze_resource_with_settings(
             mirrors: None,
             resolved_by: Some("bittorrent".to_string()),
             needs_user_action: None,
+            detected_checksum: None,
+            checksum_source: None,
         });
     }
 
@@ -621,12 +623,17 @@ pub async fn analyze_resource_with_settings(
         None
     };
     let mut suggested_filename: Option<String> = resolved_suggested_filename;
+    let mut detected_cs: Option<super::integrity::DetectedChecksum> = None;
 
     let mut need_range_probe = resolved_folder_files.is_none();
 
     if let Ok(res) = head_result {
         if res.status().is_success() {
             final_url = res.url().to_string();
+
+            if let Some(cs) = super::integrity::extract_checksum_from_headers(res.headers()) {
+                detected_cs = Some(cs);
+            }
 
             if let Some(ct) = res.headers().get(CONTENT_TYPE).and_then(|v| v.to_str().ok()) {
                 content_type = Some(ct.to_string());
@@ -717,6 +724,11 @@ pub async fn analyze_resource_with_settings(
             }
             if content_type.is_none() {
                 content_type = res.headers().get(CONTENT_TYPE).and_then(|v| v.to_str().ok()).map(|s| s.to_string());
+            }
+            if detected_cs.is_none() {
+                if let Some(cs) = super::integrity::extract_checksum_from_headers(res.headers()) {
+                    detected_cs = Some(cs);
+                }
             }
         }
     }
@@ -864,6 +876,12 @@ pub async fn analyze_resource_with_settings(
         (false, None, resolved_folder_files, None, None, None, None)
     };
 
+    if detected_cs.is_none() && !is_video_stream && !is_p2p && !is_html_landing_page {
+        if let Some(cs) = super::integrity::probe_remote_checksum_file(&client, &final_url, &file_name).await {
+            detected_cs = Some(cs);
+        }
+    }
+
     Ok(ResourceMetadata {
         url: raw_url.to_string(),
         final_url,
@@ -887,6 +905,8 @@ pub async fn analyze_resource_with_settings(
         mirrors: resolved_folder_mirrors,
         resolved_by: resolved_by_name,
         needs_user_action,
+        detected_checksum: detected_cs.as_ref().map(|c| c.hash_hex.clone()),
+        checksum_source: detected_cs.as_ref().map(|c| c.source.clone()),
     })
 }
 

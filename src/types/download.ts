@@ -67,6 +67,43 @@ export interface UserActionInfo {
   message: string;
 }
 
+export interface SignatureInspectionResult {
+  is_signed: boolean;
+  status: string; // "Valid" | "NotSigned" | "HashMismatch" | "NotTrusted" | "Unsupported"
+  publisher?: string | null;
+  subject?: string | null;
+  is_trusted: boolean;
+  details: string;
+}
+
+export interface MinisignResult {
+  is_valid: boolean;
+  key_id: string;
+  trusted_comment?: string | null;
+  message: string;
+}
+
+export interface VirusTotalReputation {
+  is_clean: boolean;
+  malicious: number;
+  suspicious: number;
+  harmless: number;
+  undetected: number;
+  total: number;
+  reputation_score: number;
+  status: string; // "clean" | "malicious" | "suspicious" | "unknown" | "missing_api_key"
+  permalink?: string | null;
+  message: string;
+}
+
+export interface SegmentRecheckResult {
+  total_segments: number;
+  valid_segments: number;
+  corrupted_segments: number[];
+  can_repair: boolean;
+  message: string;
+}
+
 export interface ResourceMetadata {
   url: string;
   final_url: string;
@@ -90,6 +127,8 @@ export interface ResourceMetadata {
   mirrors?: string[] | null;
   resolved_by?: string | null;
   needs_user_action?: UserActionInfo | null;
+  detected_checksum?: string | null;
+  checksum_source?: string | null;
 }
 
 export interface DownloadItem {
@@ -129,6 +168,10 @@ export interface DownloadItem {
   archive_format?: string | null;
   is_multi_part?: boolean;
   archive_extracted?: boolean;
+  signature_info?: SignatureInspectionResult | null;
+  motw_applied?: boolean;
+  detected_checksum?: string | null;
+  checksum_source?: string | null;
 }
 
 export interface DownloadProgressEvent {
@@ -153,6 +196,10 @@ export interface DownloadProgressEvent {
   is_archive?: boolean;
   archive_format?: string | null;
   archive_extracted?: boolean;
+  signature_info?: SignatureInspectionResult | null;
+  motw_applied?: boolean;
+  detected_checksum?: string | null;
+  checksum_source?: string | null;
 }
 
 export interface AppSettings {
@@ -194,6 +241,9 @@ export interface AppSettings {
   vpn_killswitch_enabled?: boolean;
   vpn_interface_name?: string;
   pause_on_metered_connection?: boolean;
+  write_motw_on_complete?: boolean;
+  auto_detect_checksums?: boolean;
+  virustotal_api_key?: string;
 }
 
 export interface FileSystemReport {

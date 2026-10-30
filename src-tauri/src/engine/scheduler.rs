@@ -169,6 +169,13 @@ impl DownloadEngine {
             } else {
                 None
             }
+        } else if default_settings.auto_detect_checksums && meta.detected_checksum.is_some() {
+            let detected = meta.detected_checksum.as_deref().unwrap_or("").trim();
+            if is_valid_sha256_format(detected) {
+                Some(detected.to_lowercase())
+            } else {
+                None
+            }
         } else {
             None
         };
@@ -252,6 +259,10 @@ impl DownloadEngine {
             archive_format: if archive_inspection.is_archive { Some(archive_inspection.format_name) } else { None },
             is_multi_part: archive_inspection.is_multi_part,
             archive_extracted: false,
+            signature_info: None,
+            motw_applied: false,
+            detected_checksum: meta.detected_checksum,
+            checksum_source: meta.checksum_source,
         };
 
         self.storage.save_download(&item).map_err(|e| e.to_string())?;
@@ -622,6 +633,44 @@ impl DownloadEngine {
         }
 
         Ok(computed)
+    }
+
+    pub async fn recheck_and_repair_segments(
+        &self,
+        id: &str,
+        expected_piece_hashes: Vec<String>,
+    ) -> Result<super::integrity::SegmentRecheckResult, String> {
+        let (dest_path, segments) = {
+            let map = self.downloads.read();
+            let ctrl = map.get(id).ok_or_else(|| "Téléchargement introuvable".to_string())?;
+            let item = ctrl.item.read();
+            (item.dest_path.clone(), item.segments.clone())
+        };
+
+        let file_path = PathBuf::from(&dest_path);
+        let res = super::integrity::recheck_file_segments(&file_path, &segments, &expected_piece_hashes)?;
+
+        // If corrupted segments were found, repair them by resetting their downloaded bytes to 0
+        if !res.corrupted_segments.is_empty() {
+            let map = self.downloads.read();
+            if let Some(ctrl) = map.get(id) {
+                let mut item = ctrl.item.write();
+                for &idx in &res.corrupted_segments {
+                    if idx < item.segments.len() {
+                        item.segments[idx].downloaded_bytes = 0;
+                        item.segments[idx].completed = false;
+                    }
+                }
+                // Recalculate total downloaded bytes
+                let new_total: u64 = item.segments.iter().map(|s| s.downloaded_bytes).sum();
+                item.downloaded_bytes = new_total;
+                ctrl.total_downloaded.store(new_total, Ordering::Relaxed);
+                let _ = self.storage.save_download(&item);
+                let _ = self.event_tx.send(DownloadProgressEvent::from_item(&item, 0, None));
+            }
+        }
+
+        Ok(res)
     }
 }
 
@@ -1139,6 +1188,10 @@ async fn run_download_task(
                     is_archive: controller.item.read().is_archive,
                     archive_format: controller.item.read().archive_format.clone(),
                     archive_extracted: controller.item.read().archive_extracted,
+                    signature_info: controller.item.read().signature_info.clone(),
+                    motw_applied: controller.item.read().motw_applied,
+                    detected_checksum: controller.item.read().detected_checksum.clone(),
+                    checksum_source: controller.item.read().checksum_source.clone(),
                 });
             }
 
@@ -1238,6 +1291,10 @@ async fn run_download_task(
             is_archive: controller.item.read().is_archive,
             archive_format: controller.item.read().archive_format.clone(),
             archive_extracted: controller.item.read().archive_extracted,
+            signature_info: controller.item.read().signature_info.clone(),
+            motw_applied: controller.item.read().motw_applied,
+            detected_checksum: controller.item.read().detected_checksum.clone(),
+            checksum_source: controller.item.read().checksum_source.clone(),
         });
 
         match compute_file_sha256(&dest_path) {
@@ -1262,6 +1319,28 @@ async fn run_download_task(
         (None, Sha256Status::None)
     };
 
+    // v1.17 Post-download: Mark of the Web (Zone.Identifier) & Authenticode inspection
+    let (motw_applied, sig_info) = {
+        let dest = controller.item.read().dest_path.clone();
+        let url = controller.item.read().url.clone();
+        let path = PathBuf::from(&dest);
+
+        let motw = if settings.read().write_motw_on_complete {
+            super::integrity::write_mark_of_the_web(&path, Some(&url), None).unwrap_or(false)
+        } else {
+            false
+        };
+
+        let sig = super::integrity::inspect_executable_signature(&path);
+        let sig_opt = if sig.is_signed || sig.status == "Valid" || sig.status == "Invalid" {
+            Some(sig)
+        } else {
+            None
+        };
+
+        (motw, sig_opt)
+    };
+
     {
         let mut item = controller.item.write();
         item.status = DownloadStatus::Completed;
@@ -1271,6 +1350,8 @@ async fn run_download_task(
         item.segments = final_segs.clone();
         item.computed_sha256 = computed_sha256.clone();
         item.sha256_status = sha256_status.clone();
+        item.motw_applied = motw_applied;
+        item.signature_info = sig_info.clone();
         let _ = storage.save_download(&item);
     }
 
@@ -1337,6 +1418,10 @@ async fn run_download_task(
         is_archive: is_arch,
         archive_format: arch_fmt,
         archive_extracted: arch_ext,
+        signature_info: sig_info,
+        motw_applied,
+        detected_checksum: controller.item.read().detected_checksum.clone(),
+        checksum_source: controller.item.read().checksum_source.clone(),
     });
 
     // v1.12 Post-download: Automatic antivirus scan & archive extraction

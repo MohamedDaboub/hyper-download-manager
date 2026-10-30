@@ -561,3 +561,49 @@ pub async fn set_system_keepawake(active: bool) -> Result<bool, String> {
     crate::engine::system_resilience::set_system_keepawake(active);
     Ok(crate::engine::system_resilience::is_system_keepawake_active())
 }
+
+#[tauri::command]
+pub async fn verify_executable_signature(path: String) -> Result<crate::engine::integrity::SignatureInspectionResult, String> {
+    Ok(crate::engine::integrity::inspect_executable_signature(std::path::Path::new(&path)))
+}
+
+#[tauri::command]
+pub async fn verify_minisign(
+    path: String,
+    signature: String,
+    public_key: String,
+) -> Result<crate::engine::integrity::MinisignResult, String> {
+    crate::engine::integrity::verify_minisign_signature(std::path::Path::new(&path), &signature, &public_key)
+}
+
+#[tauri::command]
+pub async fn check_virustotal_reputation(
+    state: State<'_, AppState>,
+    hash: String,
+    custom_api_key: Option<String>,
+) -> Result<crate::engine::integrity::VirusTotalReputation, String> {
+    let settings = state.engine.get_settings();
+    let api_key = custom_api_key.as_deref().or_else(|| {
+        if !settings.virustotal_api_key.trim().is_empty() {
+            Some(settings.virustotal_api_key.as_str())
+        } else {
+            None
+        }
+    });
+    crate::engine::integrity::check_virustotal_reputation(&hash, api_key).await
+}
+
+#[tauri::command]
+pub async fn recheck_and_repair_segments(
+    state: State<'_, AppState>,
+    id: String,
+    expected_piece_hashes: Vec<String>,
+) -> Result<crate::engine::integrity::SegmentRecheckResult, String> {
+    state.engine.recheck_and_repair_segments(&id, expected_piece_hashes).await
+}
+
+#[tauri::command]
+pub async fn write_file_motw(path: String, source_url: Option<String>) -> Result<bool, String> {
+    crate::engine::integrity::write_mark_of_the_web(std::path::Path::new(&path), source_url.as_deref(), None)
+        .map_err(|e| e.to_string())
+}

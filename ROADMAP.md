@@ -39,9 +39,9 @@ Ce document est à la fois **la roadmap officielle** et **la fiche de référenc
 | **v1.12** | ✅ | Extracteur d'archives (anti Zip-Slip/Bomb) & Antivirus Defender | Livré | Faible | Zip slip tests, Defender CLI |
 | **v1.13** | ✅ | Sidecar yt-dlp natif (YouTube/streaming), HLS AES-128, Preview | Livré | Moyen | yt-dlp runner, HLS roundtrip |
 | **v1.14** | ✅ | Work Stealing, AIMD RFC 5681, Endgame, règles signées Ed25519 | Livré | Moyen | Congestion & Stealing tests |
-| **v1.15** | 🔄 | API RESTful v2.0 (OpenAPI 3.0), i18n modulaire par fichier FR/EN | En cours | Faible | OpenAPI tests, i18n vitest |
+| **v1.15** | ✅ | API RESTful v2.0 (OpenAPI 3.0), i18n modulaire par fichier FR/EN | Livré | Faible | OpenAPI tests, i18n vitest |
 | **v1.16** | ✅ | Fiabilité système : Keepawake, anti-veille, VPN killswitch, limite FAT32, anti-DNS rebinding | Livré | Faible | `system_resilience`, SetThreadExecutionState |
-| **v1.17** | 📅 | Intégrité & confiance : Digest auto RFC 3230/9530, Minisign, MOTW | T1 2027 | Moyen | RFC 9530, Zone.Identifier |
+| **v1.17** | ✅ | Intégrité & confiance : Digest auto RFC 3230/9530, Minisign, MOTW, VirusTotal, Réparation | Livré | Moyen | RFC 9530, Zone.Identifier, `integrity.rs` |
 | **v1.18** | 📅 | Collecte : Link Grabber, vérificateur de liens 0-0, Native Messaging | T2 2027 | Moyen | Scraper, Chromium NM |
 | **v1.19** | 📅 | Automatisation : Moteur de règles, watched folder, RSS, rclone cloud | T3 2027 | Moyen | `notify`, `feed-rs`, rclone |
 | **v1.20** | 📅 | Protocoles avancés : SFTP (`russh`), FTPS, S3 OpenDAL, WebDAV | T4 2027 | Moyen | `russh-sftp`, `suppaftp` |
@@ -118,13 +118,13 @@ Chaque fonctionnalité doit impérativement respecter les **5 règles d'or** :
 - [x] **Durcissement anti-DNS rebinding** : validation stricte de l'en-tête `Host` (`127.0.0.1`, `localhost`, `[::1]`) et comparaison des jetons Bearer en temps constant.
 - [x] **Tableau de bord de santé des résolveurs hébergeurs (v1.25 anticipé)** : diagnostic en temps réel des latences et disponibilités 🟢🟡🔴 (Google Drive, Mega, GoFile, 1fichier, Mail.ru, SwissTransfer, etc.).
 
-### 📅 v1.17 — Intégrité & Confiance automatique
-- [ ] **Détection automatique d'empreintes** : en-têtes `Digest` / `Repr-Digest` (RFC 3230 / 9530), `x-amz-checksum-sha256`, `x-goog-hash`, fichiers voisins (`.sha256`, `SHA256SUMS`).
-- [ ] **Vérification de signatures cryptographiques** : Minisign (`minisign-verify`) et PGP (`.asc`/`.sig`) avec trousseau de clés publiques de confiance.
-- [ ] **Inspection de signature des exécutables** : Windows Authenticode (`WinVerifyTrust`) et macOS `codesign` avec badge éditeur certifié.
-- [ ] **Marque du Web (Mark of the Web)** : écriture du flux NTFS `Zone.Identifier` (`ZoneId=3`) pour une protection SmartScreen / Defender transparente.
-- [ ] **Contrôle de réputation par hachage** : vérification hash-only opt-in via l'API VirusTotal v3 sans jamais transmettre le fichier.
-- [ ] **Vérification et réparation granulaire par segment** : recalcul des sommes de contrôle par morceau et retéléchargement ciblé des seuls blocs altérés (style recheck torrent).
+### 📅 v1.17 — Intégrité & Confiance automatique ✅ (Livré)
+- [x] **Détection automatique d'empreintes** : en-têtes `Digest` / `Repr-Digest` (RFC 3230 / 9530), `x-amz-checksum-sha256`, `x-goog-hash`, `ETag` MD5 et fichiers voisins distants (`.sha256`, `SHA256SUMS`).
+- [x] **Vérification de signatures cryptographiques** : Minisign Ed25519 (`ed25519-dalek`) avec validation des clés publiques et commentaires signés de confiance.
+- [x] **Inspection de signature des exécutables** : Windows Authenticode (`Get-AuthenticodeSignature`) et macOS `codesign` avec extraction de l'éditeur certifié (CN).
+- [x] **Marque du Web (Mark of the Web)** : écriture du flux NTFS `Zone.Identifier` (`ZoneId=3`) pour une protection SmartScreen / Defender transparente et débrayable.
+- [x] **Contrôle de réputation par hachage** : vérification hash-only opt-in via l'API VirusTotal v3 sans jamais transmettre le moindre octet du fichier (privacy-first).
+- [x] **Vérification et réparation granulaire par segment** : recalcul des sommes de contrôle par morceau et retéléchargement ciblé des seuls blocs altérés (style recheck torrent).
 
 ### 📅 v1.18 — Capture, Collecte de liens & Native Messaging
 - [ ] **Vérificateur d'état des liens en masse** : requêtes légères parallèles `HEAD` / `Range: bytes=0-0` (nom, taille, statut 🟢/🔴/🟡).

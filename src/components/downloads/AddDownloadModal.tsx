@@ -117,6 +117,9 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
     try {
       const meta = await apiAnalyzeUrl(targetUrl);
       setAnalysis(meta);
+      if (meta.detected_checksum) {
+        setExpectedSha256(meta.detected_checksum);
+      }
       if (!meta.accepts_ranges || meta.needs_user_action) {
         setStreams(1);
       }
@@ -999,6 +1002,17 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
 
           {/* Expected SHA-256 Checksum */}
           <div>
+            {analysis?.detected_checksum && (
+              <div className="mb-2 p-2 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-xs flex items-center justify-between">
+                <span className="text-emerald-300 flex items-center gap-1.5 font-medium">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  <span>Empreinte détectée automatiquement ({analysis.checksum_source || 'HTTP Digest'})</span>
+                </span>
+                <span className="text-[10px] font-mono text-cyan-300 bg-black/40 px-2 py-0.5 rounded border border-emerald-500/20">
+                  {analysis.detected_checksum.slice(0, 16)}...
+                </span>
+              </div>
+            )}
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-purple-400" />

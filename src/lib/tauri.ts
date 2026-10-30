@@ -21,6 +21,10 @@ import {
   FileSystemReport,
   VpnStatusReport,
   ResolverHealthItem,
+  SignatureInspectionResult,
+  MinisignResult,
+  VirusTotalReputation,
+  SegmentRecheckResult,
 } from '../types/download';
 
 export const isTauriEnvironment = (): boolean => {
@@ -496,4 +500,82 @@ export async function apiGetResolversHealth(): Promise<ResolverHealthItem[]> {
 export async function apiSetKeepawake(active: boolean): Promise<boolean> {
   if (!isTauriEnvironment()) return active;
   return await invoke<boolean>('set_system_keepawake', { active });
+}
+
+export async function apiVerifyExecutableSignature(path: string): Promise<SignatureInspectionResult> {
+  if (!isTauriEnvironment()) {
+    return {
+      is_signed: true,
+      status: 'Valid',
+      publisher: 'Mozilla Corporation',
+      subject: 'CN=Mozilla Corporation, O=Mozilla Corporation, L=Mountain View, S=California, C=US',
+      is_trusted: true,
+      details: 'Éditeur vérifié : Mozilla Corporation',
+    };
+  }
+  return await invoke<SignatureInspectionResult>('verify_executable_signature', { path });
+}
+
+export async function apiVerifyMinisign(
+  path: string,
+  signature: string,
+  publicKey: string
+): Promise<MinisignResult> {
+  if (!isTauriEnvironment()) {
+    return {
+      is_valid: true,
+      key_id: 'raw_ed25519',
+      trusted_comment: 'timestamp:2026-10-30',
+      message: 'Signature cryptographique Minisign/Ed25519 validée avec succès.',
+    };
+  }
+  return await invoke<MinisignResult>('verify_minisign', { path, signature, publicKey });
+}
+
+export async function apiCheckVirusTotalReputation(
+  hash: string,
+  customApiKey?: string
+): Promise<VirusTotalReputation> {
+  if (!isTauriEnvironment()) {
+    return {
+      is_clean: true,
+      malicious: 0,
+      suspicious: 0,
+      harmless: 68,
+      undetected: 4,
+      total: 72,
+      reputation_score: 25,
+      status: 'clean',
+      permalink: `https://www.virustotal.com/gui/file/${hash}`,
+      message: 'Fichier sain : 0 détection sur 72 moteurs antivirus répertoriés',
+    };
+  }
+  return await invoke<VirusTotalReputation>('check_virustotal_reputation', {
+    hash,
+    customApiKey,
+  });
+}
+
+export async function apiRecheckAndRepairSegments(
+  id: string,
+  expectedPieceHashes: string[]
+): Promise<SegmentRecheckResult> {
+  if (!isTauriEnvironment()) {
+    return {
+      total_segments: expectedPieceHashes.length || 8,
+      valid_segments: expectedPieceHashes.length || 8,
+      corrupted_segments: [],
+      can_repair: false,
+      message: 'Intégrité parfaite : segments vérifiés sans anomalie',
+    };
+  }
+  return await invoke<SegmentRecheckResult>('recheck_and_repair_segments', {
+    id,
+    expectedPieceHashes,
+  });
+}
+
+export async function apiWriteFileMotw(path: string, sourceUrl?: string): Promise<boolean> {
+  if (!isTauriEnvironment()) return true;
+  return await invoke<boolean>('write_file_motw', { path, sourceUrl });
 }

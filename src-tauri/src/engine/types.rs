@@ -71,6 +71,10 @@ pub struct ResourceMetadata {
     pub resolved_by: Option<String>,
     #[serde(default)]
     pub needs_user_action: Option<UserActionInfo>,
+    #[serde(default)]
+    pub detected_checksum: Option<String>,
+    #[serde(default)]
+    pub checksum_source: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -135,6 +139,14 @@ pub struct DownloadItem {
     pub is_multi_part: bool,
     #[serde(default)]
     pub archive_extracted: bool,
+    #[serde(default)]
+    pub signature_info: Option<super::integrity::SignatureInspectionResult>,
+    #[serde(default)]
+    pub motw_applied: bool,
+    #[serde(default)]
+    pub detected_checksum: Option<String>,
+    #[serde(default)]
+    pub checksum_source: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -168,6 +180,14 @@ pub struct DownloadProgressEvent {
     pub archive_format: Option<String>,
     #[serde(default)]
     pub archive_extracted: bool,
+    #[serde(default)]
+    pub signature_info: Option<super::integrity::SignatureInspectionResult>,
+    #[serde(default)]
+    pub motw_applied: bool,
+    #[serde(default)]
+    pub detected_checksum: Option<String>,
+    #[serde(default)]
+    pub checksum_source: Option<String>,
 }
 
 impl DownloadProgressEvent {
@@ -193,6 +213,10 @@ impl DownloadProgressEvent {
             is_archive: item.is_archive,
             archive_format: item.archive_format.clone(),
             archive_extracted: item.archive_extracted,
+            signature_info: item.signature_info.clone(),
+            motw_applied: item.motw_applied,
+            detected_checksum: item.detected_checksum.clone(),
+            checksum_source: item.checksum_source.clone(),
         }
     }
 }
@@ -262,6 +286,12 @@ pub struct AppSettings {
     pub vpn_interface_name: String,
     #[serde(default)]
     pub pause_on_metered_connection: bool,
+    #[serde(default = "default_true")]
+    pub write_motw_on_complete: bool,
+    #[serde(default = "default_true")]
+    pub auto_detect_checksums: bool,
+    #[serde(default)]
+    pub virustotal_api_key: String,
 }
 
 fn default_language() -> String {
@@ -336,6 +366,9 @@ impl Default for AppSettings {
             vpn_killswitch_enabled: false,
             vpn_interface_name: String::new(),
             pause_on_metered_connection: false,
+            write_motw_on_complete: true,
+            auto_detect_checksums: true,
+            virustotal_api_key: String::new(),
         }
     }
 }

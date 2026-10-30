@@ -238,6 +238,7 @@ export const App: React.FC = () => {
         isOpen={Boolean(sha256Item)}
         onClose={() => setSha256Item(null)}
         onHashUpdated={updateComputedHash}
+        settings={settings}
       />
 
       {/* Live Server Port Diagnostic Modal */}

@@ -1782,6 +1782,89 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
 
+            {/* Section 7b: Cryptographic Integrity & Trust (v1.17 P0) */}
+            <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="p-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/30 text-emerald-400">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-bold text-slate-200">
+                      {t('settings.integritySection')}
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      {t('settings.integrityDesc')}
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] border border-emerald-500/30">
+                  v1.17 P0
+                </span>
+              </div>
+
+              {/* Auto Detect Checksums Switch */}
+              <div className="flex items-center justify-between p-3 rounded-lg bg-slate-950/60 border border-slate-800/80">
+                <div className="space-y-0.5 max-w-[80%]">
+                  <div className="text-xs font-semibold text-slate-200">
+                    {t('settings.autoDetectChecksumsTitle')}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {t('settings.autoDetectChecksumsDesc')}
+                  </div>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.auto_detect_checksums ?? true}
+                    onChange={(e) => setForm({ ...form, auto_detect_checksums: e.target.checked })}
+                    className="sr-only peer"
+                  />
+                  <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+                </label>
+              </div>
+
+              {/* Mark of the Web Switch */}
+              <div className="flex items-center justify-between p-3 rounded-lg bg-slate-950/60 border border-slate-800/80">
+                <div className="space-y-0.5 max-w-[80%]">
+                  <div className="text-xs font-semibold text-slate-200">
+                    {t('settings.writeMotwTitle')}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {t('settings.writeMotwDesc')}
+                  </div>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.write_motw_on_complete ?? true}
+                    onChange={(e) => setForm({ ...form, write_motw_on_complete: e.target.checked })}
+                    className="sr-only peer"
+                  />
+                  <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-500"></div>
+                </label>
+              </div>
+
+              {/* VirusTotal API Key Input */}
+              <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800/80 space-y-1.5">
+                <div className="text-xs font-semibold text-slate-200">
+                  {t('settings.virusTotalApiKeyTitle')}
+                </div>
+                <div className="text-[10px] text-slate-400">
+                  {t('settings.virusTotalApiKeyDesc')}
+                </div>
+                <div className="pt-1">
+                  <input
+                    type="password"
+                    value={form.virustotal_api_key || ''}
+                    onChange={(e) => setForm({ ...form, virustotal_api_key: e.target.value })}
+                    placeholder={t('settings.virusTotalApiKeyPlaceholder')}
+                    className="w-full glass-input rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-100 placeholder-slate-500"
+                  />
+                </div>
+              </div>
+            </div>
+
             {/* Section 8: Privacy & Security Guarantee */}
             <div className="p-3.5 rounded-xl bg-slate-900/50 border border-slate-800 space-y-1.5 text-[11px] text-slate-400">
               <div className="flex items-center gap-2 text-slate-200 font-semibold">

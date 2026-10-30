@@ -8,6 +8,7 @@ pub mod endgame;
 pub mod extractor;
 pub mod hasher;
 pub mod hls;
+pub mod integrity;
 pub mod mirrors;
 pub mod network;
 pub mod preview;

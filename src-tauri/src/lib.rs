@@ -105,6 +105,11 @@ pub fn run() {
             commands::check_vpn_killswitch_status,
             commands::get_resolvers_health,
             commands::set_system_keepawake,
+            commands::verify_executable_signature,
+            commands::verify_minisign,
+            commands::check_virustotal_reputation,
+            commands::recheck_and_repair_segments,
+            commands::write_file_motw,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
