@@ -101,7 +101,7 @@ export async function apiCancelDownload(id: string): Promise<void> {
 
 export async function apiRemoveDownload(id: string, deleteFile: boolean = false): Promise<void> {
   if (!isTauriEnvironment()) return;
-  await invoke('remove_download', { id, deleteFile });
+  await invoke('remove_download', { id, deleteFile, delete_file: deleteFile });
 }
 
 export async function apiGetDownloads(): Promise<DownloadItem[]> {

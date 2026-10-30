@@ -429,47 +429,121 @@ impl DownloadEngine {
         Ok(())
     }
 
-    pub fn remove_download(&self, id: &str, delete_file: bool) -> Result<(), String> {
-        let controller = {
-            let mut map = self.downloads.write();
-            map.remove(id)
-        };
+    /// Safely deletes a file from disk with retries to handle Windows sharing violations,
+    /// cleans up companion .part files, and removes empty auto-created category subfolders.
+    pub fn safe_delete_file_on_disk(dest_path_str: &str, base_download_dir: &str) -> Result<(), String> {
+        let raw_path = PathBuf::from(dest_path_str);
+        let path = crate::engine::system_resilience::normalize_windows_long_path(&raw_path);
 
-        if let Some(ctrl) = controller {
-            ctrl.cancel_flag.store(true, Ordering::SeqCst);
-            let item = ctrl.item.read();
-            if delete_file {
-                let path = PathBuf::from(&item.dest_path);
-                if path.exists() {
-                    let _ = std::fs::remove_file(&path);
-                }
+        let part_path = PathBuf::from(format!("{}.part", dest_path_str));
+        let norm_part = crate::engine::system_resilience::normalize_windows_long_path(&part_path);
 
-                // 1. Remove parent directory if it was an auto-created subfolder and is now empty
-                if let Some(parent) = path.parent() {
-                    if let Ok(mut entries) = std::fs::read_dir(parent) {
-                        if entries.next().is_none() {
-                            let _ = std::fs::remove_dir(parent);
-                        }
+        let delete_single_path = |p: &std::path::Path| -> Result<(), String> {
+            if !p.exists() {
+                return Ok(());
+            }
+
+            let mut last_err = None;
+            for attempt in 0..10 {
+                match std::fs::remove_file(p) {
+                    Ok(_) => return Ok(()),
+                    Err(e) => {
+                        last_err = Some(e);
+                        std::thread::sleep(std::time::Duration::from_millis(50 + attempt * 25));
                     }
                 }
+            }
 
-                // 2. Clean up any empty category subfolders (Archives, Others, etc.) in the download dir
-                let settings = self.get_settings();
-                let category_names = ["Archives", "Videos", "Music", "Documents", "Programs", "Others"];
-                for cat in &category_names {
-                    let cat_path = PathBuf::from(&settings.download_dir).join(cat);
-                    if cat_path.is_dir() {
-                        if let Ok(mut entries) = std::fs::read_dir(&cat_path) {
-                            if entries.next().is_none() {
-                                let _ = std::fs::remove_dir(&cat_path);
-                            }
-                        }
+            if let Some(err) = last_err {
+                // If still locked, attempt truncate to 0 bytes so disk space is freed immediately
+                if let Ok(f) = std::fs::OpenOptions::new().write(true).truncate(true).open(p) {
+                    drop(f);
+                    if std::fs::remove_file(p).is_ok() {
+                        return Ok(());
+                    }
+                }
+                return Err(format!(
+                    "Impossible de supprimer le fichier '{}' : {} (le fichier est peut-être ouvert dans un lecteur externe ou une autre application)",
+                    p.display(),
+                    err
+                ));
+            }
+
+            Ok(())
+        };
+
+        let mut errors = Vec::new();
+
+        if let Err(e) = delete_single_path(&path) {
+            errors.push(e);
+        }
+
+        if norm_part.exists() {
+            let _ = delete_single_path(&norm_part);
+        }
+
+        // Clean up empty parent directory if it was an auto-created subfolder (never delete the root download dir)
+        let base_dir = PathBuf::from(base_download_dir);
+        if let Some(parent) = path.parent() {
+            if parent != base_dir && parent.starts_with(&base_dir) {
+                if let Ok(mut entries) = std::fs::read_dir(parent) {
+                    if entries.next().is_none() {
+                        let _ = std::fs::remove_dir(parent);
                     }
                 }
             }
         }
 
+        // Clean up empty category subfolders
+        let category_names = ["Archives", "Videos", "Music", "Documents", "Programs", "Others"];
+        for cat in &category_names {
+            let cat_path = PathBuf::from(base_download_dir).join(cat);
+            if cat_path.is_dir() {
+                if let Ok(mut entries) = std::fs::read_dir(&cat_path) {
+                    if entries.next().is_none() {
+                        let _ = std::fs::remove_dir(&cat_path);
+                    }
+                }
+            }
+        }
+
+        if !errors.is_empty() {
+            return Err(errors.join(", "));
+        }
+
+        Ok(())
+    }
+
+    pub fn remove_download(&self, id: &str, delete_file: bool) -> Result<(), String> {
+        let (dest_path, ctrl_opt) = {
+            let mut map = self.downloads.write();
+            let c = map.remove(id);
+            let p = c.as_ref().map(|ctrl| ctrl.item.read().dest_path.clone());
+            (p, c)
+        };
+
+        if let Some(ctrl) = ctrl_opt {
+            ctrl.cancel_flag.store(true, Ordering::SeqCst);
+        }
+
+        // Fallback: look up in SQLite if it wasn't in memory map
+        let target_dest = if let Some(p) = dest_path {
+            Some(p)
+        } else if let Ok(all) = self.storage.load_all_downloads() {
+            all.into_iter().find(|d| d.id == id).map(|d| d.dest_path)
+        } else {
+            None
+        };
+
+        if delete_file {
+            if let Some(ref path_str) = target_dest {
+                let settings = self.get_settings();
+                Self::safe_delete_file_on_disk(path_str, &settings.download_dir)?;
+            }
+        }
+
         self.storage.delete_download(id).map_err(|e| e.to_string())?;
+        self.update_keepawake_status();
         Ok(())
     }
 

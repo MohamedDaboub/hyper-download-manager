@@ -71,6 +71,7 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
   const { language } = useI18n();
   const [showSegments, setShowSegments] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteFromDisk, setDeleteFromDisk] = useState(true);
   const [showVideoPreview, setShowVideoPreview] = useState(false);
   const isVideoFile = /\.(mp4|m4v|mov|webm|mkv|ts|avi)$/i.test(item.file_name);
   const [extracting, setExtracting] = useState(false);
@@ -569,34 +570,54 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
 
       {/* Delete Confirmation Modal inline */}
       {showDeleteConfirm && (
-        <div className="mt-3 p-3 rounded-lg bg-slate-900 border border-rose-500/40 text-xs">
-          <p className="text-slate-200 mb-2 font-medium">
-            Confirmer la suppression de ce téléchargement ?
-          </p>
-          <div className="flex items-center gap-2">
+        <div className="mt-3 p-3.5 rounded-xl bg-slate-900/95 border border-rose-500/50 shadow-lg text-xs space-y-3 animate-in fade-in duration-200">
+          <div className="flex items-center gap-2 text-rose-400 font-semibold">
+            <Trash2 className="w-4 h-4 text-rose-400" />
+            <span>Supprimer le téléchargement</span>
+          </div>
+
+          <div className="text-slate-300 text-xs">
+            Êtes-vous sûr de vouloir supprimer <span className="font-mono font-semibold text-slate-100">{item.file_name}</span> ?
+          </div>
+
+          <label className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-950/70 border border-slate-800 hover:border-slate-700 cursor-pointer transition-colors">
+            <input
+              type="checkbox"
+              checked={deleteFromDisk}
+              onChange={(e) => setDeleteFromDisk(e.target.checked)}
+              className="mt-0.5 rounded border-slate-700 text-rose-600 focus:ring-rose-500 bg-slate-900 cursor-pointer"
+            />
+            <div className="flex-1 text-[11px] leading-tight">
+              <span className="font-medium text-slate-200">
+                Supprimer définitivement le fichier physique sur le disque
+              </span>
+              <span className="text-rose-400 font-mono ml-1.5 font-semibold">
+                ({formatBytes(item.downloaded_bytes || item.total_size || 0)})
+              </span>
+              <div className="text-[10px] text-slate-400 font-mono truncate mt-0.5" title={item.dest_path}>
+                {item.dest_path}
+              </div>
+            </div>
+          </label>
+
+          <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-800/80">
             <button
-              onClick={() => {
-                onRemove(item.id, false);
-                setShowDeleteConfirm(false);
-              }}
-              className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200"
-            >
-              Retirer de la liste uniquement
-            </button>
-            <button
-              onClick={() => {
-                onRemove(item.id, true);
-                setShowDeleteConfirm(false);
-              }}
-              className="px-3 py-1.5 rounded bg-rose-600 hover:bg-rose-500 text-white font-medium"
-            >
-              Supprimer également le fichier sur le disque
-            </button>
-            <button
+              type="button"
               onClick={() => setShowDeleteConfirm(false)}
-              className="px-3 py-1.5 rounded bg-transparent hover:bg-slate-800 text-slate-400"
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition-colors"
             >
               Annuler
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onRemove(item.id, deleteFromDisk);
+                setShowDeleteConfirm(false);
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-medium shadow-sm transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{deleteFromDisk ? 'Supprimer définitivement' : 'Retirer de la liste'}</span>
             </button>
           </div>
         </div>

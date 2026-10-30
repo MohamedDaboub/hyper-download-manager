@@ -84,8 +84,11 @@ pub async fn remove_download(
     state: State<'_, AppState>,
     id: String,
     delete_file: Option<bool>,
+    #[allow(non_snake_case)]
+    deleteFile: Option<bool>,
 ) -> Result<(), String> {
-    state.engine.remove_download(&id, delete_file.unwrap_or(false))
+    let should_delete = delete_file.or(deleteFile).unwrap_or(false);
+    state.engine.remove_download(&id, should_delete)
 }
 
 #[tauri::command]
