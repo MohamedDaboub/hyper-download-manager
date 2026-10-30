@@ -443,13 +443,19 @@ impl DownloadEngine {
                 return Ok(());
             }
 
+            // Fast path: try immediate delete with zero latency
+            if std::fs::remove_file(p).is_ok() {
+                return Ok(());
+            }
+
+            // Retry path with rapid backoff for Windows file lock release
             let mut last_err = None;
-            for attempt in 0..10 {
+            for attempt in 0..6 {
+                std::thread::sleep(std::time::Duration::from_millis(15 + attempt * 20));
                 match std::fs::remove_file(p) {
                     Ok(_) => return Ok(()),
                     Err(e) => {
                         last_err = Some(e);
-                        std::thread::sleep(std::time::Duration::from_millis(50 + attempt * 25));
                     }
                 }
             }

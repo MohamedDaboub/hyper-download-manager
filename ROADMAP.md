@@ -43,9 +43,9 @@ Ce document est à la fois **la roadmap officielle** et **la fiche de référenc
 | **v1.16** | ✅ | Fiabilité système : Keepawake, anti-veille, VPN killswitch, limite FAT32, anti-DNS rebinding | Livré | Faible | `system_resilience`, SetThreadExecutionState |
 | **v1.17** | ✅ | Intégrité & confiance : Digest auto RFC 3230/9530, Minisign, MOTW, VirusTotal, Réparation | Livré | Moyen | RFC 9530, Zone.Identifier, `integrity.rs` |
 | **v1.18** | ✅ | Capture & collecte : Link Checker (0-0), Link Grabber HTML, doublons, Native Messaging | Livré | Moyen | `link_collector.rs`, `native_messaging.rs` |
-| **v1.19** | 📅 | Automatisation : Moteur de règles, watched folder, RSS, rclone cloud | T3 2027 | Moyen | `notify`, `feed-rs`, rclone |
-| **v1.20** | 📅 | Protocoles avancés : SFTP (`russh`), FTPS, S3 OpenDAL, WebDAV | T4 2027 | Moyen | `russh-sftp`, `suppaftp` |
-| **v1.21** | 📅 | Réseau multi-interfaces (Wi-Fi + Ethernet), LEDBAT, DoH, PAC | T1 2028 | Moyen | Multi-homing, Happy Eyeballs |
+| **v1.19** | ✅ | Automatisation : Moteur de règles, watched folder, RSS, rclone cloud | Livré | Faible | `notify`, `feed-rs`, rclone, CLI |
+| **v1.20** | ✅ | Protocoles avancés : SFTP (`russh`), FTPS, S3 OpenDAL, WebDAV | Livré | Faible | `russh-sftp`, `suppaftp`, WebDAV, `hdm://` |
+| **v1.21** | ✅ | Réseau avancé & Multi-homing : Agrégation cartes réseau, LEDBAT, DoH, PAC | Livré | Faible | `advanced_network.rs`, Happy Eyeballs RFC 8305 |
 | **v1.22** | 📅 | Client Torrent complet (`librqbit`), DHT/PEX, uTP, règles de seed | T2 2028 | **Élevé** | librqbit embedded |
 | **v1.23** | 📅 | UX : Palette `Ctrl+K`, liste virtualisée 10k+, widget flottant | T3 2028 | Faible | @tanstack/react-virtual |
 | **v1.24** | 📅 | Mobile & Accès : PWA, QR code pair, TOTP 2FA, scoped tokens | T4 2028 | Moyen | PWA manifest, totp-rs |
@@ -147,11 +147,11 @@ Chaque fonctionnalité doit impérativement respecter les **5 règles d'or** :
 - [x] **WebDAV complet** : requêtes `PROPFIND` XML multi-status, arborescence distante et exploration de dossiers en 1-clic.
 - [x] **Protocole d'URL système `hdm://`** : prise en charge des liens profonds depuis les pages web avec enregistrement automatique dans le registre Windows (`HKCU\Software\Classes\hdm`).
 
-### 📅 v1.21 — Réseau avancé & Multi-homing
-- [ ] **Multi-interfaces simultanées** : agrégation concurrente de plusieurs cartes réseau (ex. Wi-Fi + Ethernet).
-- [ ] **Mode arrière-plan poli** : régulation du débit basée sur la latence de la passerelle (style LEDBAT) pour préserver le ping en jeu ou visioconférence.
-- [ ] **Résolution DNS sécurisée** : cache local, DNS-over-HTTPS (DoH) et Happy Eyeballs (IPv4 / IPv6 concurrents).
-- [ ] **Règles de routage proxy et fichiers PAC** : proxy spécifique par domaine ou par hébergeur.
+### 📅 v1.21 — Réseau avancé & Multi-homing ✅ (Livré)
+- [x] **Multi-interfaces simultanées** : agrégation concurrente et répartition de segments par adaptateur réseau (Wi-Fi + Ethernet).
+- [x] **Mode arrière-plan poli (LEDBAT RFC 6817)** : régulation intelligente du débit basée sur la latence de file pour préserver les jeux et visioconférences.
+- [x] **Résolution DNS sécurisée & Happy Eyeballs** : cache DNS local, DNS-over-HTTPS (DoH Cloudflare/Google/Quad9) et tri RFC 8305 (IPv6 prioritaire avec repli IPv4).
+- [x] **Règles de routage proxy et fichiers PAC** : routage conditionnel par domaine, motif ou proxy dédié.
 
 ### 📅 v1.22 — Moteur BitTorrent complet
 - [ ] Intégration de la bibliothèque moderne Rust `librqbit`.

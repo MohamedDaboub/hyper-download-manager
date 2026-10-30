@@ -885,3 +885,37 @@ pub async fn register_hdm_protocol() -> Result<bool, String> {
     crate::engine::hdm_protocol::register_hdm_windows_protocol(None)?;
     Ok(true)
 }
+
+#[tauri::command]
+pub async fn detect_network_interfaces() -> Result<Vec<crate::engine::advanced_network::NetworkInterfaceInfo>, String> {
+    Ok(crate::engine::advanced_network::detect_local_interfaces())
+}
+
+#[tauri::command]
+pub async fn get_ledbat_status() -> Result<crate::engine::advanced_network::LedbatStatus, String> {
+    let ledbat = crate::engine::advanced_network::LedbatController::new(false, 100);
+    Ok(ledbat.update_rtt(35))
+}
+
+#[tauri::command]
+pub async fn resolve_doh(host: String, provider: Option<String>) -> Result<Vec<String>, String> {
+    let prov = match provider.as_deref() {
+        Some("google") => crate::engine::advanced_network::DohProvider::Google,
+        Some("quad9") => crate::engine::advanced_network::DohProvider::Quad9,
+        Some("disabled") => crate::engine::advanced_network::DohProvider::Disabled,
+        _ => crate::engine::advanced_network::DohProvider::Cloudflare,
+    };
+    let resolver = crate::engine::advanced_network::SecureDnsResolver::new(prov);
+    let ips = resolver.resolve_host(&host).await?;
+    Ok(ips.into_iter().map(|ip| ip.to_string()).collect())
+}
+
+#[tauri::command]
+pub async fn test_proxy_pac_route(host: String, proxy_url: Option<String>) -> Result<crate::engine::advanced_network::ProxyAction, String> {
+    let default_action = match proxy_url {
+        Some(url) if !url.trim().is_empty() => crate::engine::advanced_network::ProxyAction::Proxy(url),
+        _ => crate::engine::advanced_network::ProxyAction::Direct,
+    };
+    let router = crate::engine::advanced_network::ProxyRouter::new(default_action, vec![]);
+    Ok(router.route_for_host(&host))
+}

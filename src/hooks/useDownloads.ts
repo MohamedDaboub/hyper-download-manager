@@ -127,11 +127,15 @@ export function useDownloads() {
   };
 
   const removeDownload = async (id: string, deleteFile: boolean = false) => {
+    // Instantaneous UI removal (optimistic)
+    const previous = downloads;
+    setDownloads((prev) => prev.filter((d) => d.id !== id));
     try {
       await apiRemoveDownload(id, deleteFile);
-      setDownloads((prev) => prev.filter((d) => d.id !== id));
     } catch (err: any) {
       console.error('Erreur lors de la suppression du téléchargement:', err);
+      // Revert if error
+      setDownloads(previous);
       alert(`Erreur de suppression: ${typeof err === 'string' ? err : err.message || err}`);
       await refreshDownloads();
     }

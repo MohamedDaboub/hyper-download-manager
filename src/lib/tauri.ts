@@ -835,3 +835,43 @@ export async function apiRegisterHdmProtocol(): Promise<boolean> {
   if (!isTauriEnvironment()) return true;
   return await invoke<boolean>('register_hdm_protocol');
 }
+
+export async function apiDetectNetworkInterfaces(): Promise<import('../types/download').NetworkInterfaceInfo[]> {
+  if (!isTauriEnvironment()) {
+    return [
+      { name: 'Ethernet', ip_address: '192.168.1.50', is_ipv6: false, is_loopback: false, is_active: true },
+      { name: 'Wi-Fi 6', ip_address: '192.168.1.51', is_ipv6: false, is_loopback: false, is_active: true },
+      { name: 'Loopback', ip_address: '127.0.0.1', is_ipv6: false, is_loopback: true, is_active: true },
+    ];
+  }
+  return await invoke<import('../types/download').NetworkInterfaceInfo[]>('detect_network_interfaces');
+}
+
+export async function apiGetLedbatStatus(): Promise<import('../types/download').LedbatStatus> {
+  if (!isTauriEnvironment()) {
+    return {
+      enabled: true,
+      target_delay_ms: 100,
+      current_rtt_ms: 28,
+      base_rtt_ms: 22,
+      queue_delay_ms: 6,
+      is_throttling: false,
+      throttle_factor: 1.0,
+    };
+  }
+  return await invoke<import('../types/download').LedbatStatus>('get_ledbat_status');
+}
+
+export async function apiResolveDoh(host: string, provider: string = 'cloudflare'): Promise<string[]> {
+  if (!isTauriEnvironment()) {
+    return ['104.16.132.229', '104.16.133.229'];
+  }
+  return await invoke<string[]>('resolve_doh', { host, provider });
+}
+
+export async function apiTestProxyPacRoute(host: string, proxyUrl?: string): Promise<import('../types/download').ProxyAction> {
+  if (!isTauriEnvironment()) {
+    return 'Direct';
+  }
+  return await invoke<import('../types/download').ProxyAction>('test_proxy_pac_route', { host, proxyUrl });
+}

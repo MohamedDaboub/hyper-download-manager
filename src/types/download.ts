@@ -527,3 +527,24 @@ export interface EndgameStatus {
   lagging_segments_count: number;
   candidate_ranges: [number, number, number][];
 }
+
+export interface NetworkInterfaceInfo {
+  name: string;
+  ip_address: string;
+  is_ipv6: boolean;
+  is_loopback: boolean;
+  is_active: boolean;
+}
+
+export interface LedbatStatus {
+  enabled: boolean;
+  target_delay_ms: number;
+  current_rtt_ms: number;
+  base_rtt_ms: number;
+  queue_delay_ms: number;
+  is_throttling: boolean;
+  throttle_factor: number;
+}
+
+export type ProxyAction = 'Direct' | { Proxy: string };
+

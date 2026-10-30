@@ -138,6 +138,10 @@ pub fn run() {
             commands::list_webdav_directory,
             commands::resolve_s3_url,
             commands::register_hdm_protocol,
+            commands::detect_network_interfaces,
+            commands::get_ledbat_status,
+            commands::resolve_doh,
+            commands::test_proxy_pac_route,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
