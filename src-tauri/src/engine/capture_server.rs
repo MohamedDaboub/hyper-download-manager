@@ -16,6 +16,19 @@ impl CaptureServerHandle {
     }
 }
 
+fn constant_time_compare(a: &str, b: &str) -> bool {
+    let a_bytes = a.as_bytes();
+    let b_bytes = b.as_bytes();
+    if a_bytes.len() != b_bytes.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a_bytes.iter().zip(b_bytes.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
 fn spawn_async<F>(future: F)
 where
     F: std::future::Future<Output = ()> + Send + 'static,
@@ -80,14 +93,45 @@ pub fn start_capture_server(
                                 return;
                             }
 
-                            // Extract Authorization header
+                            // Anti-DNS-Rebinding protection: validate Host header strictly
+                            let host_line = request.lines().find(|l| {
+                                l.starts_with("Host:") || l.starts_with("host:")
+                            });
+
+                            let is_valid_host = match host_line {
+                                Some(line) => {
+                                    let val = line.split_once(':').map(|(_, v)| v.trim()).unwrap_or("");
+                                    let lower = val.to_lowercase();
+                                    lower.starts_with("127.0.0.1")
+                                        || lower.starts_with("localhost")
+                                        || lower.starts_with("[::1]")
+                                }
+                                None => false,
+                            };
+
+                            if !is_valid_host {
+                                let body = r#"{"error":"Forbidden: Invalid Host header (Anti-DNS-Rebinding Protection Active)"}"#;
+                                let res = format!(
+                                    "HTTP/1.1 403 Forbidden\r\n\
+                                     Content-Type: application/json\r\n\
+                                     Content-Length: {}\r\n\
+                                     Connection: close\r\n\r\n{}",
+                                    body.len(),
+                                    body
+                                );
+                                let _ = stream.write_all(res.as_bytes()).await;
+                                return;
+                            }
+
+                            // Extract Authorization header with constant-time comparison
                             let is_authorized = request.lines().any(|line| {
-                                if let Some(val) = line.strip_prefix("Authorization:") {
+                                if let Some(val) = line.strip_prefix("Authorization:").or_else(|| line.strip_prefix("authorization:")) {
                                     let trimmed = val.trim();
-                                    trimmed == format!("Bearer {}", token_c)
-                                } else if let Some(val) = line.strip_prefix("authorization:") {
-                                    let trimmed = val.trim();
-                                    trimmed == format!("Bearer {}", token_c)
+                                    if let Some(bearer_token) = trimmed.strip_prefix("Bearer ") {
+                                        constant_time_compare(bearer_token.trim(), &token_c)
+                                    } else {
+                                        false
+                                    }
                                 } else {
                                     false
                                 }

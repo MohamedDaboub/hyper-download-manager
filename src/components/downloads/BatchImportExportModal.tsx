@@ -11,6 +11,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { DownloadItem } from '../../types/download';
+import { useI18n } from '../../lib/i18n';
 
 interface BatchImportExportModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export const BatchImportExportModal: React.FC<BatchImportExportModalProps> = ({
   defaultStreams,
   onAddBatch,
 }) => {
+  const { t } = useI18n();
   if (!isOpen) return null;
 
   const [activeTab, setActiveTab] = useState<'import' | 'export'>('import');
@@ -49,7 +51,6 @@ export const BatchImportExportModal: React.FC<BatchImportExportModalProps> = ({
     for (const raw of lines) {
       const line = raw.trim();
       if (!line) continue;
-      // Match http:// or https://
       if (line.startsWith('http://') || line.startsWith('https://')) {
         result.push(line);
       }
@@ -69,7 +70,6 @@ export const BatchImportExportModal: React.FC<BatchImportExportModalProps> = ({
       if (!content) return;
 
       try {
-        // Try parsing JSON export
         const parsed = JSON.parse(content);
         if (Array.isArray(parsed)) {
           const urls = parsed
@@ -79,7 +79,6 @@ export const BatchImportExportModal: React.FC<BatchImportExportModalProps> = ({
           return;
         }
       } catch {
-        // Plain text file
         setInputText(content);
       }
     };
@@ -141,6 +140,7 @@ export const BatchImportExportModal: React.FC<BatchImportExportModalProps> = ({
         <button
           onClick={onClose}
           className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800/60 transition-colors"
+          title={t('common.close')}
         >
           <X className="w-5 h-5" />
         </button>
@@ -151,9 +151,9 @@ export const BatchImportExportModal: React.FC<BatchImportExportModalProps> = ({
             <ListPlus className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-white">Import / Export de Téléchargements</h2>
+            <h2 className="text-base font-bold text-white">{t('batchModal.title')}</h2>
             <p className="text-xs text-slate-400">
-              Ajoutez plusieurs liens simultanément ou sauvegardez votre file d'attente
+              {t('batchModal.pasteUrlsLabel')}
             </p>
           </div>
         </div>
@@ -169,7 +169,7 @@ export const BatchImportExportModal: React.FC<BatchImportExportModalProps> = ({
             }`}
           >
             <Download className="w-3.5 h-3.5" />
-            <span>📥 Importer des liens en masse</span>
+            <span>{t('batchModal.importTab')}</span>
           </button>
           <button
             onClick={() => setActiveTab('export')}
@@ -180,7 +180,7 @@ export const BatchImportExportModal: React.FC<BatchImportExportModalProps> = ({
             }`}
           >
             <Upload className="w-3.5 h-3.5" />
-            <span>📤 Exporter la file ({downloads.length})</span>
+            <span>{t('batchModal.exportTab')} ({downloads.length})</span>
           </button>
         </div>
 
@@ -189,11 +189,11 @@ export const BatchImportExportModal: React.FC<BatchImportExportModalProps> = ({
           <form onSubmit={handleImportSubmit} className="space-y-4 text-xs flex-1 flex flex-col">
             <div className="flex items-center justify-between">
               <label className="text-slate-300 font-semibold">
-                Collez vos URL (une par ligne) :
+                {t('batchModal.pasteUrlsLabel')}
               </label>
               <label className="flex items-center gap-1.5 text-cyan-400 hover:text-cyan-300 cursor-pointer font-medium">
                 <FileText className="w-3.5 h-3.5" />
-                <span>Charger un fichier .txt / .json</span>
+                <span>.txt / .json</span>
                 <input
                   type="file"
                   accept=".txt,.json"
@@ -207,7 +207,7 @@ export const BatchImportExportModal: React.FC<BatchImportExportModalProps> = ({
               rows={7}
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
-              placeholder="https://serveur.com/fichier1.iso&#10;https://serveur.com/fichier2.zip&#10;https://serveur.com/fichier3.mkv"
+              placeholder={t('batchModal.pasteUrlsPlaceholder')}
               className="w-full glass-input rounded-xl p-3 font-mono text-[11px] text-cyan-200 placeholder-slate-600 focus:ring-1 focus:ring-cyan-500/50 resize-none select-all"
             />
 
@@ -217,14 +217,14 @@ export const BatchImportExportModal: React.FC<BatchImportExportModalProps> = ({
                   detectedUrls.length > 0 ? 'text-emerald-400' : 'text-slate-500'
                 }`}
               >
-                {detectedUrls.length} URL{detectedUrls.length > 1 ? 's' : ''} valide{detectedUrls.length > 1 ? 's' : ''} détectée{detectedUrls.length > 1 ? 's' : ''}
+                {t('batchModal.detectedUrlsCount', { count: detectedUrls.length })}
               </span>
               <button
                 type="button"
                 onClick={() => setInputText('')}
                 className="text-slate-500 hover:text-slate-300"
               >
-                Effacer
+                {t('common.reset')}
               </button>
             </div>
 
@@ -233,7 +233,7 @@ export const BatchImportExportModal: React.FC<BatchImportExportModalProps> = ({
               <div>
                 <label className="block text-slate-300 font-semibold mb-1 flex items-center gap-1.5">
                   <Sliders className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Flux parallèles par fichier :</span>
+                  <span>{t('settings.defaultStreams')}</span>
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -245,51 +245,46 @@ export const BatchImportExportModal: React.FC<BatchImportExportModalProps> = ({
                     className="flex-1 accent-cyan-500"
                   />
                   <span className="font-mono text-cyan-300 font-bold w-12 text-right">
-                    {streams} flux
+                    {streams}
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center justify-end">
-                <label className="flex items-center gap-2 text-slate-300 cursor-pointer">
+              <div className="flex items-center">
+                <label className="flex items-center gap-2 cursor-pointer text-slate-300">
                   <input
                     type="checkbox"
                     checked={autoStart}
                     onChange={(e) => setAutoStart(e.target.checked)}
-                    className="rounded bg-slate-950 border-slate-700 text-cyan-500 focus:ring-cyan-500"
+                    className="rounded border-slate-700 text-cyan-500 focus:ring-cyan-500/30"
                   />
-                  <span>Démarrer automatiquement</span>
+                  <span>{t('addModal.startImmediately')}</span>
                 </label>
               </div>
             </div>
 
-            {/* Actions */}
-            <div className="mt-auto pt-3 border-t border-slate-800 flex justify-end gap-2">
+            <div className="flex justify-end gap-3 pt-3 border-t border-slate-800 mt-auto">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition-colors"
+                className="px-4 py-2 rounded-xl bg-transparent hover:bg-slate-800 text-slate-400 text-xs font-medium"
               >
-                Annuler
+                {t('common.cancel')}
               </button>
               <button
                 type="submit"
                 disabled={detectedUrls.length === 0 || importing}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-purple-600 to-cyan-500 hover:from-purple-500 hover:to-cyan-400 shadow-glow-accent transition-all disabled:opacity-40"
+                className="px-5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow-glow-cyan/20 flex items-center gap-2 disabled:opacity-50"
               >
                 {importSuccess ? (
                   <>
                     <CheckCircle2 className="w-4 h-4 text-emerald-300" />
-                    <span>Importé avec succès !</span>
+                    <span>{t('common.success')}</span>
                   </>
                 ) : (
                   <>
                     <Download className="w-4 h-4" />
-                    <span>
-                      {importing
-                        ? 'Ajout en cours...'
-                        : `Ajouter les ${detectedUrls.length} téléchargement${detectedUrls.length > 1 ? 's' : ''}`}
-                    </span>
+                    <span>{t('batchModal.startBatchBtn')}</span>
                   </>
                 )}
               </button>
@@ -300,53 +295,53 @@ export const BatchImportExportModal: React.FC<BatchImportExportModalProps> = ({
         {/* TAB 2: EXPORT */}
         {activeTab === 'export' && (
           <div className="space-y-4 text-xs flex-1 flex flex-col">
-            <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3">
-              <h3 className="font-semibold text-white">Exporter votre file de téléchargements</h3>
-              <p className="text-slate-400 text-[11px] leading-relaxed">
-                Vous pouvez exporter toutes les URLs actuelles vers le presse-papiers ou télécharger un fichier de sauvegarde JSON complet contenant les métadonnées de reprise.
-              </p>
+            <p className="text-slate-300">
+              {t('batchModal.exportTitle')}
+            </p>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+            <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="font-semibold text-slate-200">{t('batchModal.exportFormatTxt')}</h4>
+                  <p className="text-[11px] text-slate-400">
+                    {t('batchModal.pasteUrlsLabel')}
+                  </p>
+                </div>
                 <button
-                  type="button"
                   onClick={handleCopyAllUrls}
-                  className="flex items-center justify-center gap-2 p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold transition-colors"
+                  disabled={downloads.length === 0}
+                  className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-50"
                 >
-                  {copiedUrls ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-cyan-400" />}
-                  <span>{copiedUrls ? 'URLs copiées !' : 'Copier toutes les URLs'}</span>
+                  {copiedUrls ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedUrls ? t('common.copied') : t('batchModal.copyClipboardBtn')}</span>
                 </button>
+              </div>
 
+              <div className="border-t border-slate-800 pt-3 flex items-center justify-between">
+                <div>
+                  <h4 className="font-semibold text-slate-200">{t('batchModal.exportFormatJson')}</h4>
+                  <p className="text-[11px] text-slate-400">
+                    {t('downloadDetail.fileInfo')} + {t('downloadDetail.networkStats')}
+                  </p>
+                </div>
                 <button
-                  type="button"
                   onClick={handleDownloadJson}
-                  className="flex items-center justify-center gap-2 p-3 rounded-xl bg-cyan-950/40 hover:bg-cyan-900/60 border border-cyan-500/30 text-cyan-300 font-semibold transition-colors"
+                  disabled={downloads.length === 0}
+                  className="px-3.5 py-1.5 rounded-lg bg-cyan-950/60 hover:bg-cyan-900 text-cyan-300 border border-cyan-500/40 text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-50"
                 >
-                  <Download className="w-4 h-4" />
-                  <span>Télécharger la sauvegarde JSON</span>
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{t('batchModal.downloadFileBtn')}</span>
                 </button>
               </div>
             </div>
 
-            {/* Preview of URLs to export */}
-            <div className="flex-1 min-h-[140px] max-h-56 bg-slate-950 rounded-xl p-3 border border-slate-800 font-mono text-[11px] text-slate-300 overflow-y-auto select-all">
-              {downloads.length > 0 ? (
-                downloads.map((d, i) => (
-                  <div key={d.id} className="truncate py-0.5">
-                    <span className="text-slate-600 mr-2">{i + 1}.</span>
-                    <span>{d.url}</span>
-                  </div>
-                ))
-              ) : (
-                <div className="text-slate-600 italic">Aucun téléchargement dans la file d'attente</div>
-              )}
-            </div>
-
-            <div className="mt-auto pt-3 border-t border-slate-800 flex justify-end">
+            <div className="flex justify-end pt-3 border-t border-slate-800 mt-auto">
               <button
+                type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition-colors"
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium"
               >
-                Fermer
+                {t('common.close')}
               </button>
             </div>
           </div>

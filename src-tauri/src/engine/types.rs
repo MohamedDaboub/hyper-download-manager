@@ -254,6 +254,14 @@ pub struct AppSettings {
     pub auto_extract_archives: bool,
     #[serde(default = "default_language")]
     pub language: String,
+    #[serde(default = "default_true")]
+    pub keep_awake_during_download: bool,
+    #[serde(default)]
+    pub vpn_killswitch_enabled: bool,
+    #[serde(default)]
+    pub vpn_interface_name: String,
+    #[serde(default)]
+    pub pause_on_metered_connection: bool,
 }
 
 fn default_language() -> String {
@@ -324,6 +332,10 @@ impl Default for AppSettings {
             antivirus_scan_enabled: true,
             auto_extract_archives: false,
             language: "fr".to_string(),
+            keep_awake_during_download: true,
+            vpn_killswitch_enabled: false,
+            vpn_interface_name: String::new(),
+            pause_on_metered_connection: false,
         }
     }
 }

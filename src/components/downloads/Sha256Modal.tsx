@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, ShieldCheck, ShieldAlert, Copy, Check, RotateCw } from 'lucide-react';
 import { DownloadItem } from '../../types/download';
 import { apiVerifySha256 } from '../../lib/tauri';
+import { useI18n } from '../../lib/i18n';
 
 interface Sha256ModalProps {
   item: DownloadItem | null;
@@ -16,6 +17,7 @@ export const Sha256Modal: React.FC<Sha256ModalProps> = ({
   onClose,
   onHashUpdated,
 }) => {
+  const { t } = useI18n();
   if (!isOpen || !item) return null;
 
   const [expectedInput, setExpectedInput] = useState(item.expected_sha256 || '');
@@ -32,7 +34,7 @@ export const Sha256Modal: React.FC<Sha256ModalProps> = ({
       setComputedHash(hash);
       onHashUpdated(item.id, hash);
     } catch (err: any) {
-      setErrorMsg(typeof err === 'string' ? err : err.message || 'Erreur lors du calcul');
+      setErrorMsg(typeof err === 'string' ? err : err.message || t('common.error'));
     } finally {
       setVerifying(false);
     }
@@ -60,6 +62,7 @@ export const Sha256Modal: React.FC<Sha256ModalProps> = ({
         <button
           onClick={onClose}
           className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800/60 transition-colors"
+          title={t('common.close')}
         >
           <X className="w-5 h-5" />
         </button>
@@ -69,7 +72,7 @@ export const Sha256Modal: React.FC<Sha256ModalProps> = ({
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-white">Vérification d'intégrité SHA-256</h2>
+            <h2 className="text-base font-bold text-white">{t('sha256Modal.title')}</h2>
             <p className="text-xs text-slate-400 font-mono truncate max-w-[340px]">
               {item.file_name}
             </p>
@@ -80,13 +83,13 @@ export const Sha256Modal: React.FC<Sha256ModalProps> = ({
           {/* Expected Hash Input */}
           <div>
             <label className="block text-slate-300 font-semibold mb-1">
-              Empreinte SHA-256 officielle (attendue) :
+              {t('sha256Modal.expectedHashLabel')}
             </label>
             <input
               type="text"
               value={expectedInput}
               onChange={(e) => setExpectedInput(e.target.value)}
-              placeholder="Collez ici l'empreinte fournie par l'éditeur (64 caractères hex)..."
+              placeholder={t('sha256Modal.expectedPlaceholder')}
               className="w-full glass-input rounded-lg px-3 py-2 font-mono text-[11px] text-slate-100 placeholder-slate-500"
             />
           </div>
@@ -100,12 +103,12 @@ export const Sha256Modal: React.FC<Sha256ModalProps> = ({
             {verifying ? (
               <>
                 <RotateCw className="w-4 h-4 animate-spin text-cyan-300" />
-                <span>Calcul en streaming sans saturer la RAM...</span>
+                <span>{t('sha256Modal.calculating')}</span>
               </>
             ) : (
               <>
                 <ShieldCheck className="w-4 h-4" />
-                <span>Calculer et vérifier le fichier</span>
+                <span>{t('sha256Modal.verifyBtn')}</span>
               </>
             )}
           </button>
@@ -114,13 +117,13 @@ export const Sha256Modal: React.FC<Sha256ModalProps> = ({
           {computedHash && (
             <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
               <div className="flex items-center justify-between text-slate-400">
-                <span className="font-semibold text-slate-300">Empreinte calculée sur le disque :</span>
+                <span className="font-semibold text-slate-300">{t('sha256Modal.calculatedHashLabel')}</span>
                 <button
                   onClick={() => handleCopy(computedHash)}
                   className="flex items-center gap-1 text-[11px] text-cyan-400 hover:text-cyan-300 transition-colors"
                 >
-                  {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copied ? 'Copié' : 'Copier'}</span>
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copied ? t('common.copied') : t('common.copy')}</span>
                 </button>
               </div>
               <div className="p-2 rounded bg-slate-950 font-mono text-[10px] text-cyan-200 break-all select-all border border-slate-800/80">
@@ -131,7 +134,7 @@ export const Sha256Modal: React.FC<Sha256ModalProps> = ({
               {isMatched && (
                 <div className="p-2.5 rounded bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 flex items-center gap-2 font-medium">
                   <ShieldCheck className="w-4 h-4 flex-shrink-0 text-emerald-400" />
-                  <span>Intégrité confirmée : le fichier correspond parfaitement à l'empreinte attendue.</span>
+                  <span>{t('sha256Modal.statusValid')}</span>
                 </div>
               )}
 
@@ -139,10 +142,10 @@ export const Sha256Modal: React.FC<Sha256ModalProps> = ({
                 <div className="p-2.5 rounded bg-rose-950/40 border border-rose-500/40 text-rose-300 space-y-1 font-medium">
                   <div className="flex items-center gap-2 text-rose-200">
                     <ShieldAlert className="w-4 h-4 flex-shrink-0 text-rose-400" />
-                    <span>Échec de vérification : l'empreinte calculée ne correspond pas à l'empreinte attendue !</span>
+                    <span>{t('sha256Modal.statusMismatch')}</span>
                   </div>
                   <p className="text-[10px] text-rose-400 pl-6">
-                    Le fichier téléchargé peut être corrompu ou modifié par rapport à la source originale.
+                    {t('sha256Modal.integrityMismatchDesc')}
                   </p>
                 </div>
               )}
@@ -162,7 +165,7 @@ export const Sha256Modal: React.FC<Sha256ModalProps> = ({
             onClick={onClose}
             className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs transition-colors"
           >
-            Fermer
+            {t('common.close')}
           </button>
         </div>
       </div>

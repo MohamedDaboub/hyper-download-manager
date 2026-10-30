@@ -33,7 +33,15 @@ import {
   Languages,
 } from 'lucide-react';
 import { useI18n } from '../../lib/i18n';
-import { AppSettings, SignedDeclarativeRulesManifest, UpdateCheckResult, YtdlpStatus } from '../../types/download';
+import {
+  AppSettings,
+  SignedDeclarativeRulesManifest,
+  UpdateCheckResult,
+  YtdlpStatus,
+  FileSystemReport,
+  VpnStatusReport,
+  ResolverHealthItem,
+} from '../../types/download';
 import { ExtensionSnippetModal } from './ExtensionSnippetModal';
 import { playDownloadCompleteChime } from '../../lib/audio';
 import {
@@ -45,6 +53,9 @@ import {
   apiTestDebridAccount,
   apiTestProxyConnection,
   apiTestWebhook,
+  apiGetFilesystemInfo,
+  apiCheckVpnStatus,
+  apiGetResolversHealth,
 } from '../../lib/tauri';
 
 interface SettingsModalProps {
@@ -92,10 +103,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [reloadingRules, setReloadingRules] = useState(false);
   const [rulesReloadMsg, setRulesReloadMsg] = useState<string | null>(null);
 
+  // v1.16 Resilience & v1.25 Resolvers Health
+  const [testingResolvers, setTestingResolvers] = useState(false);
+  const [resolversHealth, setResolversHealth] = useState<ResolverHealthItem[] | null>(null);
+  const [fsInfo, setFsInfo] = useState<FileSystemReport | null>(null);
+  const [vpnStatus, setVpnStatus] = useState<VpnStatusReport | null>(null);
+
   React.useEffect(() => {
     apiCheckYtdlpStatus().then(setYtdlpStatus).catch(() => {});
     apiGetActiveDeclarativeRules().then(setRulesManifest).catch(() => {});
-  }, []);
+    if (isOpen) {
+      apiGetFilesystemInfo(settings.download_dir || '').then(setFsInfo).catch(() => {});
+      apiCheckVpnStatus().then(setVpnStatus).catch(() => {});
+    }
+  }, [isOpen, settings.download_dir]);
+
+  const handleTestResolvers = async () => {
+    setTestingResolvers(true);
+    try {
+      const list = await apiGetResolversHealth();
+      setResolversHealth(list);
+    } catch (err) {
+      console.error('Erreur test résolveurs :', err);
+    } finally {
+      setTestingResolvers(false);
+    }
+  };
 
   const handleReloadRules = async () => {
     setReloadingRules(true);
@@ -1590,6 +1623,163 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   )}
                 </div>
               )}
+            </div>
+
+            {/* Section: Fiabilité Système & Résilience Réelle (v1.16) */}
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="p-1.5 rounded-lg bg-cyan-950/60 border border-cyan-500/30 text-cyan-400">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-bold text-slate-200">
+                      {t('settings.resilienceSection')}
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      {t('settings.keepAwakeDesc')}
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono text-[10px] border border-cyan-500/30">
+                  v1.16 P0
+                </span>
+              </div>
+
+              {/* Keepawake Switch */}
+              <div className="flex items-center justify-between p-3 rounded-lg bg-slate-950/60 border border-slate-800/80">
+                <div className="space-y-0.5">
+                  <div className="text-xs font-semibold text-slate-200">
+                    {t('settings.keepAwakeTitle')}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {t('settings.keepAwakeDesc')}
+                  </div>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.keep_awake_during_download ?? true}
+                    onChange={(e) => setForm({ ...form, keep_awake_during_download: e.target.checked })}
+                    className="sr-only peer"
+                  />
+                  <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-500"></div>
+                </label>
+              </div>
+
+              {/* VPN Killswitch Switch */}
+              <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800/80 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <div className="text-xs font-semibold text-slate-200 flex items-center gap-2">
+                      <span>{t('settings.vpnKillswitchTitle')}</span>
+                      {vpnStatus && (
+                        <span className={`text-[10px] font-mono px-2 py-0.2 rounded-full border ${vpnStatus.is_vpn_active ? 'bg-emerald-950/60 text-emerald-400 border-emerald-500/30' : 'bg-slate-800 text-slate-400 border-slate-700'}`}>
+                          {vpnStatus.is_vpn_active ? `VPN: ${vpnStatus.active_vpn_interfaces[0] || 'Actif'}` : t('systemResilience.vpnInactive')}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      {t('settings.vpnKillswitchDesc')}
+                    </div>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.vpn_killswitch_enabled ?? false}
+                      onChange={(e) => setForm({ ...form, vpn_killswitch_enabled: e.target.checked })}
+                      className="sr-only peer"
+                    />
+                    <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
+                  </label>
+                </div>
+                {form.vpn_killswitch_enabled && (
+                  <div className="pt-2 border-t border-slate-800/60">
+                    <label className="block text-[11px] text-slate-300 mb-1">
+                      {t('settings.vpnInterfaceLabel')}
+                    </label>
+                    <input
+                      type="text"
+                      value={form.vpn_interface_name || ''}
+                      onChange={(e) => setForm({ ...form, vpn_interface_name: e.target.value })}
+                      placeholder="e.g. wg0, tun0, WireGuard, Wintun..."
+                      className="w-full glass-input rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-100 placeholder-slate-500"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Metered Network Switch */}
+              <div className="flex items-center justify-between p-3 rounded-lg bg-slate-950/60 border border-slate-800/80">
+                <div className="space-y-0.5">
+                  <div className="text-xs font-semibold text-slate-200">
+                    {t('settings.meteredTitle')}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {t('settings.meteredDesc')}
+                  </div>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.pause_on_metered_connection ?? false}
+                    onChange={(e) => setForm({ ...form, pause_on_metered_connection: e.target.checked })}
+                    className="sr-only peer"
+                  />
+                  <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-600"></div>
+                </label>
+              </div>
+
+              {/* Filesystem Preflight Status */}
+              {fsInfo && (
+                <div className="p-3 rounded-lg bg-slate-950/40 border border-slate-800/60 flex items-center justify-between text-[11px]">
+                  <span className="text-slate-400">{t('systemResilience.filesystemLabel')}</span>
+                  <span className={`font-mono font-semibold px-2 py-0.5 rounded ${fsInfo.is_fat32 ? 'bg-amber-950/60 text-amber-300 border border-amber-500/40' : 'bg-emerald-950/60 text-emerald-300 border border-emerald-500/30'}`}>
+                    {fsInfo.fs_type} {fsInfo.is_fat32 ? `(${t('systemResilience.filesystemFat32Warning')})` : `(${t('systemResilience.filesystemNtfsOk')})`}
+                  </span>
+                </div>
+              )}
+
+              {/* Resolver Health Dashboard (v1.25) */}
+              <div className="pt-2 border-t border-slate-800 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h4 className="text-xs font-semibold text-slate-200">{t('settings.resolversHealthTitle')}</h4>
+                    <p className="text-[10px] text-slate-400">{t('settings.resolversHealthDesc')}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleTestResolvers}
+                    disabled={testingResolvers}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold text-cyan-300 bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-500/40 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${testingResolvers ? 'animate-spin' : ''}`} />
+                    <span>{testingResolvers ? t('settings.testingResolvers') : t('settings.testResolversBtn')}</span>
+                  </button>
+                </div>
+
+                {resolversHealth && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 max-h-48 overflow-y-auto custom-scrollbar">
+                    {resolversHealth.map((item) => (
+                      <div key={item.id} className="p-2 rounded-lg bg-slate-950/80 border border-slate-800 text-[11px] flex items-center justify-between">
+                        <div className="truncate max-w-[180px]">
+                          <span className="font-medium text-slate-200 block truncate">{item.name}</span>
+                          <span className="text-[9px] text-slate-500 font-mono">{item.notes}</span>
+                        </div>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${
+                          item.status === 'operational'
+                            ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-500/30'
+                            : item.status === 'degraded'
+                            ? 'bg-amber-950/80 text-amber-300 border border-amber-500/30'
+                            : 'bg-rose-950/80 text-rose-400 border border-rose-500/30'
+                        }`}>
+                          {item.status === 'operational' ? '🟢 OK' : item.status === 'degraded' ? '🟡 LENT' : '🔴 HS'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Section 8: Privacy & Security Guarantee */}

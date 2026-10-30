@@ -272,11 +272,62 @@ impl DownloadEngine {
         Ok(id)
     }
 
+    pub fn update_keepawake_status(&self) {
+        let has_active = self.downloads.read().values().any(|c| {
+            c.item.read().status == DownloadStatus::Downloading
+        });
+        let settings = self.settings.read().clone();
+        if settings.keep_awake_during_download {
+            super::system_resilience::set_system_keepawake(has_active);
+        }
+    }
+
     pub async fn start_download(&self, id: &str) -> Result<(), String> {
         let controller = {
             let map = self.downloads.read();
             map.get(id).cloned().ok_or_else(|| "Téléchargement introuvable".to_string())?
         };
+
+        let settings = self.settings.read().clone();
+
+        // Pre-flight check 1: VPN Killswitch (v1.16)
+        if settings.vpn_killswitch_enabled {
+            let custom_iface = if settings.vpn_interface_name.trim().is_empty() {
+                None
+            } else {
+                Some(settings.vpn_interface_name.as_str())
+            };
+            let vpn_report = super::system_resilience::check_vpn_status(true, custom_iface);
+            if !vpn_report.is_vpn_active {
+                let err_msg = "Téléchargement bloqué : VPN inactif (Coupe-circuit VPN activé)".to_string();
+                {
+                    let mut item = controller.item.write();
+                    item.status = DownloadStatus::Failed { reason: err_msg.clone() };
+                    item.error_message = Some(err_msg.clone());
+                    let _ = self.storage.save_download(&item);
+                }
+                let item_snap = controller.item.read().clone();
+                let _ = self.event_tx.send(DownloadProgressEvent::from_item(&item_snap, 0, None));
+                return Err(err_msg);
+            }
+        }
+
+        // Pre-flight check 2: FAT32 4 GiB limits (v1.16)
+        let (dest_path, total_size) = {
+            let item = controller.item.read();
+            (std::path::PathBuf::from(&item.dest_path), item.total_size)
+        };
+        if let Err(fat32_err) = super::system_resilience::validate_fat32_limits(&dest_path, total_size) {
+            {
+                let mut item = controller.item.write();
+                item.status = DownloadStatus::Failed { reason: fat32_err.clone() };
+                item.error_message = Some(fat32_err.clone());
+                let _ = self.storage.save_download(&item);
+            }
+            let item_snap = controller.item.read().clone();
+            let _ = self.event_tx.send(DownloadProgressEvent::from_item(&item_snap, 0, None));
+            return Err(fat32_err);
+        }
 
         {
             let mut item = controller.item.write();
@@ -287,6 +338,11 @@ impl DownloadEngine {
             }
             item.status = DownloadStatus::Downloading;
             item.error_message = None;
+        }
+
+        // Activate system keepawake if enabled
+        if settings.keep_awake_during_download {
+            super::system_resilience::set_system_keepawake(true);
         }
 
         controller.cancel_flag.store(false, Ordering::SeqCst);
@@ -331,6 +387,7 @@ impl DownloadEngine {
         let _ = self.storage.save_download(&item);
 
         let _ = self.event_tx.send(DownloadProgressEvent::from_item(&item, 0, None));
+        self.update_keepawake_status();
 
         Ok(())
     }
@@ -349,6 +406,7 @@ impl DownloadEngine {
         let _ = self.storage.save_download(&item);
 
         let _ = self.event_tx.send(DownloadProgressEvent::from_item(&item, 0, None));
+        self.update_keepawake_status();
 
         Ok(())
     }

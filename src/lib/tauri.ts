@@ -18,6 +18,9 @@ import {
   VideoMetadata,
   YtdlpStatus,
   EndgameStatus,
+  FileSystemReport,
+  VpnStatusReport,
+  ResolverHealthItem,
 } from '../types/download';
 
 export const isTauriEnvironment = (): boolean => {
@@ -449,4 +452,48 @@ export async function onDownloadProgress(
   return await listen<DownloadProgressEvent>('download-progress', (e) => {
     callback(e.payload);
   });
+}
+
+export async function apiGetFilesystemInfo(path: string): Promise<FileSystemReport> {
+  if (!isTauriEnvironment()) {
+    return {
+      fs_type: 'NTFS',
+      is_fat32: false,
+      path_checked: path,
+      max_file_size: null,
+    };
+  }
+  return await invoke<FileSystemReport>('get_filesystem_info', { path });
+}
+
+export async function apiCheckVpnStatus(): Promise<VpnStatusReport> {
+  if (!isTauriEnvironment()) {
+    return {
+      is_vpn_active: false,
+      active_vpn_interfaces: [],
+      killswitch_enabled: false,
+    };
+  }
+  return await invoke<VpnStatusReport>('check_vpn_killswitch_status');
+}
+
+export async function apiGetResolversHealth(): Promise<ResolverHealthItem[]> {
+  if (!isTauriEnvironment()) {
+    return [
+      { id: 'direct', name: 'Téléchargement Direct (HTTP/HTTPS)', status: 'operational', latency_ms: 24, last_checked: '2026-10-30', notes: 'HTTP 200 (24 ms)' },
+      { id: 'gdrive', name: 'Google Drive', status: 'operational', latency_ms: 45, last_checked: '2026-10-30', notes: 'HTTP 200 (45 ms)' },
+      { id: 'mega', name: 'Mega.nz (AES-128)', status: 'operational', latency_ms: 60, last_checked: '2026-10-30', notes: 'HTTP 200 (60 ms)' },
+      { id: 'gofile', name: 'GoFile.io', status: 'operational', latency_ms: 38, last_checked: '2026-10-30', notes: 'HTTP 200 (38 ms)' },
+      { id: '1fichier', name: '1fichier.com', status: 'operational', latency_ms: 32, last_checked: '2026-10-30', notes: 'HTTP 200 (32 ms)' },
+      { id: 'mailru', name: 'Cloud Mail.ru (Cloclo)', status: 'operational', latency_ms: 55, last_checked: '2026-10-30', notes: 'HTTP 200 (55 ms)' },
+      { id: 'swisstransfer', name: 'SwissTransfer', status: 'operational', latency_ms: 42, last_checked: '2026-10-30', notes: 'HTTP 200 (42 ms)' },
+      { id: 'pixeldrain', name: 'Pixeldrain', status: 'operational', latency_ms: 28, last_checked: '2026-10-30', notes: 'HTTP 200 (28 ms)' },
+    ];
+  }
+  return await invoke<ResolverHealthItem[]>('get_resolvers_health');
+}
+
+export async function apiSetKeepawake(active: boolean): Promise<boolean> {
+  if (!isTauriEnvironment()) return active;
+  return await invoke<boolean>('set_system_keepawake', { active });
 }

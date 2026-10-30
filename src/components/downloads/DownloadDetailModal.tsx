@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { DownloadItem } from '../../types/download';
 import { formatBytes, formatSpeed, formatSpeedPerMin, formatDuration } from '../../lib/formatters';
+import { useI18n } from '../../lib/i18n';
 
 interface DownloadDetailModalProps {
   item: DownloadItem | null;
@@ -34,6 +35,7 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
   onOpenFolder,
   onVerifySha256,
 }) => {
+  const { t } = useI18n();
   if (!isOpen || !item) return null;
 
   const isDownloading = item.status === 'downloading';
@@ -51,6 +53,7 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
         <button
           onClick={onClose}
           className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800/60 transition-colors"
+          title={t('common.close')}
         >
           <X className="w-5 h-5" />
         </button>
@@ -68,13 +71,13 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
               <span className="font-mono">{formatBytes(item.downloaded_bytes)}</span>
               <span>/</span>
               <span className="font-mono">
-                {item.total_size ? formatBytes(item.total_size) : 'Inconnue'}
+                {item.total_size ? formatBytes(item.total_size) : t('common.unknown')}
               </span>
               <span>•</span>
               <span className="text-cyan-400 font-semibold">{percent}%</span>
               <span>•</span>
               <span className="px-2 py-0.5 rounded-full bg-slate-800 text-[10px] font-mono uppercase text-slate-300">
-                {typeof item.status === 'string' ? item.status : 'erreur'}
+                {typeof item.status === 'string' ? item.status : 'error'}
               </span>
             </div>
           </div>
@@ -94,14 +97,14 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
           </div>
           <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
             <span>
-              Débit actuel : <span className="text-cyan-300 font-bold">{formatSpeed(item.speed)}</span>{' '}
+              {t('common.speed')} : <span className="text-cyan-300 font-bold">{formatSpeed(item.speed)}</span>{' '}
               <span className="text-purple-300 font-semibold">({formatSpeedPerMin(item.speed)})</span>
             </span>
             <span>
-              Moyenne : <span className="text-slate-200">{formatSpeed(item.avg_speed)}</span>{' '}
+              {t('downloadDetail.speedAvg')} <span className="text-slate-200">{formatSpeed(item.avg_speed)}</span>{' '}
               <span className="text-slate-500">({formatSpeedPerMin(item.avg_speed)})</span>
             </span>
-            <span>Temps restant : {formatDuration(item.eta_seconds)}</span>
+            <span>{t('common.eta')} : {formatDuration(item.eta_seconds)}</span>
           </div>
         </div>
 
@@ -111,11 +114,11 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
             <span className="flex items-center gap-1.5">
               <Layers className="w-4 h-4" />
               <span>
-                Répartition des segments ({item.segments.length} flux parallèles)
+                {t('downloadDetail.segmentsBreakdown')} ({item.segments.length})
               </span>
             </span>
             <span className="text-slate-400 font-normal font-mono lowercase">
-              {item.resumable ? 'reprise acceptée (HTTP 206)' : 'flux unique'}
+              {item.resumable ? 'HTTP 206' : t('downloadCard.singleStream')}
             </span>
           </h3>
 
@@ -132,7 +135,7 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
                 >
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-semibold text-slate-200">
-                      Flux #{seg.index + 1}
+                      {t('downloadCard.streamIndex', { index: seg.index + 1 })}
                     </span>
                     <span className="font-mono text-cyan-400">{segPercent}%</span>
                   </div>
@@ -151,7 +154,7 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
                       {formatBytes(seg.downloaded_bytes)} / {formatBytes(segTotal)}
                     </span>
                     <span>
-                      {seg.completed ? '✓ Terminé' : formatSpeed(seg.speed)}
+                      {seg.completed ? `✓ ${t('downloadCard.statusCompleted')}` : formatSpeed(seg.speed)}
                     </span>
                   </div>
                 </div>
@@ -165,7 +168,7 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
           <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 space-y-2">
             <div className="font-semibold text-slate-300 flex items-center gap-1.5">
               <Link className="w-3.5 h-3.5 text-cyan-400" />
-              <span>URL Source</span>
+              <span>{t('downloadDetail.url')}</span>
             </div>
             <div className="p-2 rounded bg-slate-950 font-mono text-[10px] text-cyan-200 break-all select-all">
               {item.url}
@@ -176,14 +179,14 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
             <div className="font-semibold text-slate-300 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <HardDrive className="w-3.5 h-3.5 text-purple-400" />
-                <span>Emplacement sur le disque</span>
+                <span>{t('downloadDetail.destination')}</span>
               </span>
               <button
                 onClick={() => onOpenFolder(item.dest_path)}
                 className="text-cyan-400 hover:text-cyan-300 text-[10px] flex items-center gap-1 transition-colors"
               >
                 <Folder className="w-3 h-3" />
-                <span>Ouvrir</span>
+                <span>{t('downloadCard.openFolder')}</span>
               </button>
             </div>
             <div className="p-2 rounded bg-slate-950 font-mono text-[10px] text-slate-300 break-all select-all">
@@ -198,15 +201,12 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
             <div className="flex items-center justify-between">
               <span className="font-semibold text-purple-200 flex items-center gap-2">
                 <Globe className="w-4 h-4 text-purple-400" />
-                <span>Miroirs Multi-Sources (Metalink RFC 5854)</span>
+                <span>{t('addModal.mirrorsMetalink')}</span>
               </span>
               <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono text-[10px] border border-purple-500/30">
-                {item.mirrors.length + 1} hôtes synchronisés
+                {item.mirrors.length + 1}
               </span>
             </div>
-            <p className="text-[11px] text-slate-400">
-              Les segments sont répartis entre le serveur source et ces miroirs pour maximiser la vitesse et assurer la tolérance aux pannes :
-            </p>
             <div className="space-y-1.5 max-h-28 overflow-y-auto custom-scrollbar pr-1">
               {item.mirrors.map((mirror, idx) => (
                 <div
@@ -214,7 +214,7 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
                   className="flex items-center justify-between p-1.5 rounded bg-slate-900/60 border border-slate-800 text-[11px] font-mono text-slate-300"
                 >
                   <span className="truncate max-w-[500px]">{mirror}</span>
-                  <span className="text-[10px] text-emerald-400 font-semibold shrink-0 ml-2">Actif</span>
+                  <span className="text-[10px] text-emerald-400 font-semibold shrink-0 ml-2">{t('common.active')}</span>
                 </div>
               ))}
             </div>
@@ -227,59 +227,28 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
             <div className="flex items-center justify-between">
               <span className="font-semibold text-cyan-200 flex items-center gap-2">
                 <Share2 className="w-4 h-4 text-cyan-400" />
-                <span>Moteur BitTorrent & Réseau P2P Décentralisé</span>
-              </span>
-              <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono text-[10px] border border-cyan-500/30">
-                P2P Swarm + WebSeed
+                <span>BitTorrent Swarm & P2P</span>
               </span>
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[11px] font-mono">
               <div className="p-2 rounded bg-slate-900/80 border border-slate-800">
-                <span className="text-slate-500 block text-[10px]">Pairs connectés :</span>
-                <span className="text-cyan-300 font-bold">{item.peers_count || 12}</span>
+                <span className="text-slate-500 block text-[10px]">Peers :</span>
+                <span className="text-cyan-300 font-bold">{item.peers_count || 0}</span>
               </div>
               <div className="p-2 rounded bg-slate-900/80 border border-slate-800">
-                <span className="text-slate-500 block text-[10px]">Sources (Seeds) :</span>
-                <span className="text-emerald-400 font-bold">{item.seeds_count || 5}</span>
+                <span className="text-slate-500 block text-[10px]">Seeds :</span>
+                <span className="text-emerald-400 font-bold">{item.seeds_count || 0}</span>
               </div>
               <div className="p-2 rounded bg-slate-900/80 border border-slate-800">
-                <span className="text-slate-500 block text-[10px]">Vitesse d'envoi :</span>
+                <span className="text-slate-500 block text-[10px]">Upload :</span>
                 <span className="text-purple-300 font-bold">{formatSpeed(item.upload_speed || 0)}</span>
               </div>
               <div className="p-2 rounded bg-slate-900/80 border border-slate-800">
-                <span className="text-slate-500 block text-[10px]">Ratio P2P :</span>
+                <span className="text-slate-500 block text-[10px]">Ratio :</span>
                 <span className="text-slate-200 font-bold">{(item.ratio || 0).toFixed(2)}</span>
               </div>
             </div>
-
-            {item.info_hash && (
-              <div>
-                <span className="text-slate-500 block text-[10px]">Empreinte BTIH (Info-Hash) :</span>
-                <span className="text-cyan-200/90 font-mono text-[11px] break-all select-all">
-                  {item.info_hash}
-                </span>
-              </div>
-            )}
-
-            {item.torrent_files && item.torrent_files.length > 0 && (
-              <div className="pt-1">
-                <span className="text-slate-400 block text-[11px] mb-1 font-semibold">
-                  Fichiers dans le torrent ({item.torrent_files.length}) :
-                </span>
-                <div className="max-h-28 overflow-y-auto space-y-1 custom-scrollbar pr-1">
-                  {item.torrent_files.map((file, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-center justify-between p-1.5 rounded bg-slate-900/60 text-[11px] font-mono border border-slate-800/60"
-                    >
-                      <span className="truncate text-slate-300 max-w-[400px]">{file.path}</span>
-                      <span className="text-slate-500 shrink-0 ml-2">{formatBytes(file.length)}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         )}
 
@@ -288,26 +257,26 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
           <div className="flex items-center justify-between">
             <span className="font-semibold text-slate-200 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Intégrité Cryptographique SHA-256</span>
+              <span>{t('sha256Modal.title')}</span>
             </span>
             <button
               onClick={() => onVerifySha256(item)}
               className="text-xs text-cyan-400 hover:text-cyan-300 font-semibold transition-colors"
             >
-              Vérifier l'empreinte
+              {t('sha256Modal.verifyBtn')}
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] font-mono">
             <div>
-              <span className="text-slate-500 block text-[10px]">Hash attendu :</span>
+              <span className="text-slate-500 block text-[10px]">{t('sha256Modal.expectedHashLabel')}</span>
               <span className="text-slate-300 break-all select-all">
-                {item.expected_sha256 || 'Non spécifié'}
+                {item.expected_sha256 || t('common.unknown')}
               </span>
             </div>
             <div>
-              <span className="text-slate-500 block text-[10px]">Hash calculé :</span>
+              <span className="text-slate-500 block text-[10px]">{t('sha256Modal.calculatedHashLabel')}</span>
               <span className="text-emerald-300 break-all select-all">
-                {item.computed_sha256 || 'Non calculé'}
+                {item.computed_sha256 || t('sha256Modal.statusNone')}
               </span>
             </div>
           </div>
@@ -322,7 +291,7 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-semibold transition-colors"
               >
                 <Pause className="w-3.5 h-3.5" />
-                <span>Mettre en pause</span>
+                <span>{t('downloadCard.pause')}</span>
               </button>
             ) : isPaused ? (
               <button
@@ -330,7 +299,7 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-semibold transition-colors"
               >
                 <Play className="w-3.5 h-3.5" />
-                <span>Reprendre</span>
+                <span>{t('downloadCard.resume')}</span>
               </button>
             ) : null}
 
@@ -339,7 +308,7 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors"
             >
               <Folder className="w-3.5 h-3.5" />
-              <span>Ouvrir le dossier</span>
+              <span>{t('downloadCard.openFolder')}</span>
             </button>
           </div>
 
@@ -347,7 +316,7 @@ export const DownloadDetailModal: React.FC<DownloadDetailModalProps> = ({
             onClick={onClose}
             className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors"
           >
-            Fermer
+            {t('common.close')}
           </button>
         </div>
       </div>

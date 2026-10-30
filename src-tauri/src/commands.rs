@@ -532,3 +532,32 @@ pub async fn get_endgame_status(
         &item.segments,
     ))
 }
+
+#[tauri::command]
+pub async fn get_filesystem_info(path: String) -> Result<crate::engine::system_resilience::FileSystemReport, String> {
+    Ok(crate::engine::system_resilience::detect_filesystem(std::path::Path::new(&path)))
+}
+
+#[tauri::command]
+pub async fn check_vpn_killswitch_status(
+    state: State<'_, AppState>,
+) -> Result<crate::engine::system_resilience::VpnStatusReport, String> {
+    let settings = state.engine.get_settings();
+    let iface = if settings.vpn_interface_name.trim().is_empty() {
+        None
+    } else {
+        Some(settings.vpn_interface_name.as_str())
+    };
+    Ok(crate::engine::system_resilience::check_vpn_status(settings.vpn_killswitch_enabled, iface))
+}
+
+#[tauri::command]
+pub async fn get_resolvers_health() -> Result<Vec<crate::engine::system_resilience::ResolverHealthItem>, String> {
+    Ok(crate::engine::system_resilience::evaluate_resolvers_health().await)
+}
+
+#[tauri::command]
+pub async fn set_system_keepawake(active: bool) -> Result<bool, String> {
+    crate::engine::system_resilience::set_system_keepawake(active);
+    Ok(crate::engine::system_resilience::is_system_keepawake_active())
+}

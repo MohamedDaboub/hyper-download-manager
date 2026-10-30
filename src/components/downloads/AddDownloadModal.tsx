@@ -23,6 +23,7 @@ import {
 import { ResourceMetadata } from '../../types/download';
 import { apiAnalyzeUrl, apiParseTorrentBytes, apiParseMetalink, apiResolveDebridLink } from '../../lib/tauri';
 import { formatBytes } from '../../lib/formatters';
+import { useI18n } from '../../lib/i18n';
 
 interface AddDownloadModalProps {
   isOpen: boolean;
@@ -54,6 +55,7 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
   debridProvider,
   debridApiKey,
 }) => {
+  const { t } = useI18n();
   const [url, setUrl] = useState(initialUrl || '');
   const [destDir, setDestDir] = useState(defaultDir);
   const [streams, setStreams] = useState(defaultStreams);
@@ -381,9 +383,9 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
               <Download className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">Nouveau téléchargement</h2>
+              <h2 className="text-base font-bold text-white">{t('addModal.title')}</h2>
               <p className="text-xs text-slate-400">
-                Analyse HTTP, segmentation multi-miroirs, débrideurs et P2P
+                {t('addModal.mirrorsMetalink')}
               </p>
             </div>
           </div>
@@ -473,7 +475,7 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
                 ) : (
                   <Search className="w-3.5 h-3.5 text-cyan-400" />
                 )}
-                <span>Analyser</span>
+                <span>{analyzing ? t('addModal.analyzing') : t('addModal.analyze')}</span>
               </button>
             </div>
 
@@ -1046,7 +1048,7 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
               onClick={onClose}
               className="px-4 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 bg-slate-800/40 hover:bg-slate-800 transition-colors cursor-pointer"
             >
-              Annuler
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -1056,15 +1058,15 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
               {submitting ? (
                 <>
                   <RotateCw className="w-4 h-4 animate-spin" />
-                  <span>Ajout en cours...</span>
+                  <span>{t('common.loading')}</span>
                 </>
               ) : (
                 <>
                   <Download className="w-4 h-4" />
                   <span>
                     {analysis?.torrent_files && analysis.torrent_files.length > 1 && !analysis.is_p2p
-                      ? `Télécharger tout le dossier (${analysis.torrent_files.length} fichiers)`
-                      : 'Lancer le téléchargement'}
+                      ? t('addModal.downloadFolderBtn', { count: analysis.torrent_files.length })
+                      : t('addModal.downloadBtn', { streams })}
                   </span>
                 </>
               )}

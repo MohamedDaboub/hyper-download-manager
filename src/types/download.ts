@@ -190,6 +190,32 @@ export interface AppSettings {
   antivirus_scan_enabled?: boolean;
   auto_extract_archives?: boolean;
   language?: 'fr' | 'en';
+  keep_awake_during_download?: boolean;
+  vpn_killswitch_enabled?: boolean;
+  vpn_interface_name?: string;
+  pause_on_metered_connection?: boolean;
+}
+
+export interface FileSystemReport {
+  fs_type: string;
+  is_fat32: boolean;
+  path_checked: string;
+  max_file_size: number | null;
+}
+
+export interface VpnStatusReport {
+  is_vpn_active: boolean;
+  active_vpn_interfaces: string[];
+  killswitch_enabled: boolean;
+}
+
+export interface ResolverHealthItem {
+  id: string;
+  name: string;
+  status: 'operational' | 'degraded' | 'down';
+  latency_ms: number;
+  last_checked: string;
+  notes: string;
 }
 
 export interface ServerPortStatus {

@@ -15,6 +15,7 @@ pub mod resolvers;
 pub mod scheduler;
 pub mod segment;
 pub mod storage;
+pub mod system_resilience;
 pub mod torrent;
 pub mod types;
 pub mod updater;

@@ -1,0 +1,101 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { Language, Translations } from './types';
+import { fr } from './fr';
+import { en } from './en';
+
+export * from './types';
+export { fr } from './fr';
+export { en } from './en';
+
+export const translations: Record<Language, Translations> = {
+  fr,
+  en,
+};
+
+export function getNestedTranslation(obj: any, path: string): string | undefined {
+  const parts = path.split('.');
+  let current = obj;
+  for (const part of parts) {
+    if (current && typeof current === 'object' && part in current) {
+      current = current[part];
+    } else {
+      return undefined;
+    }
+  }
+  return typeof current === 'string' ? current : undefined;
+}
+
+export function translate(
+  lang: Language,
+  key: string,
+  params?: Record<string, string | number>
+): string {
+  let template = getNestedTranslation(translations[lang], key);
+  if (!template && lang !== 'fr') {
+    template = getNestedTranslation(translations.fr, key);
+  }
+  if (!template) {
+    return key;
+  }
+
+  if (params) {
+    let result = template;
+    for (const [pKey, pVal] of Object.entries(params)) {
+      result = result.replace(new RegExp(`\\{${pKey}\\}`, 'g'), String(pVal));
+    }
+    return result;
+  }
+
+  return template;
+}
+
+export interface I18nContextType {
+  language: Language;
+  setLanguage: (lang: Language) => void;
+  t: (key: string, params?: Record<string, string | number>) => string;
+}
+
+const I18nContext = createContext<I18nContextType>({
+  language: 'fr',
+  setLanguage: () => {},
+  t: (key: string, params?: Record<string, string | number>) => translate('fr', key, params),
+});
+
+export const I18nProvider: React.FC<{
+  initialLanguage?: Language;
+  onLanguageChange?: (lang: Language) => void;
+  children: React.ReactNode;
+}> = ({ initialLanguage, onLanguageChange, children }) => {
+  const [language, setLanguageState] = useState<Language>(() => {
+    if (initialLanguage) return initialLanguage;
+    const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('hyper_dm_lang') : null;
+    return stored === 'en' || stored === 'fr' ? stored : 'fr';
+  });
+
+  useEffect(() => {
+    if (initialLanguage && initialLanguage !== language) {
+      setLanguageState(initialLanguage);
+    }
+  }, [initialLanguage]);
+
+  const setLanguage = (newLang: Language) => {
+    setLanguageState(newLang);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('hyper_dm_lang', newLang);
+    }
+    if (onLanguageChange) {
+      onLanguageChange(newLang);
+    }
+  };
+
+  const t = (key: string, params?: Record<string, string | number>) =>
+    translate(language, key, params);
+
+  return (
+    <I18nContext.Provider value={{ language, setLanguage, t }}>
+      {children}
+    </I18nContext.Provider>
+  );
+};
+
+export const useI18n = () => useContext(I18nContext);
