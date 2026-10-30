@@ -134,6 +134,10 @@ pub fn run() {
             commands::check_rss_feed_now,
             commands::get_rclone_status,
             commands::trigger_watched_folder_scan,
+            commands::inspect_extended_url,
+            commands::list_webdav_directory,
+            commands::resolve_s3_url,
+            commands::register_hdm_protocol,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -12,6 +12,10 @@ import {
   RefreshCw,
   Play,
   Copy,
+  Server,
+  FolderOpen,
+  Link,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   AutomationRule,
@@ -22,6 +26,8 @@ import {
   RssItem,
   RcloneStatus,
   AppSettings,
+  WebDavResource,
+  ExtendedProtocolInfo,
 } from '../../types/download';
 import {
   apiGetRules,
@@ -33,6 +39,10 @@ import {
   apiCheckRssFeedNow,
   apiGetRcloneStatus,
   apiTriggerWatchedFolderScan,
+  apiInspectExtendedUrl,
+  apiListWebDavDirectory,
+  apiResolveS3Url,
+  apiRegisterHdmProtocol,
 } from '../../lib/tauri';
 
 interface AutomationPageProps {
@@ -46,7 +56,7 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({
   onSaveSettings,
   onAddDownload,
 }) => {
-  const [activeTab, setActiveTab] = useState<'rules' | 'rss' | 'watched' | 'cloud' | 'cli'>('rules');
+  const [activeTab, setActiveTab] = useState<'rules' | 'rss' | 'watched' | 'cloud' | 'protocols' | 'cli'>('rules');
 
   // Rules state
   const [rules, setRules] = useState<AutomationRule[]>([]);
@@ -86,6 +96,25 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({
 
   const [savingSettings, setSavingSettings] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
+
+  // Extended Protocols state (v1.20)
+  const [webdavUrl, setWebdavUrl] = useState('https://cloud.example.com/remote.php/dav/files/user/');
+  const [webdavUser, setWebdavUser] = useState('');
+  const [webdavPass, setWebdavPass] = useState('');
+  const [webdavResources, setWebdavResources] = useState<WebDavResource[]>([]);
+  const [loadingWebdav, setLoadingWebdav] = useState(false);
+  const [webdavError, setWebdavError] = useState<string | null>(null);
+
+  const [s3Url, setS3Url] = useState('s3://my-bucket/archives/data.zip');
+  const [s3Region, setS3Region] = useState('eu-west-1');
+  const [s3AccessKey, setS3AccessKey] = useState('');
+  const [s3SecretKey, setS3SecretKey] = useState('');
+  const [resolvedS3Url, setResolvedS3Url] = useState<string | null>(null);
+
+  const [inspectUrlInput, setInspectUrlInput] = useState('');
+  const [inspectedProto, setInspectedProto] = useState<ExtendedProtocolInfo | null>(null);
+  const [registeringHdm, setRegisteringHdm] = useState(false);
+  const [hdmRegisteredMsg, setHdmRegisteredMsg] = useState<string | null>(null);
 
   // Load initial data
   useEffect(() => {
@@ -223,6 +252,65 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({
     }
   };
 
+  const handleListWebdav = async () => {
+    if (!webdavUrl.trim()) return;
+    setLoadingWebdav(true);
+    setWebdavError(null);
+    try {
+      const res = await apiListWebDavDirectory(
+        webdavUrl.trim(),
+        webdavUser || undefined,
+        webdavPass || undefined,
+        undefined
+      );
+      setWebdavResources(res);
+    } catch (e: any) {
+      setWebdavError(typeof e === 'string' ? e : e?.message || 'Erreur requête WebDAV PROPFIND');
+    } finally {
+      setLoadingWebdav(false);
+    }
+  };
+
+  const handleResolveS3 = async () => {
+    if (!s3Url.trim()) return;
+    try {
+      const res = await apiResolveS3Url(
+        s3Url.trim(),
+        s3Region || undefined,
+        s3AccessKey || undefined,
+        s3SecretKey || undefined
+      );
+      setResolvedS3Url(res);
+    } catch (e: any) {
+      alert(`Erreur signature S3 : ${e?.message || e}`);
+    }
+  };
+
+  const handleInspectUrl = async (input: string) => {
+    setInspectUrlInput(input);
+    if (!input.trim()) {
+      setInspectedProto(null);
+      return;
+    }
+    try {
+      const info = await apiInspectExtendedUrl(input.trim());
+      setInspectedProto(info);
+    } catch {}
+  };
+
+  const handleRegisterHdm = async () => {
+    setRegisteringHdm(true);
+    setHdmRegisteredMsg(null);
+    try {
+      await apiRegisterHdmProtocol();
+      setHdmRegisteredMsg('Schéma hdm:// enregistré avec succès dans le registre système !');
+    } catch (e: any) {
+      setHdmRegisteredMsg(`Erreur : ${e?.message || e}`);
+    } finally {
+      setRegisteringHdm(false);
+    }
+  };
+
   const copyToClipboard = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopiedCli(id);
@@ -317,6 +405,21 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({
             {rcloneStatus?.is_available && (
               <span className="w-2 h-2 rounded-full bg-cyan-400" />
             )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('protocols')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg font-medium transition-all ${
+              activeTab === 'protocols'
+                ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
+            }`}
+          >
+            <Server className="w-4 h-4" />
+            <span>Protocoles SFTP / S3 / WebDAV</span>
+            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-cyan-950 text-cyan-300 font-mono">
+              v1.20
+            </span>
           </button>
 
           <button
@@ -759,7 +862,267 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({
           </div>
         )}
 
-        {/* TAB 5: CLI TERMINAL INTERFACE */}
+        {/* TAB 5: EXTENDED PROTOCOLS (SFTP, FTP, S3, WEBDAV, HDM) */}
+        {activeTab === 'protocols' && (
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-base font-semibold text-white">Protocoles Étendus & Stockage Distant (v1.20)</h2>
+              <p className="text-xs text-slate-400">
+                Support natif SFTP (SSH), FTP/FTPS avec reprise REST, WebDAV PROPFIND, connecteur S3 SigV4 et protocole d'URL hdm://
+              </p>
+            </div>
+
+            {/* SECTION 1: WEBDAV REMOTE BROWSER */}
+            <div className="p-5 rounded-2xl border border-slate-800 bg-slate-900/60 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 font-semibold text-white text-sm">
+                  <FolderOpen className="w-4 h-4 text-cyan-400" />
+                  <span>Explorateur WebDAV Distant (Nextcloud, ownCloud, NAS Synology)</span>
+                </div>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950/80 text-cyan-400 border border-cyan-800/40">
+                  PROPFIND XML Multi-Status
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="md:col-span-2">
+                  <label className="font-semibold text-slate-300">URL du dossier WebDAV</label>
+                  <div className="flex gap-2 mt-1">
+                    <input
+                      type="text"
+                      value={webdavUrl}
+                      onChange={(e) => setWebdavUrl(e.target.value)}
+                      placeholder="https://cloud.example.com/remote.php/dav/files/user/"
+                      className="flex-1 glass-input rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-slate-500"
+                    />
+                    <button
+                      onClick={handleListWebdav}
+                      disabled={loadingWebdav || !webdavUrl.trim()}
+                      className="flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${loadingWebdav ? 'animate-spin' : ''}`} />
+                      <span>Explorer</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-300">Nom d'utilisateur (Optionnel)</label>
+                  <input
+                    type="text"
+                    value={webdavUser}
+                    onChange={(e) => setWebdavUser(e.target.value)}
+                    placeholder="user"
+                    className="w-full glass-input rounded-xl px-3 py-2 text-xs text-white mt-1"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-300">Mot de passe ou Jeton d'application</label>
+                  <input
+                    type="password"
+                    value={webdavPass}
+                    onChange={(e) => setWebdavPass(e.target.value)}
+                    placeholder="••••••••••••"
+                    className="w-full glass-input rounded-xl px-3 py-2 text-xs text-white mt-1"
+                  />
+                </div>
+              </div>
+
+              {webdavError && (
+                <div className="p-3 rounded-xl bg-rose-950/40 border border-rose-800/40 text-rose-300 text-xs font-mono">
+                  {webdavError}
+                </div>
+              )}
+
+              {webdavResources.length > 0 && (
+                <div className="space-y-2 pt-2 border-t border-slate-800">
+                  <div className="text-xs font-semibold text-slate-300">
+                    Fichiers trouvés sur le serveur ({webdavResources.length}) :
+                  </div>
+                  <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1">
+                    {webdavResources.map((res, i) => (
+                      <div
+                        key={i}
+                        className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between text-xs gap-3"
+                      >
+                        <div className="flex items-center gap-2.5 truncate">
+                          {res.is_directory ? (
+                            <FolderOpen className="w-4 h-4 text-amber-400 shrink-0" />
+                          ) : (
+                            <Server className="w-4 h-4 text-cyan-400 shrink-0" />
+                          )}
+                          <span className="font-medium text-white truncate" title={res.href}>
+                            {res.name}
+                          </span>
+                          {res.content_length && (
+                            <span className="text-[10px] text-slate-400 font-mono">
+                              ({(res.content_length / 1048576).toFixed(1)} Mo)
+                            </span>
+                          )}
+                        </div>
+
+                        {!res.is_directory && onAddDownload && (
+                          <button
+                            onClick={() => {
+                              const base = webdavUrl.replace(/\/+$/, '');
+                              const full = res.href.startsWith('http') ? res.href : `${base}/${res.name}`;
+                              onAddDownload(full);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-[11px] flex items-center gap-1 shrink-0 cursor-pointer"
+                          >
+                            <Play className="w-3 h-3" />
+                            <span>Télécharger</span>
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* SECTION 2: S3 OBJECT STORAGE & SIGV4 */}
+            <div className="p-5 rounded-2xl border border-slate-800 bg-slate-900/60 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 font-semibold text-white text-sm">
+                  <Cloud className="w-4 h-4 text-cyan-400" />
+                  <span>Stockage Objet S3, MinIO & Wasabi (AWS Signature V4)</span>
+                </div>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950/80 text-cyan-400 border border-cyan-800/40">
+                  s3:// & Presigned URLs
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="md:col-span-2">
+                  <label className="font-semibold text-slate-300">URL S3 ou chemin s3://</label>
+                  <input
+                    type="text"
+                    value={s3Url}
+                    onChange={(e) => setS3Url(e.target.value)}
+                    placeholder="s3://nom-bucket/chemin/fichier.zip"
+                    className="w-full glass-input rounded-xl px-3 py-2 text-xs font-mono text-white mt-1"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-300">Région AWS</label>
+                  <input
+                    type="text"
+                    value={s3Region}
+                    onChange={(e) => setS3Region(e.target.value)}
+                    placeholder="eu-west-1"
+                    className="w-full glass-input rounded-xl px-3 py-2 text-xs font-mono text-white mt-1"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-300">Access Key ID</label>
+                  <input
+                    type="text"
+                    value={s3AccessKey}
+                    onChange={(e) => setS3AccessKey(e.target.value)}
+                    placeholder="AKIA..."
+                    className="w-full glass-input rounded-xl px-3 py-2 text-xs font-mono text-white mt-1"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="font-semibold text-slate-300">Secret Access Key</label>
+                  <input
+                    type="password"
+                    value={s3SecretKey}
+                    onChange={(e) => setS3SecretKey(e.target.value)}
+                    placeholder="Secret Key S3"
+                    className="w-full glass-input rounded-xl px-3 py-2 text-xs font-mono text-white mt-1"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-slate-800">
+                {resolvedS3Url ? (
+                  <div className="flex items-center gap-2 truncate text-xs text-cyan-300 font-mono">
+                    <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span className="truncate" title={resolvedS3Url}>Prêt : {resolvedS3Url}</span>
+                  </div>
+                ) : <span />}
+
+                <div className="flex gap-2">
+                  <button
+                    onClick={handleResolveS3}
+                    className="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white transition-colors cursor-pointer"
+                  >
+                    Générer Signature SigV4
+                  </button>
+                  {resolvedS3Url && onAddDownload && (
+                    <button
+                      onClick={() => onAddDownload(resolvedS3Url)}
+                      className="px-4 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-xs font-semibold text-white transition-colors cursor-pointer"
+                    >
+                      Lancer le téléchargement S3
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* SECTION 3: SYSTEM PROTOCOL HDM:// & INSPECTOR */}
+            <div className="p-5 rounded-2xl border border-slate-800 bg-slate-900/60 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 font-semibold text-white text-sm">
+                  <Link className="w-4 h-4 text-amber-400" />
+                  <span>Protocole Système Profond (hdm://) & Inspecteur SFTP/FTP</span>
+                </div>
+                <button
+                  onClick={handleRegisterHdm}
+                  disabled={registeringHdm}
+                  className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>{registeringHdm ? 'Enregistrement...' : 'Enregistrer hdm:// dans Windows'}</span>
+                </button>
+              </div>
+
+              {hdmRegisteredMsg && (
+                <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-800/40 text-emerald-300 text-xs font-mono">
+                  {hdmRegisteredMsg}
+                </div>
+              )}
+
+              <div className="space-y-2 text-xs">
+                <label className="font-semibold text-slate-300">
+                  Inspecter une URL distante (SFTP, FTPS, FTP, S3, WebDAV ou hdm://)
+                </label>
+                <input
+                  type="text"
+                  value={inspectUrlInput}
+                  onChange={(e) => handleInspectUrl(e.target.value)}
+                  placeholder="ex: sftp://user@server.com:22/file.iso ou hdm://add?url=https://..."
+                  className="w-full glass-input rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-slate-500"
+                />
+
+                {inspectedProto && (
+                  <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-white">{inspectedProto.display_name}</span>
+                      <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 uppercase">
+                        {inspectedProto.protocol}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-[11px] font-mono text-slate-300">
+                      <div>Port par défaut : <span className="text-cyan-400">{inspectedProto.default_port}</span></div>
+                      <div>Reprise 206 : <span className="text-emerald-400">Supportée</span></div>
+                      <div>Multi-flux : <span className="text-emerald-400">Supporté</span></div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 6: CLI TERMINAL INTERFACE */}
         {activeTab === 'cli' && (
           <div className="space-y-6">
             <div>

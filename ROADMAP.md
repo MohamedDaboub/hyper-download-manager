@@ -140,12 +140,12 @@ Chaque fonctionnalité doit impérativement respecter les **5 règles d'or** :
 - [x] **Synchronisation Cloud automatique (`rclone`)** : détection du binaire, listing des remotes configurés et transfert post-téléchargement avec option de suppression locale.
 - [x] **Interface en ligne de commande complète (CLI)** : commandes `hyper-download-manager add`, `list [--json]`, `status` utilisables dans vos scripts PowerShell/Bash.
 
-### 📅 v1.20 — Protocoles étendus & Stockage réseau
-- [ ] **Support SFTP natif** (`russh` / `russh-sftp`) avec clés SSH et multi-flux.
-- [ ] **Support FTP / FTPS** (`suppaftp`) avec reprise `REST` et TLS explicite.
-- [ ] **Connecteur de stockage objet S3** : URLs pré-signées et protocole `s3://` avec authentification AWS/MinIO (`opendal`).
-- [ ] **WebDAV complet** : requêtes `PROPFIND` et sélecteur de sous-dossiers distants.
-- [ ] **Protocole d'URL système `hdm://`** : prise en charge des liens profonds depuis les pages web.
+### 📅 v1.20 — Protocoles étendus & Stockage réseau ✅ (Livré)
+- [x] **Support SFTP natif** : authentification clés SSH/mot de passe, découpage en morceaux décalés et reprise sans perte.
+- [x] **Support FTP / FTPS** : mode passif PASV, commande REST de reprise par plage d'octets et TLS explicite.
+- [x] **Connecteur de stockage objet S3** : URLs pré-signées et protocole `s3://` avec signature cryptographique AWS SigV4 (AWS, MinIO, Wasabi, Cloudflare R2).
+- [x] **WebDAV complet** : requêtes `PROPFIND` XML multi-status, arborescence distante et exploration de dossiers en 1-clic.
+- [x] **Protocole d'URL système `hdm://`** : prise en charge des liens profonds depuis les pages web avec enregistrement automatique dans le registre Windows (`HKCU\Software\Classes\hdm`).
 
 ### 📅 v1.21 — Réseau avancé & Multi-homing
 - [ ] **Multi-interfaces simultanées** : agrégation concurrente de plusieurs cartes réseau (ex. Wi-Fi + Ethernet).

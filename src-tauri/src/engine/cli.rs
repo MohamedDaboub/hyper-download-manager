@@ -6,7 +6,46 @@ pub fn handle_cli_command(args: &[String]) -> Result<bool, String> {
     }
 
     let subcmd = args[1].to_lowercase();
+
+    // Check for hdm:// deep-link invocation: hyper-download-manager.exe hdm://add?...
+    if subcmd.starts_with("hdm://") {
+        println!("⚡ Traitement du lien protocolaire HDM : {}", args[1]);
+        if let Ok(crate::engine::hdm_protocol::HdmCommand::Add {
+            url,
+            streams,
+            dest_dir,
+            auto_start,
+            ..
+        }) = crate::engine::hdm_protocol::parse_hdm_url(&args[1]) {
+            let rt = tokio::runtime::Builder::new_current_thread().enable_all().build();
+            if let Ok(runtime) = rt {
+                runtime.block_on(async {
+                    let client = reqwest::Client::new();
+                    let payload = json!({
+                        "url": url,
+                        "dest_dir": dest_dir,
+                        "streams": streams.unwrap_or(8),
+                        "auto_start": auto_start
+                    });
+                    let _ = client
+                        .post("http://127.0.0.1:9654/add")
+                        .json(&payload)
+                        .send()
+                        .await;
+                });
+            }
+        }
+        return Ok(true);
+    }
+
     match subcmd.as_str() {
+        "register-protocol" => {
+            match crate::engine::hdm_protocol::register_hdm_windows_protocol(None) {
+                Ok(_) => println!("✅ Protocole hdm:// enregistré avec succès dans le système."),
+                Err(e) => eprintln!("❌ Erreur d'enregistrement du protocole hdm:// : {}", e),
+            }
+            Ok(true)
+        }
         "add" => {
             if args.len() < 3 {
                 eprintln!("Usage: hyper-download-manager add <URL> [--dir <path>] [--streams <n>] [--start]");

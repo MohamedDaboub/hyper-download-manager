@@ -103,18 +103,39 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
   if (!isOpen) return null;
 
   const handleAnalyze = async (urlToAnalyze?: string) => {
-    const targetUrl = (urlToAnalyze || url).trim();
+    let targetUrl = (urlToAnalyze || url).trim();
     if (!targetUrl) return;
+
+    if (targetUrl.startsWith('hdm://')) {
+      try {
+        const u = new URL(targetUrl);
+        const innerUrl = u.searchParams.get('url');
+        if (innerUrl) {
+          targetUrl = innerUrl;
+          setUrl(innerUrl);
+          const s = u.searchParams.get('streams');
+          if (s) setStreams(parseInt(s) || 8);
+          const hash = u.searchParams.get('sha256') || u.searchParams.get('checksum');
+          if (hash) setExpectedSha256(hash);
+          const d = u.searchParams.get('dest') || u.searchParams.get('dir');
+          if (d) setDestDir(d);
+        }
+      } catch {}
+    }
 
     const isSupported =
       targetUrl.startsWith('http://') ||
       targetUrl.startsWith('https://') ||
       targetUrl.startsWith('magnet:') ||
       targetUrl.startsWith('ftp://') ||
-      targetUrl.startsWith('webdav://');
+      targetUrl.startsWith('ftps://') ||
+      targetUrl.startsWith('sftp://') ||
+      targetUrl.startsWith('s3://') ||
+      targetUrl.startsWith('webdav://') ||
+      targetUrl.startsWith('hdm://');
 
     if (!isSupported) {
-      setAnalysisError('Protocoles supportés : HTTP, HTTPS, magnet:, FTP, WebDAV.');
+      setAnalysisError('Protocoles supportés : HTTP, HTTPS, magnet:, FTP, FTPS, SFTP, S3, WebDAV, hdm://.');
       return;
     }
 

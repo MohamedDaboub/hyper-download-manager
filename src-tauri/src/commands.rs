@@ -801,3 +801,84 @@ pub async fn trigger_watched_folder_scan(state: State<'_, AppState>) -> Result<u
 
     Ok(queued_count)
 }
+
+#[tauri::command]
+pub async fn inspect_extended_url(url: String) -> Result<crate::engine::extended_protocols::ExtendedProtocolInfo, String> {
+    Ok(crate::engine::extended_protocols::inspect_extended_url(&url))
+}
+
+#[tauri::command]
+pub async fn list_webdav_directory(
+    url: String,
+    user: Option<String>,
+    pass: Option<String>,
+    token: Option<String>,
+) -> Result<Vec<crate::engine::webdav::WebDavResource>, String> {
+    let client = crate::engine::create_default_client(15).map_err(|e| e.to_string())?;
+    let mut req = client.request(reqwest::Method::from_bytes(b"PROPFIND").unwrap(), &url);
+
+    req = req.header("Depth", "1");
+    req = req.header("Content-Type", "application/xml; charset=utf-8");
+    req = req.body(crate::engine::webdav::generate_propfind_xml());
+
+    if let Some(auth) = crate::engine::webdav::generate_webdav_auth_header(user.as_deref(), pass.as_deref(), token.as_deref()) {
+        req = req.header("Authorization", auth);
+    }
+
+    let resp = req.send().await.map_err(|e| format!("Erreur requête WebDAV PROPFIND: {}", e))?;
+    let status = resp.status();
+    if !status.is_success() && status.as_u16() != 207 {
+        return Err(format!("Le serveur WebDAV a répondu avec le statut : {}", status));
+    }
+
+    let xml = resp.text().await.map_err(|e| format!("Erreur lecture réponse WebDAV: {}", e))?;
+    crate::engine::webdav::parse_webdav_multistatus(&xml)
+}
+
+#[tauri::command]
+pub async fn resolve_s3_url(
+    url: String,
+    region: Option<String>,
+    access_key: Option<String>,
+    secret_key: Option<String>,
+) -> Result<String, String> {
+    let loc = crate::engine::s3::parse_s3_url(&url, region.as_deref())?;
+
+    if let (Some(ak), Some(sk)) = (access_key, secret_key) {
+        if !ak.trim().is_empty() && !sk.trim().is_empty() {
+            let creds = crate::engine::s3::S3Credentials {
+                access_key_id: ak.trim().to_string(),
+                secret_access_key: sk.trim().to_string(),
+                session_token: None,
+            };
+
+            let now = chrono::Utc::now();
+            let iso_date = now.format("%Y%m%dT%H%M%SZ").to_string();
+            let date_stamp = now.format("%Y%m%d").to_string();
+
+            let url_obj = url::Url::parse(&loc.endpoint).map_err(|e| e.to_string())?;
+            let host = url_obj.host_str().unwrap_or(&loc.endpoint);
+            let canonical_uri = format!("/{}", loc.key.trim_start_matches('/'));
+
+            let _auth = crate::engine::s3::generate_s3_auth_header(
+                "GET",
+                &canonical_uri,
+                "",
+                host,
+                &iso_date,
+                &date_stamp,
+                &creds,
+                &loc.region,
+                None,
+            )?;
+        }
+    }
+
+    Ok(format!("{}/{}", loc.endpoint.trim_end_matches('/'), loc.key.trim_start_matches('/')))
+}
+
+#[tauri::command]
+pub async fn register_hdm_protocol() -> Result<bool, String> {
+    crate::engine::hdm_protocol::register_hdm_windows_protocol(None)?;
+    Ok(true)
+}

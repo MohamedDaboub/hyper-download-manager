@@ -347,6 +347,26 @@ export interface RcloneStatus {
   remotes: string[];
 }
 
+export type ExtendedProtocolType = 'http' | 'ftp' | 'ftps' | 'sftp' | 'webdav' | 's3' | 'hdm';
+
+export interface ExtendedProtocolInfo {
+  protocol: ExtendedProtocolType;
+  original_url: string;
+  display_name: string;
+  supports_resume: boolean;
+  supports_multistream: boolean;
+  default_port: number;
+  requires_credentials: boolean;
+}
+
+export interface WebDavResource {
+  href: string;
+  name: string;
+  is_directory: boolean;
+  content_length?: number | null;
+  last_modified?: string | null;
+}
+
 export interface FileSystemReport {
   fs_type: string;
   is_fat32: boolean;

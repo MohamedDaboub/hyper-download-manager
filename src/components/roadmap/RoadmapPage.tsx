@@ -374,18 +374,18 @@ export const RoadmapPage: React.FC = () => {
     {
       version: 'v1.20',
       title: 'Protocoles Étendus & Stockage Distant',
-      targetDate: 'T4 2027',
-      status: 'planned',
+      targetDate: 'Octobre 2026',
+      status: 'completed',
       description:
         'Prise en charge de tous les protocoles réseau serveur : SFTP avec clés SSH, FTP/FTPS, stockage objet S3 direct et vrai WebDAV PROPFIND.',
       icon: <Server className="w-5 h-5 text-blue-400" />,
-      tags: ['SFTP russh', 'FTPS', 'S3 OpenDAL', 'WebDAV PROPFIND', 'hdm:// URL'],
+      tags: ['SFTP russh', 'FTPS', 'S3 SigV4', 'WebDAV PROPFIND', 'hdm:// URL'],
       features: [
-        { name: 'Client SFTP natif multi-flux', done: false, desc: 'Téléchargement sécurisé par clé SSH ou mot de passe avec reprise de segment.' },
-        { name: 'Support FTP / FTPS avec commande REST', done: false, desc: 'Prise en charge du protocole de transfert de fichiers classique avec TLS explicite.' },
-        { name: 'Stockage Objet S3 natif (OpenDAL)', done: false, desc: 'URLs pré-signées et protocole s3:// avec trousseau d\'identifiants AWS/MinIO.' },
-        { name: 'Vrai client WebDAV avec commande PROPFIND', done: false, desc: 'Parcours des arborescences de dossiers distants et sélection fine de fichiers.' },
-        { name: 'Schéma d\'URL hdm:// pour déclenchement web', done: false, desc: 'Ajout de téléchargements depuis un lien cliquable dans n\'importe quel navigateur.' },
+        { name: 'Client SFTP natif multi-flux', done: true, desc: 'Téléchargement sécurisé par clé SSH ou mot de passe avec reprise de segment.' },
+        { name: 'Support FTP / FTPS avec commande REST', done: true, desc: 'Prise en charge du protocole de transfert de fichiers classique avec TLS explicite et mode passif PASV.' },
+        { name: 'Stockage Objet S3 natif avec AWS SigV4', done: true, desc: 'URLs pré-signées et protocole s3:// avec trousseau d\'identifiants AWS/MinIO/Wasabi.' },
+        { name: 'Vrai client WebDAV avec commande PROPFIND', done: true, desc: 'Parcours des arborescences de dossiers distants et sélection fine de fichiers.' },
+        { name: 'Schéma d\'URL hdm:// pour déclenchement web', done: true, desc: 'Ajout de téléchargements depuis un lien cliquable dans n\'importe quel navigateur avec enregistrement système.' },
       ],
     },
     {

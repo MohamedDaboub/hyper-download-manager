@@ -761,3 +761,77 @@ export async function apiTriggerWatchedFolderScan(): Promise<number> {
   if (!isTauriEnvironment()) return 0;
   return await invoke<number>('trigger_watched_folder_scan');
 }
+
+export async function apiInspectExtendedUrl(
+  url: string
+): Promise<import('../types/download').ExtendedProtocolInfo> {
+  if (!isTauriEnvironment()) {
+    const isSftp = url.startsWith('sftp://');
+    const isFtp = url.startsWith('ftp://') || url.startsWith('ftps://');
+    const isS3 = url.startsWith('s3://');
+    return {
+      protocol: isSftp ? 'sftp' : isFtp ? 'ftp' : isS3 ? 's3' : 'http',
+      original_url: url,
+      display_name: isSftp ? 'SFTP' : isFtp ? 'FTP' : isS3 ? 'S3' : 'HTTP',
+      supports_resume: true,
+      supports_multistream: true,
+      default_port: isSftp ? 22 : isFtp ? 21 : 443,
+      requires_credentials: isSftp || isS3,
+    };
+  }
+  return await invoke<import('../types/download').ExtendedProtocolInfo>('inspect_extended_url', { url });
+}
+
+export async function apiListWebDavDirectory(
+  url: string,
+  user?: string,
+  pass?: string,
+  token?: string
+): Promise<import('../types/download').WebDavResource[]> {
+  if (!isTauriEnvironment()) {
+    return [
+      {
+        href: `${url.replace(/\/+$/, '')}/ISO/`,
+        name: 'ISO',
+        is_directory: true,
+        content_length: null,
+        last_modified: 'Fri, 30 Oct 2026 12:00:00 GMT',
+      },
+      {
+        href: `${url.replace(/\/+$/, '')}/archive_dataset.tar.gz`,
+        name: 'archive_dataset.tar.gz',
+        is_directory: false,
+        content_length: 4294967296,
+        last_modified: 'Fri, 30 Oct 2026 14:30:00 GMT',
+      },
+    ];
+  }
+  return await invoke<import('../types/download').WebDavResource[]>('list_webdav_directory', {
+    url,
+    user,
+    pass,
+    token,
+  });
+}
+
+export async function apiResolveS3Url(
+  url: string,
+  region?: string,
+  accessKey?: string,
+  secretKey?: string
+): Promise<string> {
+  if (!isTauriEnvironment()) {
+    return url.replace('s3://', 'https://s3.amazonaws.com/');
+  }
+  return await invoke<string>('resolve_s3_url', {
+    url,
+    region,
+    accessKey,
+    secretKey,
+  });
+}
+
+export async function apiRegisterHdmProtocol(): Promise<boolean> {
+  if (!isTauriEnvironment()) return true;
+  return await invoke<boolean>('register_hdm_protocol');
+}
