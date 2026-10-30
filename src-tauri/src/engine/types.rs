@@ -292,6 +292,30 @@ pub struct AppSettings {
     pub auto_detect_checksums: bool,
     #[serde(default)]
     pub virustotal_api_key: String,
+    #[serde(default)]
+    pub watched_folder_enabled: bool,
+    #[serde(default)]
+    pub watched_folder_path: String,
+    #[serde(default = "default_watched_folder_action")]
+    pub watched_folder_action: String,
+    #[serde(default)]
+    pub rclone_auto_upload_enabled: bool,
+    #[serde(default)]
+    pub rclone_remote_target: String,
+    #[serde(default)]
+    pub rclone_delete_after_upload: bool,
+    #[serde(default)]
+    pub rss_auto_check_enabled: bool,
+    #[serde(default = "default_rss_interval")]
+    pub rss_check_interval_mins: u32,
+}
+
+fn default_watched_folder_action() -> String {
+    "rename".to_string()
+}
+
+fn default_rss_interval() -> u32 {
+    30
 }
 
 fn default_language() -> String {
@@ -369,6 +393,14 @@ impl Default for AppSettings {
             write_motw_on_complete: true,
             auto_detect_checksums: true,
             virustotal_api_key: String::new(),
+            watched_folder_enabled: false,
+            watched_folder_path: String::new(),
+            watched_folder_action: "rename".to_string(),
+            rclone_auto_upload_enabled: false,
+            rclone_remote_target: String::new(),
+            rclone_delete_after_upload: false,
+            rss_auto_check_enabled: false,
+            rss_check_interval_mins: 30,
         }
     }
 }

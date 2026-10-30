@@ -286,6 +286,65 @@ export interface AppSettings {
   write_motw_on_complete?: boolean;
   auto_detect_checksums?: boolean;
   virustotal_api_key?: string;
+  watched_folder_enabled?: boolean;
+  watched_folder_path?: string;
+  watched_folder_action?: 'rename' | 'move' | 'delete';
+  rclone_auto_upload_enabled?: boolean;
+  rclone_remote_target?: string;
+  rclone_delete_after_upload?: boolean;
+  rss_auto_check_enabled?: boolean;
+  rss_check_interval_mins?: number;
+}
+
+export type ConditionField = 'domain' | 'extension' | 'size_min' | 'size_max' | 'url_regex' | 'filename_regex' | 'time_range';
+export type ConditionOperator = 'equals' | 'contains' | 'matches' | 'greater_than' | 'less_than' | 'between';
+export type ActionType = 'set_dir' | 'set_streams' | 'set_speed_limit' | 'set_tag' | 'set_priority' | 'auto_extract' | 'rclone_upload' | 'run_command';
+
+export interface RuleCondition {
+  field: ConditionField;
+  operator: ConditionOperator;
+  value: string;
+}
+
+export interface RuleAction {
+  action_type: ActionType;
+  value: string;
+}
+
+export interface AutomationRule {
+  id: string;
+  name: string;
+  enabled: boolean;
+  priority: number;
+  conditions: RuleCondition[];
+  actions: RuleAction[];
+}
+
+export interface RssFeed {
+  id: string;
+  name: string;
+  url: string;
+  filter_regex?: string | null;
+  target_dir?: string | null;
+  category?: string | null;
+  check_interval_mins: number;
+  last_checked?: string | null;
+  enabled: boolean;
+}
+
+export interface RssItem {
+  guid: string;
+  title: string;
+  link: string;
+  pub_date?: string | null;
+  enclosure_url?: string | null;
+  enclosure_length?: number | null;
+}
+
+export interface RcloneStatus {
+  is_available: boolean;
+  version: string;
+  remotes: string[];
 }
 
 export interface FileSystemReport {

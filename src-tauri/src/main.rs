@@ -7,5 +7,12 @@ fn main() {
         hyper_download_manager_lib::run_native_messaging();
         return;
     }
+    if args.len() > 1 && !args[1].starts_with("-psn") {
+        if let Ok(handled) = hyper_download_manager_lib::run_cli(&args) {
+            if handled {
+                return;
+            }
+        }
+    }
     hyper_download_manager_lib::run();
 }

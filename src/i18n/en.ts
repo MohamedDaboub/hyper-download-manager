@@ -59,6 +59,7 @@ export const en: Translations = {
     failed: 'Failed',
     howItWorks: 'How it Works',
     roadmap: 'Roadmap & Milestones',
+    automation: 'Rules & Automation',
     globalSpeed: 'Global Speed',
     localCapture: 'Local Capture',
     clipboard: 'Clipboard',

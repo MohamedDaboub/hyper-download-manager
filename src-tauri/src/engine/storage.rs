@@ -88,6 +88,39 @@ impl Storage {
             CREATE TABLE IF NOT EXISTS settings (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS automation_rules (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                priority INTEGER NOT NULL DEFAULT 0,
+                conditions_json TEXT NOT NULL,
+                actions_json TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS rss_feeds (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                url TEXT NOT NULL,
+                filter_regex TEXT,
+                target_dir TEXT,
+                category TEXT,
+                check_interval_mins INTEGER NOT NULL DEFAULT 30,
+                last_checked TEXT,
+                enabled INTEGER NOT NULL DEFAULT 1
+            );
+
+            CREATE TABLE IF NOT EXISTS rss_items (
+                feed_id TEXT NOT NULL,
+                item_guid TEXT NOT NULL,
+                item_title TEXT NOT NULL,
+                item_link TEXT NOT NULL,
+                download_url TEXT NOT NULL,
+                seen_at TEXT NOT NULL,
+                downloaded INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (feed_id, item_guid)
             );"
         )?;
 
@@ -386,6 +419,149 @@ impl Storage {
         )?;
         Ok(())
     }
+
+    pub fn save_rule(&self, rule: &super::rules::AutomationRule) -> Result<(), StorageError> {
+        let conn = self.conn.lock().unwrap();
+        let cond_json = serde_json::to_string(&rule.conditions)?;
+        let act_json = serde_json::to_string(&rule.actions)?;
+        let created_at = chrono::Utc::now().to_rfc3339();
+        conn.execute(
+            "INSERT INTO automation_rules (id, name, enabled, priority, conditions_json, actions_json, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(id) DO UPDATE SET
+                 name = excluded.name,
+                 enabled = excluded.enabled,
+                 priority = excluded.priority,
+                 conditions_json = excluded.conditions_json,
+                 actions_json = excluded.actions_json;",
+            params![rule.id, rule.name, if rule.enabled { 1 } else { 0 }, rule.priority, cond_json, act_json, created_at],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_rules(&self) -> Result<Vec<super::rules::AutomationRule>, StorageError> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare("SELECT id, name, enabled, priority, conditions_json, actions_json FROM automation_rules ORDER BY priority ASC")?;
+        let rule_iter = stmt.query_map([], |row| {
+            let id: String = row.get(0)?;
+            let name: String = row.get(1)?;
+            let enabled_int: i32 = row.get(2)?;
+            let priority: i32 = row.get(3)?;
+            let cond_str: String = row.get(4)?;
+            let act_str: String = row.get(5)?;
+            Ok((id, name, enabled_int != 0, priority, cond_str, act_str))
+        })?;
+
+        let mut rules = Vec::new();
+        for r in rule_iter {
+            let (id, name, enabled, priority, cond_str, act_str) = r?;
+            let conditions = serde_json::from_str(&cond_str).unwrap_or_default();
+            let actions = serde_json::from_str(&act_str).unwrap_or_default();
+            rules.push(super::rules::AutomationRule {
+                id,
+                name,
+                enabled,
+                priority,
+                conditions,
+                actions,
+            });
+        }
+        Ok(rules)
+    }
+
+    pub fn delete_rule(&self, rule_id: &str) -> Result<(), StorageError> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute("DELETE FROM automation_rules WHERE id = ?1", params![rule_id])?;
+        Ok(())
+    }
+
+    pub fn save_rss_feed(&self, feed: &super::rss::RssFeed) -> Result<(), StorageError> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO rss_feeds (id, name, url, filter_regex, target_dir, category, check_interval_mins, last_checked, enabled)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+             ON CONFLICT(id) DO UPDATE SET
+                 name = excluded.name,
+                 url = excluded.url,
+                 filter_regex = excluded.filter_regex,
+                 target_dir = excluded.target_dir,
+                 category = excluded.category,
+                 check_interval_mins = excluded.check_interval_mins,
+                 last_checked = excluded.last_checked,
+                 enabled = excluded.enabled;",
+            params![
+                feed.id,
+                feed.name,
+                feed.url,
+                feed.filter_regex,
+                feed.target_dir,
+                feed.category,
+                feed.check_interval_mins,
+                feed.last_checked,
+                if feed.enabled { 1 } else { 0 },
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_rss_feeds(&self) -> Result<Vec<super::rss::RssFeed>, StorageError> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare("SELECT id, name, url, filter_regex, target_dir, category, check_interval_mins, last_checked, enabled FROM rss_feeds")?;
+        let feed_iter = stmt.query_map([], |row| {
+            let id: String = row.get(0)?;
+            let name: String = row.get(1)?;
+            let url: String = row.get(2)?;
+            let filter_regex: Option<String> = row.get(3)?;
+            let target_dir: Option<String> = row.get(4)?;
+            let category: Option<String> = row.get(5)?;
+            let check_interval_mins: u32 = row.get(6)?;
+            let last_checked: Option<String> = row.get(7)?;
+            let enabled_int: i32 = row.get(8)?;
+            Ok(super::rss::RssFeed {
+                id,
+                name,
+                url,
+                filter_regex,
+                target_dir,
+                category,
+                check_interval_mins,
+                last_checked,
+                enabled: enabled_int != 0,
+            })
+        })?;
+
+        let mut feeds = Vec::new();
+        for f in feed_iter {
+            feeds.push(f?);
+        }
+        Ok(feeds)
+    }
+
+    pub fn delete_rss_feed(&self, feed_id: &str) -> Result<(), StorageError> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute("DELETE FROM rss_feeds WHERE id = ?1", params![feed_id])?;
+        conn.execute("DELETE FROM rss_items WHERE feed_id = ?1", params![feed_id])?;
+        Ok(())
+    }
+
+    pub fn is_rss_item_seen(&self, feed_id: &str, guid: &str) -> Result<bool, StorageError> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare("SELECT COUNT(*) FROM rss_items WHERE feed_id = ?1 AND item_guid = ?2")?;
+        let count: i64 = stmt.query_row(params![feed_id, guid], |row| row.get(0))?;
+        Ok(count > 0)
+    }
+
+    pub fn mark_rss_item_seen(&self, feed_id: &str, item: &super::rss::RssItem, downloaded: bool) -> Result<(), StorageError> {
+        let conn = self.conn.lock().unwrap();
+        let seen_at = chrono::Utc::now().to_rfc3339();
+        let download_url = item.enclosure_url.as_deref().unwrap_or(&item.link);
+        conn.execute(
+            "INSERT OR REPLACE INTO rss_items (feed_id, item_guid, item_title, item_link, download_url, seen_at, downloaded)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![feed_id, item.guid, item.title, item.link, download_url, seen_at, if downloaded { 1 } else { 0 }],
+        )?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -477,5 +653,70 @@ mod tests {
         storage.delete_download("dl-123").unwrap();
         let empty = storage.load_all_downloads().unwrap();
         assert!(empty.is_empty());
+    }
+
+    #[test]
+    fn test_storage_rules_and_rss() {
+        let storage = Storage::open_in_memory().unwrap();
+
+        // Rules test
+        let rule = crate::engine::rules::AutomationRule {
+            id: "rule-1".to_string(),
+            name: "ISO to Linux folder".to_string(),
+            enabled: true,
+            priority: 1,
+            conditions: vec![crate::engine::rules::RuleCondition {
+                field: crate::engine::rules::ConditionField::Extension,
+                operator: crate::engine::rules::ConditionOperator::Equals,
+                value: "iso".to_string(),
+            }],
+            actions: vec![crate::engine::rules::RuleAction {
+                action_type: crate::engine::rules::ActionType::SetDir,
+                value: "C:/ISOs".to_string(),
+            }],
+        };
+        storage.save_rule(&rule).unwrap();
+
+        let rules = storage.get_rules().unwrap();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(rules[0].name, "ISO to Linux folder");
+
+        // RSS Feeds test
+        let feed = crate::engine::rss::RssFeed {
+            id: "feed-1".to_string(),
+            name: "Linux Distros".to_string(),
+            url: "https://distrowatch.com/rss".to_string(),
+            filter_regex: Some("(?i)ubuntu".to_string()),
+            target_dir: Some("C:/ISOs/Ubuntu".to_string()),
+            category: Some("OS".to_string()),
+            check_interval_mins: 15,
+            last_checked: None,
+            enabled: true,
+        };
+        storage.save_rss_feed(&feed).unwrap();
+
+        let feeds = storage.get_rss_feeds().unwrap();
+        assert_eq!(feeds.len(), 1);
+        assert_eq!(feeds[0].name, "Linux Distros");
+
+        // RSS Items deduplication test
+        let item = crate::engine::rss::RssItem {
+            guid: "distro-24.04".to_string(),
+            title: "Ubuntu 24.04 Released".to_string(),
+            link: "https://ubuntu.com/download".to_string(),
+            pub_date: None,
+            enclosure_url: Some("https://ubuntu.com/ubuntu-24.04.iso".to_string()),
+            enclosure_length: Some(4000000000),
+        };
+        assert!(!storage.is_rss_item_seen("feed-1", &item.guid).unwrap());
+        storage.mark_rss_item_seen("feed-1", &item, true).unwrap();
+        assert!(storage.is_rss_item_seen("feed-1", &item.guid).unwrap());
+
+        // Deletion
+        storage.delete_rule("rule-1").unwrap();
+        assert!(storage.get_rules().unwrap().is_empty());
+
+        storage.delete_rss_feed("feed-1").unwrap();
+        assert!(storage.get_rss_feeds().unwrap().is_empty());
     }
 }

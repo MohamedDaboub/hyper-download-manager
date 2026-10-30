@@ -673,3 +673,131 @@ pub async fn uninstall_native_messaging() -> Result<bool, String> {
 pub async fn get_native_messaging_status() -> Result<crate::engine::native_messaging::NativeHostStatus, String> {
     Ok(crate::engine::native_messaging::check_native_host_status())
 }
+
+#[tauri::command]
+pub async fn get_rules(state: State<'_, AppState>) -> Result<Vec<crate::engine::rules::AutomationRule>, String> {
+    state.engine.storage.get_rules().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn save_rule(
+    state: State<'_, AppState>,
+    rule: crate::engine::rules::AutomationRule,
+) -> Result<(), String> {
+    state.engine.storage.save_rule(&rule).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn delete_rule(state: State<'_, AppState>, rule_id: String) -> Result<(), String> {
+    state.engine.storage.delete_rule(&rule_id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn get_rss_feeds(state: State<'_, AppState>) -> Result<Vec<crate::engine::rss::RssFeed>, String> {
+    state.engine.storage.get_rss_feeds().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn save_rss_feed(
+    state: State<'_, AppState>,
+    feed: crate::engine::rss::RssFeed,
+) -> Result<(), String> {
+    state.engine.storage.save_rss_feed(&feed).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn delete_rss_feed(state: State<'_, AppState>, feed_id: String) -> Result<(), String> {
+    state.engine.storage.delete_rss_feed(&feed_id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn check_rss_feed_now(
+    state: State<'_, AppState>,
+    feed_id: String,
+) -> Result<Vec<crate::engine::rss::RssItem>, String> {
+    let feeds = state.engine.storage.get_rss_feeds().map_err(|e| e.to_string())?;
+    let feed = feeds.into_iter().find(|f| f.id == feed_id).ok_or_else(|| "Flux RSS introuvable".to_string())?;
+
+    let client = crate::engine::create_default_client(15).map_err(|e| e.to_string())?;
+    let items = crate::engine::rss::fetch_feed(&client, &feed.url).await?;
+
+    let filtered = crate::engine::rss::filter_feed_items(items, feed.filter_regex.as_deref());
+
+    // Auto-enqueue items if enabled and not seen yet
+    for item in &filtered {
+        if let Ok(seen) = state.engine.storage.is_rss_item_seen(&feed.id, &item.guid) {
+            if !seen {
+                let download_url = item.enclosure_url.as_deref().unwrap_or(&item.link);
+                let _ = state.engine.add_download(
+                    download_url.to_string(),
+                    feed.target_dir.clone(),
+                    None,
+                    None,
+                    true,
+                ).await;
+                let _ = state.engine.storage.mark_rss_item_seen(&feed.id, item, true);
+            }
+        }
+    }
+
+    Ok(filtered)
+}
+
+#[tauri::command]
+pub async fn get_rclone_status() -> Result<crate::engine::cloud_sync::RcloneStatus, String> {
+    tokio::task::spawn_blocking(|| {
+        let version_res = crate::engine::cloud_sync::check_rclone_version(None);
+        let remotes_res = crate::engine::cloud_sync::list_rclone_remotes(None);
+        Ok(crate::engine::cloud_sync::RcloneStatus {
+            is_available: version_res.is_ok(),
+            version: version_res.unwrap_or_else(|_| "Non installé".to_string()),
+            remotes: remotes_res.unwrap_or_default(),
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn trigger_watched_folder_scan(state: State<'_, AppState>) -> Result<usize, String> {
+    let settings = state.engine.get_settings();
+    if !settings.watched_folder_enabled || settings.watched_folder_path.trim().is_empty() {
+        return Ok(0);
+    }
+    let folder_path = std::path::PathBuf::from(settings.watched_folder_path.trim());
+    if !folder_path.is_dir() {
+        return Ok(0);
+    }
+
+    let action = crate::engine::watched_folder::parse_action_str(&settings.watched_folder_action);
+    let items = crate::engine::watched_folder::scan_watched_folder(&folder_path)?;
+
+    let mut queued_count = 0;
+    for item in items {
+        let mut success = false;
+        if item.is_torrent {
+            if let Some(bytes) = item.torrent_bytes {
+                if let Ok(torrent_meta) = crate::engine::torrent::parse_torrent_bytes(&bytes) {
+                    let magnet_url = format!("magnet:?xt=urn:btih:{}", torrent_meta.info_hash);
+                    if state.engine.add_download(magnet_url, None, None, None, true).await.is_ok() {
+                        success = true;
+                        queued_count += 1;
+                    }
+                }
+            }
+        } else {
+            for u in item.urls {
+                if state.engine.add_download(u, None, None, None, true).await.is_ok() {
+                    success = true;
+                    queued_count += 1;
+                }
+            }
+        }
+
+        if success {
+            let _ = crate::engine::watched_folder::handle_processed_file(&item.source_file, action, true);
+        }
+    }
+
+    Ok(queued_count)
+}

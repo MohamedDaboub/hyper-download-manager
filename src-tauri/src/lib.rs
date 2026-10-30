@@ -13,6 +13,10 @@ pub fn run_native_messaging() {
     engine::native_messaging::run_native_messaging_host_loop();
 }
 
+pub fn run_cli(args: &[String]) -> Result<bool, String> {
+    engine::cli::handle_cli_command(args)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -121,6 +125,15 @@ pub fn run() {
             commands::install_native_messaging,
             commands::uninstall_native_messaging,
             commands::get_native_messaging_status,
+            commands::get_rules,
+            commands::save_rule,
+            commands::delete_rule,
+            commands::get_rss_feeds,
+            commands::save_rss_feed,
+            commands::delete_rss_feed,
+            commands::check_rss_feed_now,
+            commands::get_rclone_status,
+            commands::trigger_watched_folder_scan,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

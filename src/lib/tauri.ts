@@ -677,3 +677,87 @@ export async function apiGetNativeMessagingStatus(): Promise<NativeHostStatus> {
   }
   return await invoke<NativeHostStatus>('get_native_messaging_status');
 }
+
+export async function apiGetRules(): Promise<import('../types/download').AutomationRule[]> {
+  if (!isTauriEnvironment()) {
+    return [
+      {
+        id: 'mock-rule-1',
+        name: 'Vidéos 4K vers Disque Média',
+        enabled: true,
+        priority: 1,
+        conditions: [{ field: 'extension', operator: 'equals', value: 'mkv' }],
+        actions: [{ action_type: 'set_dir', value: 'D:\\Videos' }],
+      },
+    ];
+  }
+  return await invoke<import('../types/download').AutomationRule[]>('get_rules');
+}
+
+export async function apiSaveRule(rule: import('../types/download').AutomationRule): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('save_rule', { rule });
+}
+
+export async function apiDeleteRule(ruleId: string): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('delete_rule', { ruleId });
+}
+
+export async function apiGetRssFeeds(): Promise<import('../types/download').RssFeed[]> {
+  if (!isTauriEnvironment()) {
+    return [
+      {
+        id: 'mock-rss-1',
+        name: 'DistroWatch Releases',
+        url: 'https://distrowatch.com/news/dwd.xml',
+        filter_regex: '(?i)ubuntu|debian',
+        check_interval_mins: 30,
+        enabled: true,
+      },
+    ];
+  }
+  return await invoke<import('../types/download').RssFeed[]>('get_rss_feeds');
+}
+
+export async function apiSaveRssFeed(feed: import('../types/download').RssFeed): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('save_rss_feed', { feed });
+}
+
+export async function apiDeleteRssFeed(feedId: string): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('delete_rss_feed', { feedId });
+}
+
+export async function apiCheckRssFeedNow(feedId: string): Promise<import('../types/download').RssItem[]> {
+  if (!isTauriEnvironment()) {
+    return [
+      {
+        guid: 'mock-guid-1',
+        title: 'Ubuntu 24.04.1 LTS Released',
+        link: 'https://releases.ubuntu.com/24.04/ubuntu-24.04.1-desktop-amd64.iso',
+        pub_date: new Date().toISOString(),
+        enclosure_url: 'https://releases.ubuntu.com/24.04/ubuntu-24.04.1-desktop-amd64.iso',
+        enclosure_length: 5900000000,
+      },
+    ];
+  }
+  return await invoke<import('../types/download').RssItem[]>('check_rss_feed_now', { feedId });
+}
+
+export async function apiGetRcloneStatus(): Promise<import('../types/download').RcloneStatus> {
+  if (!isTauriEnvironment()) {
+    return {
+      is_available: true,
+      version: 'rclone v1.66.0',
+      remotes: ['gdrive:', 'onedrive:', 'nas_sftp:'],
+    };
+  }
+  return await invoke<import('../types/download').RcloneStatus>('get_rclone_status');
+}
+
+export async function apiTriggerWatchedFolderScan(): Promise<number> {
+  if (!isTauriEnvironment()) return 0;
+  return await invoke<number>('trigger_watched_folder_scan');
+}

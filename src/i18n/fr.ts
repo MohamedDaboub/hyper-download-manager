@@ -59,6 +59,7 @@ export const fr: Translations = {
     failed: 'Échecs',
     howItWorks: 'Comment ça marche',
     roadmap: 'Feuille de route (Roadmap)',
+    automation: 'Règles & Automatisation',
     globalSpeed: 'Débit global',
     localCapture: 'Capture locale',
     clipboard: 'Presse-papiers',

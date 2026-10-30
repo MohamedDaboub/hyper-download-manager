@@ -133,12 +133,12 @@ Chaque fonctionnalité doit impérativement respecter les **5 règles d'or** :
 - [x] **Extension Native Messaging** : communication sécurisée bidirectionnelle par entrée/sortie standard sans ouvrir de port réseau local HTTP, avec auto-enregistrement dans le registre Windows.
 - [x] **Détecteur de flux multimédia** dans l'extension navigateur : détection non bloquante des manifestes vidéo (`.m3u8`, `.mpd`, flux direct MP4/Audio) avec badge de détection dynamique.
 
-### 📅 v1.19 — Règles, Automatisation & Cloud Sync
-- [ ] **Moteur de règles automatisé « Si... Alors... »** : tri automatique par domaine, extension, taille ou calendrier vers dossiers et priorités cibles.
-- [ ] **Dossier surveillé (Watched Folder)** : dépôt de fichiers `.txt`, `.torrent`, `.metalink` pour ajout instantané en file (`notify`).
-- [ ] **Lecteur de flux RSS/Atom** (`feed-rs`) : récupération automatique de nouveaux médias ou versions logicielles.
-- [ ] **Synchronisation Cloud automatique (`rclone`)** : transfert post-téléchargement vers Google Drive, S3, Backblaze B2, pCloud ou SFTP.
-- [ ] **Interface en ligne de commande complète (CLI)** : commandes `hdm add`, `list`, `pause`, `resume`, `verify` avec sortie JSON scriptable.
+### 📅 v1.19 — Règles, Automatisation & Cloud Sync ✅ (Livré)
+- [x] **Moteur de règles automatisé « Si... Alors... »** : tri automatique par domaine, extension, taille ou calendrier vers dossiers et priorités cibles.
+- [x] **Dossier surveillé (Watched Folder)** : dépôt de fichiers `.txt`, `.torrent`, `.metalink`, `.url` pour ajout instantané en file (`rename .added`, `move processed/`, `delete`).
+- [x] **Lecteur de flux RSS/Atom avec filtrage Regex** : récupération automatique et périodique de nouveaux médias ou versions logicielles avec déduplication SQLite des GUID.
+- [x] **Synchronisation Cloud automatique (`rclone`)** : détection du binaire, listing des remotes configurés et transfert post-téléchargement avec option de suppression locale.
+- [x] **Interface en ligne de commande complète (CLI)** : commandes `hyper-download-manager add`, `list [--json]`, `status` utilisables dans vos scripts PowerShell/Bash.
 
 ### 📅 v1.20 — Protocoles étendus & Stockage réseau
 - [ ] **Support SFTP natif** (`russh` / `russh-sftp`) avec clés SSH et multi-flux.

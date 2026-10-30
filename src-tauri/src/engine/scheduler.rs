@@ -24,8 +24,8 @@ use super::types::{
 use super::writer::PositionalFileWriter;
 
 pub struct DownloadEngine {
-    storage: Arc<Storage>,
-    settings: Arc<RwLock<AppSettings>>,
+    pub storage: Arc<Storage>,
+    pub settings: Arc<RwLock<AppSettings>>,
     downloads: Arc<RwLock<HashMap<String, Arc<DownloadController>>>>,
     event_tx: broadcast::Sender<DownloadProgressEvent>,
 }
@@ -152,11 +152,18 @@ impl DownloadEngine {
         let safe_name = sanitize_filename(&meta.file_name);
         meta.file_name = safe_name;
 
-        let category_dir = if default_settings.auto_categorize {
+        // v1.19 Automation Rules evaluation
+        let rules = self.storage.get_rules().unwrap_or_default();
+        let rule_summary = super::rules::evaluate_rules(&rules, &url, &meta.file_name, meta.total_size);
+
+        let category_dir = if let Some(ref override_dir) = rule_summary.override_dest_dir {
+            PathBuf::from(override_dir)
+        } else if default_settings.auto_categorize {
             target_dir.join(super::types::get_category_subfolder(&meta.file_name))
         } else {
             target_dir
         };
+        let num_streams = rule_summary.override_streams.unwrap_or(num_streams).clamp(1, 64);
         let full_path = category_dir.join(&meta.file_name);
 
         let validated_sha256 = if let Some(ref hash) = expected_sha256 {
@@ -1494,6 +1501,16 @@ async fn run_download_task(
                         let _ = event_tx_c.send(DownloadProgressEvent::from_item(&item_snapshot, 0, None));
                     }
                 }
+            });
+        }
+
+        // v1.19 Post-download: Automatic Cloud Upload via rclone
+        if settings.rclone_auto_upload_enabled && !settings.rclone_remote_target.is_empty() {
+            let file_path = std::path::PathBuf::from(&dest_path_str);
+            let remote = settings.rclone_remote_target.clone();
+            let delete_after = settings.rclone_delete_after_upload;
+            tokio::task::spawn_blocking(move || {
+                let _ = super::cloud_sync::upload_file_to_rclone(&file_path, &remote, delete_after, None);
             });
         }
     }

@@ -357,18 +357,18 @@ export const RoadmapPage: React.FC = () => {
     {
       version: 'v1.19',
       title: 'Moteur de Règles, Automatisation & Synchronisation Cloud',
-      targetDate: 'T3 2027',
-      status: 'planned',
+      targetDate: 'Octobre 2026',
+      status: 'completed',
       description:
         'Automatisation complète « Si... Alors... », surveillance de dossiers locaux, flux RSS/Atom et synchronisation vers Google Drive, S3 ou SFTP via rclone.',
       icon: <Layers className="w-5 h-5 text-amber-400" />,
       tags: ['Rules Engine', 'Watched Folder', 'RSS/Atom', 'rclone', 'CLI'],
       features: [
-        { name: 'Moteur de règles automatisées « Si... Alors... »', done: false, desc: 'Routage automatique vers dossiers de destination selon domaine, extension, taille ou calendrier.' },
-        { name: 'Dossier surveillé (Watched Folder)', done: false, desc: 'Dépôt de fichiers .torrent, .metalink ou .txt pour ajout immédiat en file active.' },
-        { name: 'Lecteur de flux RSS/Atom automatisé', done: false, desc: 'Surveillance et téléchargement périodique des nouvelles parutions ou mises à jour logicielles.' },
-        { name: 'Envoi automatique vers le Cloud via rclone', done: false, desc: 'Copie post-téléchargement vers Google Drive, AWS S3, Backblaze B2, pCloud ou SFTP distant.' },
-        { name: 'Interface CLI complète scriptable', done: false, desc: 'Commandes en ligne hdm add, list, pause, resume avec sortie JSON exploitable.' },
+        { name: 'Moteur de règles automatisées « Si... Alors... »', done: true, desc: 'Routage automatique vers dossiers de destination selon domaine, extension, taille ou calendrier.' },
+        { name: 'Dossier surveillé (Watched Folder)', done: true, desc: 'Dépôt de fichiers .torrent, .metalink, .txt ou .url pour ajout immédiat en file active.' },
+        { name: 'Lecteur de flux RSS/Atom automatisé avec regex', done: true, desc: 'Surveillance et téléchargement périodique des nouvelles parutions ou mises à jour logicielles.' },
+        { name: 'Envoi automatique vers le Cloud via rclone', done: true, desc: 'Copie post-téléchargement vers Google Drive, AWS S3, Backblaze B2, pCloud ou SFTP distant.' },
+        { name: 'Interface CLI complète scriptable', done: true, desc: 'Commandes en ligne hyper-download-manager add, list, status avec sortie JSON exploitable.' },
       ],
     },
     {

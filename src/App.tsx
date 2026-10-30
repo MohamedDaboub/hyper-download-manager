@@ -11,6 +11,7 @@ import { UpdateUrlModal } from './components/downloads/UpdateUrlModal';
 import { BatchImportExportModal } from './components/downloads/BatchImportExportModal';
 import { ExplanationPage } from './components/guide/ExplanationPage';
 import { RoadmapPage } from './components/roadmap/RoadmapPage';
+import { AutomationPage } from './components/automation/AutomationPage';
 import { useDownloads } from './hooks/useDownloads';
 import { useClipboardMonitor } from './hooks/useClipboardMonitor';
 import { AppSettings, DownloadItem } from './types/download';
@@ -205,6 +206,14 @@ export const App: React.FC = () => {
         {activeView === 'guide' && <ExplanationPage />}
 
         {activeView === 'roadmap' && <RoadmapPage />}
+
+        {activeView === 'automation' && (
+          <AutomationPage
+            settings={settings}
+            onSaveSettings={handleSaveSettings}
+            onAddDownload={addDownload}
+          />
+        )}
       </div>
 
       {/* Add Download Modal */}

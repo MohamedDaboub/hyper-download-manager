@@ -11,13 +11,14 @@ import {
   Zap,
   BookOpen,
   Compass,
+  Workflow,
 } from 'lucide-react';
 import { DownloadItem } from '../../types/download';
 import { formatSpeed } from '../../lib/formatters';
 import { useI18n } from '../../lib/i18n';
 
 export type CategoryFilter = 'all' | 'downloading' | 'paused' | 'completed' | 'failed';
-export type ActiveView = 'downloads' | 'guide' | 'roadmap';
+export type ActiveView = 'downloads' | 'guide' | 'roadmap' | 'automation';
 
 interface SidebarProps {
   activeView: ActiveView;
@@ -152,6 +153,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <Compass className={`w-4 h-4 ${activeView === 'roadmap' ? 'text-cyan-400' : 'text-blue-400'}`} />
               <span>{t('nav.roadmap')}</span>
+            </button>
+
+            <button
+              onClick={() => onSelectView('automation')}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+                activeView === 'automation'
+                  ? 'bg-slate-800/90 text-white border border-cyan-500/30 shadow-glow-cyan/20'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+              }`}
+            >
+              <Workflow className={`w-4 h-4 ${activeView === 'automation' ? 'text-cyan-400' : 'text-amber-400'}`} />
+              <span>{t('nav.automation') || 'Automatisation'}</span>
             </button>
           </nav>
         </div>
