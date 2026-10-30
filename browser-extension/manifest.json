@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Hyper Download Manager Connector",
-  "version": "1.1.0",
-  "description": "Capture et transmet vos téléchargements directement au moteur Hyper Download Manager",
+  "version": "1.3.0",
+  "description": "Capture et transmet vos téléchargements directement au moteur Hyper Download Manager (Automatique ou Sur Demande)",
   "icons": {
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
@@ -11,7 +11,8 @@
     "contextMenus",
     "storage",
     "notifications",
-    "downloads"
+    "downloads",
+    "activeTab"
   ],
   "host_permissions": [
     "http://127.0.0.1:9654/*",

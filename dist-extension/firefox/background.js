@@ -1,47 +1,54 @@
 // Hyper Download Manager - Background Service Worker
 const DEFAULT_PORT = 9654;
 
-// Cache of recently intercepted download URLs to avoid duplicate triggers
+// Cache des URLs récemment interceptées pour éviter les doublons instantanés
 const recentlyInterceptedUrls = new Set();
 
-// Create context menu entry on install or startup
+// Initialisation des menus et des paramètres par défaut
 chrome.runtime.onInstalled.addListener(() => {
+  // Menu contextuel sur clic droit (toujours actif pour les demandes explicites)
   chrome.contextMenus.create({
     id: 'hdm-capture-link',
     title: '⚡ Télécharger avec Hyper DM',
-    contexts: ['link', 'image', 'video', 'audio']
+    contexts: ['link', 'image', 'video', 'audio', 'selection', 'page']
   });
 
-  // Default auto-intercept setting to true
-  chrome.storage.local.get(['hdm_auto_intercept'], (res) => {
+  // Initialisation du booléen d'interception automatique (par défaut: false pour mode sur demande)
+  chrome.storage.local.get(['hdm_auto_intercept', 'hdm_port'], (res) => {
     if (res.hdm_auto_intercept === undefined) {
-      chrome.storage.local.set({ hdm_auto_intercept: true });
+      chrome.storage.local.set({ hdm_auto_intercept: false });
+    }
+    if (!res.hdm_port) {
+      chrome.storage.local.set({ hdm_port: DEFAULT_PORT });
     }
   });
 });
 
+// Écouteur Clic Droit : s'active toujours quand l'utilisateur le demande explicitement
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId === 'hdm-capture-link') {
-    const targetUrl = info.linkUrl || info.srcUrl;
+    const targetUrl = info.linkUrl || info.srcUrl || (info.selectionText && info.selectionText.startsWith('http') ? info.selectionText.trim() : null) || info.pageUrl || tab?.url;
     if (!targetUrl) return;
 
     await sendUrlToHyperDM(targetUrl, info.pageUrl || tab?.url);
   }
 });
 
-// Automatic Browser Download Interception
+// Interception automatique des téléchargements du navigateur
+// Ce code s'exécute uniquement si le booléen 'hdm_auto_intercept' est COCHÉ (true)
 if (chrome.downloads && chrome.downloads.onCreated) {
   chrome.downloads.onCreated.addListener(async (downloadItem) => {
     const stored = await chrome.storage.local.get(['hdm_auto_intercept']);
-    // If auto-intercept is explicitly disabled, do not intercept
-    if (stored.hdm_auto_intercept === false) {
+    
+    // Si la case n'est PAS cochée, on ne touche à rien : le navigateur télécharge normalement
+    if (!stored.hdm_auto_intercept) {
       return;
     }
 
     const downloadUrl = downloadItem.finalUrl || downloadItem.url;
     if (!downloadUrl) return;
 
-    // Ignore blob:, data:, chrome:, edge:, or internal browser URLs
+    // Ignorer les URLs internes au navigateur
     if (
       downloadUrl.startsWith('blob:') ||
       downloadUrl.startsWith('data:') ||
@@ -52,33 +59,40 @@ if (chrome.downloads && chrome.downloads.onCreated) {
       return;
     }
 
-    // Ignore if this exact URL was already intercepted in the last 10 seconds
+    // Éviter les boucles si déjà intercepté dans les 10 secondes
     if (recentlyInterceptedUrls.has(downloadUrl)) {
       return;
     }
 
-    // Add to cache and evict after 10 seconds
     recentlyInterceptedUrls.add(downloadUrl);
     setTimeout(() => {
       recentlyInterceptedUrls.delete(downloadUrl);
     }, 10000);
 
-    // Cancel browser's native slow single-stream download
+    // Annuler le téléchargement natif du navigateur
     chrome.downloads.cancel(downloadItem.id, () => {
       if (chrome.runtime.lastError) {
-        // Ignored if already finished or cancelled
+        // Déjà terminé ou annulé
       }
-      // Clean up the browser download history entry
       chrome.downloads.erase({ id: downloadItem.id }, () => {});
     });
 
-    // Send the direct resolved download stream to Hyper Download Manager
+    // Transmettre le flux à Hyper Download Manager
     await sendUrlToHyperDM(downloadUrl, downloadItem.referrer);
   });
 }
 
+// Écouteur de messages pour le popup (téléchargement à la demande)
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  if (request.action === 'send_to_hdm' && request.url) {
+    sendUrlToHyperDM(request.url, request.referer).then((result) => {
+      sendResponse(result);
+    });
+    return true; // Réponse asynchrone
+  }
+});
+
 async function sendUrlToHyperDM(url, referer) {
-  // Retrieve saved settings from chrome.storage
   const stored = await chrome.storage.local.get(['hdm_port', 'hdm_token']);
   const port = stored.hdm_port || DEFAULT_PORT;
   const token = stored.hdm_token || '';
@@ -100,16 +114,22 @@ async function sendUrlToHyperDM(url, referer) {
     const data = await response.json();
 
     if (response.ok && data.status === 'ok') {
-      showNotification('Téléchargement intercepté', `Transmis avec succès au moteur Hyper DM (${data.file_name || 'Nouveau fichier'})`);
+      showNotification(
+        'Téléchargement transmis',
+        `Envoyé à Hyper DM : ${data.file_name || 'Nouveau fichier'}`
+      );
+      return { success: true, message: `Transmis avec succès (${data.file_name || 'Fichier'})` };
     } else {
       const errMsg = data.error || data.message || 'Erreur inconnue';
       showNotification('Erreur Hyper DM', `Échec d'envoi : ${errMsg}`);
+      return { success: false, message: errMsg };
     }
   } catch (err) {
     showNotification(
       'Hyper DM non joignable',
-      'Assurez-vous qu\'Hyper Download Manager est lancé et que le serveur local est actif sur le port ' + port
+      `Assurez-vous qu'Hyper Download Manager est ouvert sur votre PC (Port ${port}).`
     );
+    return { success: false, message: `Port ${port} injoignable` };
   }
 }
 

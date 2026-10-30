@@ -62,44 +62,70 @@ const DEFAULT_PORT = ${serverPort};
 const DEFAULT_TOKEN = "${serverToken}";
 
 chrome.runtime.onInstalled.addListener(() => {
+  // Clic droit : actif à tout moment pour le téléchargement sur demande
   chrome.contextMenus.create({
-    id: "send-to-hdm",
+    id: "hdm-capture-link",
     title: "⚡ Télécharger avec Hyper DM",
-    contexts: ["link", "video", "audio", "image"]
+    contexts: ["link", "video", "audio", "image", "selection", "page"]
+  });
+
+  // Booléen d'interception automatique (par défaut: false = sur demande)
+  chrome.storage.local.get(['hdm_auto_intercept'], (res) => {
+    if (res.hdm_auto_intercept === undefined) {
+      chrome.storage.local.set({ hdm_auto_intercept: false });
+    }
   });
 });
 
-chrome.contextMenus.onClicked.addListener(async (info) => {
-  const targetUrl = info.linkUrl || info.srcUrl;
-  if (!targetUrl) return;
-
-  chrome.storage.local.get({ hdm_port: DEFAULT_PORT, hdm_token: DEFAULT_TOKEN }, async (items) => {
-    try {
-      const response = await fetch(\`http://127.0.0.1:\${items.hdm_port}/download\`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": \`Bearer \${items.hdm_token}\`
-        },
-        body: JSON.stringify({
-          url: targetUrl,
-          auto_start: true
-        })
-      });
-
-      if (response.ok) {
-        chrome.notifications?.create({
-          type: "basic",
-          iconUrl: "icons/icon-48.png",
-          title: "Hyper Download Manager",
-          message: "Lien transmis avec succès au moteur de téléchargement !"
-        });
-      }
-    } catch (err) {
-      console.error("[Hyper DM] Erreur réseau local :", err);
+// Interception automatique si et seulement si la case est cochée
+if (chrome.downloads && chrome.downloads.onCreated) {
+  chrome.downloads.onCreated.addListener(async (downloadItem) => {
+    const stored = await chrome.storage.local.get(['hdm_auto_intercept']);
+    if (!stored.hdm_auto_intercept) {
+      return; // Case décochée : le navigateur télécharge normalement
     }
+
+    const downloadUrl = downloadItem.finalUrl || downloadItem.url;
+    if (!downloadUrl || downloadUrl.startsWith('blob:') || downloadUrl.startsWith('data:')) return;
+
+    chrome.downloads.cancel(downloadItem.id, () => {
+      chrome.downloads.erase({ id: downloadItem.id }, () => {});
+    });
+
+    sendUrlToHyperDM(downloadUrl, downloadItem.referrer);
   });
-});`;
+}
+
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (info.menuItemId === 'hdm-capture-link') {
+    const targetUrl = info.linkUrl || info.srcUrl || info.pageUrl || tab?.url;
+    if (targetUrl) sendUrlToHyperDM(targetUrl, info.pageUrl || tab?.url);
+  }
+});
+
+async function sendUrlToHyperDM(url, referer) {
+  const items = await chrome.storage.local.get({ hdm_port: DEFAULT_PORT, hdm_token: DEFAULT_TOKEN });
+  try {
+    const res = await fetch(\`http://127.0.0.1:\${items.hdm_port}/download\`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": \`Bearer \${items.hdm_token}\`
+      },
+      body: JSON.stringify({ url, referer, auto_start: true })
+    });
+    if (res.ok) {
+      chrome.notifications?.create({
+        type: "basic",
+        iconUrl: "icons/icon-48.png",
+        title: "Hyper Download Manager",
+        message: "Téléchargement transmis avec succès au moteur !"
+      });
+    }
+  } catch (err) {
+    console.error("[Hyper DM] Erreur transmission :", err);
+  }
+}`;
 
   const popupJs = `// popup.js - État de connexion & Configuration du Jeton
 document.addEventListener("DOMContentLoaded", async () => {

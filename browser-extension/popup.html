@@ -6,7 +6,7 @@
   <title>Hyper DM Connector</title>
   <style>
     body {
-      width: 340px;
+      width: 350px;
       margin: 0;
       padding: 16px;
       background-color: #0B0F17;
@@ -65,44 +65,127 @@
       box-shadow: 0 0 8px #ef4444;
     }
 
-    /* Diagnosis card */
-    .diagnosis-card {
+    /* Intercept Mode Card (The requested boolean switch) */
+    .intercept-card {
       background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 8px;
+      border: 1px solid rgba(6, 182, 212, 0.3);
+      border-radius: 10px;
       padding: 12px;
       margin-bottom: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
     }
-    .diagnosis-header {
-      font-weight: 600;
-      color: #38bdf8;
+    .switch-row {
       display: flex;
       align-items: center;
-      gap: 6px;
-      margin-bottom: 6px;
+      justify-content: space-between;
+      gap: 10px;
     }
-    .diagnosis-desc {
-      font-size: 11px;
+    .switch-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .switch-mode-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 600;
+      margin-top: 2px;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .mode-auto {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+    .mode-manual {
+      background: rgba(148, 163, 184, 0.15);
       color: #cbd5e1;
-      margin-bottom: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
     }
-    .action-links {
+
+    /* Modern Toggle Switch */
+    .switch-container {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .switch-container input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #334155;
+      transition: .3s;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .3s;
+      border-radius: 50%;
+    }
+    input:checked + .slider {
+      background: linear-gradient(135deg, #06b6d4, #3b82f6);
+      border-color: #22d3ee;
+    }
+    input:checked + .slider:before {
+      transform: translateX(20px);
+    }
+
+    .intercept-explanation {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #94a3b8;
+      line-height: 1.4;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 8px;
+    }
+
+    /* On-demand download box */
+    .on-demand-card {
+      background: rgba(30, 41, 59, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: #38bdf8;
+      margin-bottom: 6px;
       display: flex;
-      flex-direction: column;
-      gap: 6px;
+      align-items: center;
+      gap: 5px;
     }
+
     .action-btn {
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
       width: 100%;
-      padding: 6px 8px;
+      padding: 7px 10px;
       border-radius: 6px;
       font-size: 11px;
-      font-weight: 500;
+      font-weight: 600;
       cursor: pointer;
-      text-decoration: none;
       box-sizing: border-box;
       border: 1px solid rgba(255, 255, 255, 0.15);
       background: rgba(30, 41, 59, 0.7);
@@ -118,7 +201,6 @@
       background: linear-gradient(135deg, #0284c7, #06b6d4);
       border: none;
       color: #fff;
-      font-weight: 600;
     }
     .action-btn-primary:hover {
       opacity: 0.95;
@@ -136,7 +218,7 @@
       font-weight: 600;
       margin-bottom: 4px;
     }
-    input {
+    input[type="text"], input[type="number"], input[type="password"] {
       width: 100%;
       box-sizing: border-box;
       padding: 6px 8px;
@@ -161,58 +243,63 @@
   </style>
 </head>
 <body>
+  <!-- Header -->
   <div class="header">
-    <div class="title">⚡ Hyper DM</div>
+    <div class="title">⚡ Hyper DM Connector</div>
     <div id="statusBadge" class="badge badge-offline">
       <span id="statusDot" class="dot dot-offline"></span>
       <span id="statusText">Vérification...</span>
     </div>
   </div>
 
-  <!-- Live Port Diagnosis Section -->
-  <div class="diagnosis-card">
-    <div class="diagnosis-header" id="diagTitle">
-      🔍 Diagnostic du Port 9654
+  <!-- 1. The requested Boolean Switch: All downloads vs On-demand only -->
+  <div class="intercept-card">
+    <div class="switch-row">
+      <div>
+        <div class="switch-title">Intercepter TOUS les téléchargements</div>
+        <span id="modeBadge" class="switch-mode-badge mode-manual">⚪ Mode sur demande uniquement</span>
+      </div>
+      <label class="switch-container">
+        <input type="checkbox" id="autoInterceptCheckbox" />
+        <span class="slider"></span>
+      </label>
     </div>
-    <div class="diagnosis-desc" id="diagDesc">
-      Le port 9654 permet à votre navigateur de dialoguer en direct avec le moteur Hyper Download Manager.
+    <div class="intercept-explanation" id="interceptExplanation">
+      ⚪ <strong>Case décochée :</strong> Le navigateur télécharge normalement. L'application Hyper DM ne prend le relais <em>que</em> lorsque vous cliquez sur <strong>« ⚡ Télécharger avec Hyper DM »</strong> (clic droit ou bouton ci-dessous).
     </div>
+  </div>
 
-    <div class="action-links">
-      <button id="testPortBtn" class="action-btn action-btn-primary">
-        🔄 Tester le port 9654 maintenant
+  <!-- 2. On-Demand Quick Actions -->
+  <div class="on-demand-card">
+    <div class="card-title">📥 Télécharger à la demande</div>
+    <div style="display: flex; flex-direction: column; gap: 6px;">
+      <button id="downloadActiveTabBtn" class="action-btn">
+        🌐 Télécharger l'adresse de l'onglet actif
       </button>
 
-      <a id="openStatusLink" href="http://127.0.0.1:9654/status" target="_blank" class="action-btn">
-        🌐 Ouvrir http://127.0.0.1:9654/status
-      </a>
+      <div style="display: flex; gap: 4px; margin-top: 2px;">
+        <input type="text" id="manualUrlInput" placeholder="Coller une URL de fichier..." style="font-size: 10px;" />
+        <button id="sendManualUrlBtn" class="action-btn action-btn-primary" style="width: auto; padding: 6px 10px; white-space: nowrap;">
+          ⚡ Envoyer
+        </button>
+      </div>
+    </div>
+  </div>
 
-      <button id="copyPsCmdBtn" class="action-btn">
-        📋 Copier la commande de test Windows
+  <!-- 3. Port & Token Settings -->
+  <div class="form-group">
+    <label>Port local Hyper DM :</label>
+    <div style="display: flex; gap: 6px;">
+      <input type="number" id="portInput" value="9654" style="width: 100px;" />
+      <button id="testPortBtn" class="action-btn" style="flex: 1; padding: 5px;">
+        🔄 Tester la connexion
       </button>
     </div>
   </div>
 
-  <!-- Automatic Interception Switch -->
-  <div class="form-group" style="background: rgba(30, 41, 59, 0.4); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.08);">
-    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; text-transform: none; color: #e2e8f0; font-size: 11px; margin-bottom: 0;">
-      <input type="checkbox" id="autoInterceptCheckbox" style="width: 14px; height: 14px; margin: 0; cursor: pointer;" checked />
-      <span><strong>Interception automatique</strong></span>
-    </label>
-    <div style="font-size: 10px; color: #94a3b8; margin-top: 4px; padding-left: 22px;">
-      Capture les clics de téléchargement et les boutons <em>« Télécharger quand même »</em> (Google Drive, Mega, MediaFire).
-    </div>
-  </div>
-
-  <!-- Port & Token Settings -->
   <div class="form-group">
-    <label>Port local configuré :</label>
-    <input type="number" id="portInput" value="9654" />
-  </div>
-
-  <div class="form-group">
-    <label>Jeton Bearer (copié depuis l'app HDM) :</label>
-    <input type="password" id="tokenInput" placeholder="Collez le jeton ici..." />
+    <label>Jeton Bearer (copié depuis les paramètres de l'app) :</label>
+    <input type="password" id="tokenInput" placeholder="Collez le jeton secret ici..." />
   </div>
 
   <button id="saveBtn" class="action-btn action-btn-primary" style="margin-top: 4px;">
@@ -220,7 +307,11 @@
   </button>
 
   <div class="footer-tip">
-    💡 <strong>Comment ouvrir le port 9654 ?</strong> Lancez l'application Hyper Download Manager sur votre PC. Le port s'ouvre automatiquement à l'ouverture de l'application !
+    💡 <strong>Comment ça marche ?</strong>
+    <ul style="margin: 4px 0 0 16px; padding: 0;">
+      <li><strong>Case cochée :</strong> 100% des téléchargements passent automatiquement par Hyper DM.</li>
+      <li><strong>Case décochée :</strong> Clic droit <em>« ⚡ Télécharger avec Hyper DM »</em> pour choisir fichier par fichier.</li>
+    </ul>
   </div>
 
   <script src="popup.js"></script>
