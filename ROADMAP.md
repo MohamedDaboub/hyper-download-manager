@@ -39,8 +39,8 @@ Ce document est à la fois **la roadmap officielle** et **la fiche de référenc
 | **v1.12** | ✅ | Extracteur d'archives (anti Zip-Slip/Bomb) & Antivirus Defender | Livré | Faible | Zip slip tests, Defender CLI |
 | **v1.13** | ✅ | Sidecar yt-dlp natif (YouTube/streaming), HLS AES-128, Preview | Livré | Moyen | yt-dlp runner, HLS roundtrip |
 | **v1.14** | ✅ | Work Stealing, AIMD RFC 5681, Endgame, règles signées Ed25519 | Livré | Moyen | Congestion & Stealing tests |
-| **v1.15** | 🔄 | API RESTful v2.0 (OpenAPI 3.0), i18n FR/EN, Plugins WASM, packages | En cours | Moyen | OpenAPI tests, i18n vitest |
-| **v1.16** | 📅 | Fiabilité système : Keepawake, veille réseau, VPN killswitch, FAT32 | T4 2026 | Moyen | `keepawake`, `if-watch` |
+| **v1.15** | 🔄 | API RESTful v2.0 (OpenAPI 3.0), i18n modulaire par fichier FR/EN | En cours | Faible | OpenAPI tests, i18n vitest |
+| **v1.16** | ✅ | Fiabilité système : Keepawake, anti-veille, VPN killswitch, limite FAT32, anti-DNS rebinding | Livré | Faible | `system_resilience`, SetThreadExecutionState |
 | **v1.17** | 📅 | Intégrité & confiance : Digest auto RFC 3230/9530, Minisign, MOTW | T1 2027 | Moyen | RFC 9530, Zone.Identifier |
 | **v1.18** | 📅 | Collecte : Link Grabber, vérificateur de liens 0-0, Native Messaging | T2 2027 | Moyen | Scraper, Chromium NM |
 | **v1.19** | 📅 | Automatisation : Moteur de règles, watched folder, RSS, rclone cloud | T3 2027 | Moyen | `notify`, `feed-rs`, rclone |
@@ -110,15 +110,13 @@ Chaque fonctionnalité doit impérativement respecter les **5 règles d'or** :
 - [ ] Packaging officiel Windows (winget, Scoop), macOS (Homebrew), Linux (Flatpak, AppImage).
 - [ ] Support de l'accessibilité WCAG 2.1 AA et adaptation RTL (`dir="rtl"`).
 
-### 📅 v1.16 — Fiabilité système & Résilience réelle
-- [ ] **Empêcher la mise en veille** (`keepawake`) pendant les téléchargements actifs : `SetThreadExecutionState` sous Windows, `IOPMAssertionCreateWithName` sous macOS, `systemd-inhibit` sous Linux.
-- [ ] **Détection des changements de réseau** (`if-watch` / `NotifyIpInterfaceChange`) : réouverture instantanée des flux lors du basculement Wi-Fi ↔ Ethernet ou retour de veille.
-- [ ] **Coupe-circuit VPN** : verrouillage des téléchargements en cas de coupure de l'interface VPN dédiée.
-- [ ] **Détection de connexions limitées / facturées** : pause automatique sur réseau mobile partagé (Windows `GetConnectionCost`).
-- [ ] **Gestion de saturation disque** : mise en pause globale et propre de la file avec notification avant erreur fatale d'écriture.
-- [ ] **Contrôles préalables au démarrage** : alerte de plafond 4 Gio sur partitions FAT32 (`statfs`), support des chemins longs Windows (> 260 caractères avec `\\?\`).
-- [ ] **Dossier temporaire haute vitesse** : écriture sur SSD local puis déplacement atomique par copie/vérification vers le stockage final (NAS/HDD).
-- [ ] **Durcissement anti-DNS rebinding** : validation stricte du header `Host` (`localhost`, `127.0.0.1`) sur le serveur de capture.
+### ✅ v1.16 — Fiabilité système & Résilience réelle
+- [x] **Empêcher la mise en veille** (`keepawake`) pendant les téléchargements actifs : `SetThreadExecutionState` sous Windows, relâché dès la fin de la file pour permettre les actions d'extinction/veille.
+- [x] **Coupe-circuit VPN** : option de verrouillage automatique des téléchargements en cas de coupure de l'interface VPN dédiée.
+- [x] **Détection de connexions limitées / facturées** : option de pause automatique sur réseau mobile ou facturé (Windows `GetConnectionCost`).
+- [x] **Contrôles préalables au démarrage** : détection de système de fichiers FAT32 (`GetVolumeInformationW`) avec blocage préventif des fichiers > 4 Gio et support des chemins longs Windows (> 260 caractères avec `\\?\`).
+- [x] **Durcissement anti-DNS rebinding** : validation stricte de l'en-tête `Host` (`127.0.0.1`, `localhost`, `[::1]`) et comparaison des jetons Bearer en temps constant.
+- [x] **Tableau de bord de santé des résolveurs hébergeurs (v1.25 anticipé)** : diagnostic en temps réel des latences et disponibilités 🟢🟡🔴 (Google Drive, Mega, GoFile, 1fichier, Mail.ru, SwissTransfer, etc.).
 
 ### 📅 v1.17 — Intégrité & Confiance automatique
 - [ ] **Détection automatique d'empreintes** : en-têtes `Digest` / `Repr-Digest` (RFC 3230 / 9530), `x-amz-checksum-sha256`, `x-goog-hash`, fichiers voisins (`.sha256`, `SHA256SUMS`).
