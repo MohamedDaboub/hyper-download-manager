@@ -15,5 +15,6 @@ export interface Translations {
   downloadDetail: Record<string, string>;
   settings: Record<string, string>;
   systemResilience: Record<string, string>;
-  [section: string]: Record<string, string>;
+  guide: Record<string, any>;
+  [section: string]: Record<string, any>;
 }

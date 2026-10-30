@@ -24,6 +24,30 @@ describe('i18n internationalization module', () => {
     expect(translate('en', 'nonexistent.key.xyz')).toBe('nonexistent.key.xyz');
   });
 
+  it('correctly translates the How it Works technical guide in FR and EN', () => {
+    // Header
+    expect(translate('fr', 'guide.header.title')).toBe('Architecture & Fonctionnement du Moteur');
+    expect(translate('en', 'guide.header.title')).toBe('Engine Architecture & Inner Workings');
+
+    // Tabs
+    expect(translate('fr', 'guide.tabs.pipeline')).toBe('1. Pipeline de Téléchargement');
+    expect(translate('en', 'guide.tabs.pipeline')).toBe('1. Download Pipeline');
+    expect(translate('fr', 'guide.tabs.metalinkDebrid')).toBe('10. Multi-Miroirs (Metalink) & Débrideurs Cloud');
+    expect(translate('en', 'guide.tabs.metalinkDebrid')).toBe('10. Multi-Mirror (Metalink) & Cloud Debriders');
+
+    // Pipeline section
+    expect(translate('fr', 'guide.pipeline.title')).toBe('Cycle de Vie Complet d\'un Téléchargement');
+    expect(translate('en', 'guide.pipeline.title')).toBe('Full Download Lifecycle');
+
+    // Google Drive anti-50KB section
+    expect(translate('fr', 'guide.cloudGuide.title')).toContain('50 Ko');
+    expect(translate('en', 'guide.cloudGuide.title')).toContain('50 KB');
+
+    // P2P section
+    expect(translate('fr', 'guide.p2pGuide.magnetTitle')).toBe('Liens Magnet Universels');
+    expect(translate('en', 'guide.p2pGuide.magnetTitle')).toBe('Universal Magnet Links');
+  });
+
   it('has symmetric keys between fr and en for top-level dictionaries', () => {
     const frKeys = Object.keys(translations.fr);
     const enKeys = Object.keys(translations.en);
