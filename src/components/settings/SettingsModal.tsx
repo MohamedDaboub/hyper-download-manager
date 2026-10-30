@@ -41,6 +41,7 @@ import {
   FileSystemReport,
   VpnStatusReport,
   ResolverHealthItem,
+  NativeHostStatus,
 } from '../../types/download';
 import { ExtensionSnippetModal } from './ExtensionSnippetModal';
 import { playDownloadCompleteChime } from '../../lib/audio';
@@ -56,6 +57,9 @@ import {
   apiGetFilesystemInfo,
   apiCheckVpnStatus,
   apiGetResolversHealth,
+  apiInstallNativeMessaging,
+  apiUninstallNativeMessaging,
+  apiGetNativeMessagingStatus,
 } from '../../lib/tauri';
 
 interface SettingsModalProps {
@@ -109,14 +113,49 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [fsInfo, setFsInfo] = useState<FileSystemReport | null>(null);
   const [vpnStatus, setVpnStatus] = useState<VpnStatusReport | null>(null);
 
+  // v1.18 Native Messaging
+  const [nativeStatus, setNativeStatus] = useState<NativeHostStatus | null>(null);
+  const [installingNative, setInstallingNative] = useState(false);
+  const [nativeMsg, setNativeMsg] = useState<string | null>(null);
+
   React.useEffect(() => {
     apiCheckYtdlpStatus().then(setYtdlpStatus).catch(() => {});
     apiGetActiveDeclarativeRules().then(setRulesManifest).catch(() => {});
     if (isOpen) {
       apiGetFilesystemInfo(settings.download_dir || '').then(setFsInfo).catch(() => {});
       apiCheckVpnStatus().then(setVpnStatus).catch(() => {});
+      apiGetNativeMessagingStatus().then(setNativeStatus).catch(() => {});
     }
   }, [isOpen, settings.download_dir]);
+
+  const handleInstallNative = async () => {
+    setInstallingNative(true);
+    setNativeMsg(null);
+    try {
+      const status = await apiInstallNativeMessaging();
+      setNativeStatus(status);
+      setNativeMsg('Connecteur Native Messaging installé avec succès !');
+    } catch (err: any) {
+      setNativeMsg(typeof err === 'string' ? err : err.message || 'Erreur installation');
+    } finally {
+      setInstallingNative(false);
+    }
+  };
+
+  const handleUninstallNative = async () => {
+    setInstallingNative(true);
+    setNativeMsg(null);
+    try {
+      await apiUninstallNativeMessaging();
+      const status = await apiGetNativeMessagingStatus();
+      setNativeStatus(status);
+      setNativeMsg('Connecteur Native Messaging désinstallé.');
+    } catch (err: any) {
+      setNativeMsg(typeof err === 'string' ? err : err.message || 'Erreur désinstallation');
+    } finally {
+      setInstallingNative(false);
+    }
+  };
 
   const handleTestResolvers = async () => {
     setTestingResolvers(true);
@@ -676,6 +715,58 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <ExternalLink className="w-3.5 h-3.5" />
                     <span>Obtenir le code pour extension Chrome / Firefox</span>
                   </button>
+
+                  {/* Native Messaging Host Integration (v1.18) */}
+                  <div className="mt-3 p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                          <Radio className="w-3.5 h-3.5 text-purple-400" />
+                          <span>{t('settings.nativeMessagingSection')}</span>
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          {t('settings.nativeMessagingDesc')}
+                        </div>
+                      </div>
+
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
+                        nativeStatus?.is_installed
+                          ? 'bg-emerald-950 text-emerald-300 border-emerald-500/30'
+                          : 'bg-slate-800 text-slate-400 border-slate-700'
+                      }`}>
+                        {nativeStatus?.is_installed ? '✓ Enregistré' : 'Non installé'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleInstallNative}
+                        disabled={installingNative}
+                        className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${installingNative ? 'animate-spin' : ''}`} />
+                        <span>{installingNative ? t('settings.installingNative') : t('settings.installNativeBtn')}</span>
+                      </button>
+
+                      {nativeStatus?.is_installed && (
+                        <button
+                          type="button"
+                          onClick={handleUninstallNative}
+                          disabled={installingNative}
+                          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <span>{t('settings.uninstallNativeBtn')}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {nativeMsg && (
+                      <div className="text-[10px] text-cyan-300 font-mono pt-1">
+                        {nativeMsg}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>

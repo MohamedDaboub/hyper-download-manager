@@ -607,3 +607,69 @@ pub async fn write_file_motw(path: String, source_url: Option<String>) -> Result
     crate::engine::integrity::write_mark_of_the_web(std::path::Path::new(&path), source_url.as_deref(), None)
         .map_err(|e| e.to_string())
 }
+
+#[tauri::command]
+pub async fn probe_links_bulk(
+    urls: Vec<String>,
+    concurrency: Option<usize>,
+) -> Result<Vec<crate::engine::link_collector::LinkProbeResult>, String> {
+    let client = std::sync::Arc::new(crate::engine::create_default_client(8).map_err(|e| e.to_string())?);
+    Ok(crate::engine::link_collector::probe_links_bulk(&client, &urls, concurrency.unwrap_or(16)).await)
+}
+
+#[tauri::command]
+pub async fn extract_links_from_content(
+    content: String,
+    base_url: Option<String>,
+) -> Result<Vec<crate::engine::link_collector::ExtractedLink>, String> {
+    Ok(crate::engine::link_collector::extract_links_from_text(&content, base_url.as_deref()))
+}
+
+#[tauri::command]
+pub async fn grab_links_from_url(
+    page_url: String,
+) -> Result<Vec<crate::engine::link_collector::ExtractedLink>, String> {
+    let client = crate::engine::create_default_client(12).map_err(|e| e.to_string())?;
+    crate::engine::link_collector::fetch_and_grab_links(&client, &page_url).await
+}
+
+#[tauri::command]
+pub async fn check_url_duplicate(
+    state: State<'_, AppState>,
+    url: String,
+    file_name: Option<String>,
+    total_size: Option<u64>,
+) -> Result<crate::engine::link_collector::DuplicateMatch, String> {
+    let downloads = state.engine.list_downloads();
+    let existing_tuples: Vec<(String, String, String, Option<u64>, Option<String>)> = downloads
+        .into_iter()
+        .map(|d| (d.id, d.url, d.file_name, d.total_size, d.expected_sha256))
+        .collect();
+
+    let candidate_name = file_name.unwrap_or_else(|| {
+        let (_, name) = crate::engine::link_collector::categorize_url(&url);
+        name
+    });
+
+    Ok(crate::engine::link_collector::detect_duplicate(
+        &url,
+        &candidate_name,
+        total_size,
+        &existing_tuples,
+    ))
+}
+
+#[tauri::command]
+pub async fn install_native_messaging() -> Result<crate::engine::native_messaging::NativeHostStatus, String> {
+    crate::engine::native_messaging::install_native_messaging_host()
+}
+
+#[tauri::command]
+pub async fn uninstall_native_messaging() -> Result<bool, String> {
+    crate::engine::native_messaging::uninstall_native_messaging_host()
+}
+
+#[tauri::command]
+pub async fn get_native_messaging_status() -> Result<crate::engine::native_messaging::NativeHostStatus, String> {
+    Ok(crate::engine::native_messaging::check_native_host_status())
+}

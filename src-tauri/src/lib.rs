@@ -9,6 +9,10 @@ use tauri::{Emitter, Manager};
 use engine::{start_capture_server, DownloadEngine, Storage};
 use state::AppState;
 
+pub fn run_native_messaging() {
+    engine::native_messaging::run_native_messaging_host_loop();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -110,6 +114,13 @@ pub fn run() {
             commands::check_virustotal_reputation,
             commands::recheck_and_repair_segments,
             commands::write_file_motw,
+            commands::probe_links_bulk,
+            commands::extract_links_from_content,
+            commands::grab_links_from_url,
+            commands::check_url_duplicate,
+            commands::install_native_messaging,
+            commands::uninstall_native_messaging,
+            commands::get_native_messaging_status,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

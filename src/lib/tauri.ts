@@ -25,6 +25,10 @@ import {
   MinisignResult,
   VirusTotalReputation,
   SegmentRecheckResult,
+  LinkProbeResult,
+  ExtractedLink,
+  DuplicateMatch,
+  NativeHostStatus,
 } from '../types/download';
 
 export const isTauriEnvironment = (): boolean => {
@@ -578,4 +582,98 @@ export async function apiRecheckAndRepairSegments(
 export async function apiWriteFileMotw(path: string, sourceUrl?: string): Promise<boolean> {
   if (!isTauriEnvironment()) return true;
   return await invoke<boolean>('write_file_motw', { path, sourceUrl });
+}
+
+export async function apiProbeLinksBulk(
+  urls: string[],
+  concurrency?: number
+): Promise<LinkProbeResult[]> {
+  if (!isTauriEnvironment()) {
+    return urls.map((u) => ({
+      url: u,
+      final_url: u,
+      file_name: u.split('/').pop() || 'download',
+      total_size: 15420000,
+      status: 'online',
+      http_code: 200,
+      accepts_ranges: true,
+      content_type: 'application/octet-stream',
+      is_duplicate: false,
+    }));
+  }
+  return await invoke<LinkProbeResult[]>('probe_links_bulk', { urls, concurrency });
+}
+
+export async function apiExtractLinksFromContent(
+  content: string,
+  baseUrl?: string
+): Promise<ExtractedLink[]> {
+  if (!isTauriEnvironment()) {
+    const urls = content.match(/https?:\/\/[^\s"'<>]+/g) || [];
+    return urls.map((u) => ({
+      url: u,
+      category: 'other',
+      file_name: u.split('/').pop() || 'file',
+      source_tag: 'mock',
+    }));
+  }
+  return await invoke<ExtractedLink[]>('extract_links_from_content', { content, baseUrl });
+}
+
+export async function apiGrabLinksFromUrl(pageUrl: string): Promise<ExtractedLink[]> {
+  if (!isTauriEnvironment()) {
+    return [
+      { url: `${pageUrl}/setup.exe`, category: 'executable', file_name: 'setup.exe', source_tag: 'a' },
+      { url: `${pageUrl}/archive.zip`, category: 'archive', file_name: 'archive.zip', source_tag: 'a' },
+    ];
+  }
+  return await invoke<ExtractedLink[]>('grab_links_from_url', { pageUrl });
+}
+
+export async function apiCheckUrlDuplicate(
+  url: string,
+  fileName?: string,
+  totalSize?: number
+): Promise<DuplicateMatch> {
+  if (!isTauriEnvironment()) {
+    return {
+      is_duplicate: false,
+      match_type: 'none',
+      suggested_new_name: fileName || 'file',
+    };
+  }
+  return await invoke<DuplicateMatch>('check_url_duplicate', { url, fileName, totalSize });
+}
+
+export async function apiInstallNativeMessaging(): Promise<NativeHostStatus> {
+  if (!isTauriEnvironment()) {
+    return {
+      is_installed: true,
+      chrome_registered: true,
+      edge_registered: true,
+      firefox_registered: true,
+      manifest_path: 'C:\\Mock\\manifest.json',
+      binary_path: 'C:\\Mock\\hyper-download-manager.exe',
+    };
+  }
+  return await invoke<NativeHostStatus>('install_native_messaging');
+}
+
+export async function apiUninstallNativeMessaging(): Promise<boolean> {
+  if (!isTauriEnvironment()) return true;
+  return await invoke<boolean>('uninstall_native_messaging');
+}
+
+export async function apiGetNativeMessagingStatus(): Promise<NativeHostStatus> {
+  if (!isTauriEnvironment()) {
+    return {
+      is_installed: false,
+      chrome_registered: false,
+      edge_registered: false,
+      firefox_registered: false,
+      manifest_path: '',
+      binary_path: '',
+    };
+  }
+  return await invoke<NativeHostStatus>('get_native_messaging_status');
 }

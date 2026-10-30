@@ -104,6 +104,48 @@ export interface SegmentRecheckResult {
   message: string;
 }
 
+export type LinkStatus = 'online' | 'offline' | 'protected' | 'unknown';
+export type LinkCategory = 'video' | 'audio' | 'archive' | 'document' | 'image' | 'torrent' | 'executable' | 'other';
+
+export interface LinkProbeResult {
+  url: string;
+  final_url: string;
+  file_name: string;
+  total_size: number | null;
+  status: LinkStatus;
+  http_code: number;
+  accepts_ranges: boolean;
+  content_type?: string | null;
+  error?: string | null;
+  is_duplicate: boolean;
+  duplicate_reason?: string | null;
+}
+
+export interface ExtractedLink {
+  url: string;
+  text?: string | null;
+  category: LinkCategory;
+  file_name: string;
+  source_tag: string;
+}
+
+export interface DuplicateMatch {
+  is_duplicate: boolean;
+  match_type: string; // "exact_url" | "same_name_and_size" | "same_sha256" | "none"
+  existing_id?: string | null;
+  existing_name?: string | null;
+  suggested_new_name: string;
+}
+
+export interface NativeHostStatus {
+  is_installed: boolean;
+  chrome_registered: boolean;
+  edge_registered: boolean;
+  firefox_registered: boolean;
+  manifest_path: string;
+  binary_path: string;
+}
+
 export interface ResourceMetadata {
   url: string;
   final_url: string;

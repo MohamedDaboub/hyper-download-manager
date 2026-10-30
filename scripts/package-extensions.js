@@ -42,12 +42,12 @@ copyDir(srcDir, firefoxDir);
 // 1. Configure Chrome / Edge Manifest
 const manifestRaw = fs.readFileSync(path.join(srcDir, 'manifest.json'), 'utf8');
 const chromeManifest = JSON.parse(manifestRaw);
-chromeManifest.version = '1.3.0';
+chromeManifest.version = '1.18.0';
 fs.writeFileSync(path.join(chromeDir, 'manifest.json'), JSON.stringify(chromeManifest, null, 2));
 
 // 2. Configure Firefox Manifest with Gecko Add-on ID
 const firefoxManifest = JSON.parse(manifestRaw);
-firefoxManifest.version = '1.3.0';
+firefoxManifest.version = '1.18.0';
 firefoxManifest.browser_specific_settings = {
   gecko: {
     id: "hdm-connector@hyperdownloadmanager.internal",
@@ -64,8 +64,8 @@ console.log('✓ Paquets non-empaquetés générés dans dist-extension/chrome-e
 
 // 3. Create ZIP archives for Store upload
 try {
-  const chromeZip = path.join(outDir, 'hyper-dm-extension-chrome-edge-v1.3.0.zip');
-  const firefoxZip = path.join(outDir, 'hyper-dm-extension-firefox-v1.3.0.zip');
+  const chromeZip = path.join(outDir, 'hyper-dm-extension-chrome-edge-v1.18.0.zip');
+  const firefoxZip = path.join(outDir, 'hyper-dm-extension-firefox-v1.18.0.zip');
 
   if (fs.existsSync(chromeZip)) fs.unlinkSync(chromeZip);
   if (fs.existsSync(firefoxZip)) fs.unlinkSync(firefoxZip);

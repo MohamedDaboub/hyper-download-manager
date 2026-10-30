@@ -103,8 +103,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     );
   });
 
-  // 5. Test de connexion sur le port local
+  // 5. Test de connexion sur le port local et Native Messaging
   await runPortDiagnosis(currentPort);
+  await loadDetectedMediaStreams();
 
   testPortBtn.addEventListener('click', async () => {
     const port = parseInt(portInput.value, 10) || 9654;
@@ -112,6 +113,50 @@ document.addEventListener('DOMContentLoaded', async () => {
     await runPortDiagnosis(port);
     testPortBtn.textContent = '🔄 Tester la connexion';
   });
+
+  // Chargement des flux multimédia détectés par le renifleur d'arrière-plan
+  async function loadDetectedMediaStreams() {
+    const mediaCard = document.getElementById('mediaCard');
+    const mediaCount = document.getElementById('mediaCount');
+    const mediaList = document.getElementById('mediaList');
+    if (!mediaCard || !mediaList) return;
+
+    chrome.runtime.sendMessage({ action: 'get_detected_media' }, (res) => {
+      const streams = res?.streams || [];
+      if (streams.length === 0) {
+        mediaCard.style.display = 'none';
+        return;
+      }
+
+      mediaCard.style.display = 'block';
+      mediaCount.textContent = streams.length;
+      mediaList.innerHTML = '';
+
+      streams.forEach((item) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 6px; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; font-size: 10px;';
+
+        const info = document.createElement('div');
+        info.style.cssText = 'overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;';
+        info.innerHTML = `<span style="display: inline-block; padding: 1px 4px; border-radius: 3px; font-weight: 700; font-size: 9px; background: rgba(168, 85, 247, 0.25); color: #c084fc; margin-right: 4px;">${item.type}</span><span title="${item.url}">${item.title}</span>`;
+
+        const btn = document.createElement('button');
+        btn.textContent = '⚡ Télécharger';
+        btn.style.cssText = 'padding: 3px 8px; font-size: 9px; font-weight: 600; background: #9333ea; color: white; border: none; border-radius: 4px; cursor: pointer; white-space: nowrap;';
+        btn.onclick = () => {
+          btn.textContent = '⏳...';
+          chrome.runtime.sendMessage({ action: 'send_to_hdm', url: item.url }, (dlRes) => {
+            btn.textContent = dlRes?.success ? '✓ Pris' : '❌ Err';
+            setTimeout(() => { btn.textContent = '⚡ Télécharger'; }, 2000);
+          });
+        };
+
+        row.appendChild(info);
+        row.appendChild(btn);
+        mediaList.appendChild(row);
+      });
+    });
+  }
 
   // 6. Enregistrement de la configuration
   saveBtn.addEventListener('click', async () => {

@@ -20,8 +20,14 @@ import {
   Clock,
   ExternalLink,
 } from 'lucide-react';
-import { ResourceMetadata } from '../../types/download';
-import { apiAnalyzeUrl, apiParseTorrentBytes, apiParseMetalink, apiResolveDebridLink } from '../../lib/tauri';
+import { DuplicateMatch, ResourceMetadata } from '../../types/download';
+import {
+  apiAnalyzeUrl,
+  apiParseTorrentBytes,
+  apiParseMetalink,
+  apiResolveDebridLink,
+  apiCheckUrlDuplicate,
+} from '../../lib/tauri';
 import { formatBytes } from '../../lib/formatters';
 import { useI18n } from '../../lib/i18n';
 
@@ -91,6 +97,7 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
   const [analyzing, setAnalyzing] = useState(false);
   const [analysis, setAnalysis] = useState<ResourceMetadata | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [duplicateInfo, setDuplicateInfo] = useState<DuplicateMatch | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   if (!isOpen) return null;
@@ -123,6 +130,12 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
       if (!meta.accepts_ranges || meta.needs_user_action) {
         setStreams(1);
       }
+
+      // Check duplicates
+      try {
+        const dup = await apiCheckUrlDuplicate(targetUrl, meta.file_name, meta.total_size || undefined);
+        setDuplicateInfo(dup.is_duplicate ? dup : null);
+      } catch {}
     } catch (err: any) {
       setAnalysisError(typeof err === 'string' ? err : err.message || 'Impossible d\'analyser la ressource.');
     } finally {
@@ -481,6 +494,26 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
                 <span>{analyzing ? t('addModal.analyzing') : t('addModal.analyze')}</span>
               </button>
             </div>
+
+            {/* Smart Duplicate Detection Banner (v1.18) */}
+            {duplicateInfo && duplicateInfo.is_duplicate && (
+              <div className="mt-2.5 p-2.5 rounded-xl bg-amber-950/50 border border-amber-500/40 text-xs flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                  <div>
+                    <div className="font-semibold text-amber-300">
+                      {t('batchModal.duplicateDetected')} ({duplicateInfo.match_type === 'exact_url' ? 'URL identique' : 'Même nom et taille'})
+                    </div>
+                    <div className="text-[10px] text-amber-400/80 font-mono">
+                      Élément existant : {duplicateInfo.existing_name}
+                    </div>
+                  </div>
+                </div>
+                <div className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded font-mono border border-amber-500/30 shrink-0">
+                  Renommage suggéré : {duplicateInfo.suggested_new_name}
+                </div>
+              </div>
+            )}
 
             {/* Débrideur One-Click Action Banner */}
             {isHostUrl && (

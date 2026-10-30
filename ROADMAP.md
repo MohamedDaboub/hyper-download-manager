@@ -42,7 +42,7 @@ Ce document est à la fois **la roadmap officielle** et **la fiche de référenc
 | **v1.15** | ✅ | API RESTful v2.0 (OpenAPI 3.0), i18n modulaire par fichier FR/EN | Livré | Faible | OpenAPI tests, i18n vitest |
 | **v1.16** | ✅ | Fiabilité système : Keepawake, anti-veille, VPN killswitch, limite FAT32, anti-DNS rebinding | Livré | Faible | `system_resilience`, SetThreadExecutionState |
 | **v1.17** | ✅ | Intégrité & confiance : Digest auto RFC 3230/9530, Minisign, MOTW, VirusTotal, Réparation | Livré | Moyen | RFC 9530, Zone.Identifier, `integrity.rs` |
-| **v1.18** | 📅 | Collecte : Link Grabber, vérificateur de liens 0-0, Native Messaging | T2 2027 | Moyen | Scraper, Chromium NM |
+| **v1.18** | ✅ | Capture & collecte : Link Checker (0-0), Link Grabber HTML, doublons, Native Messaging | Livré | Moyen | `link_collector.rs`, `native_messaging.rs` |
 | **v1.19** | 📅 | Automatisation : Moteur de règles, watched folder, RSS, rclone cloud | T3 2027 | Moyen | `notify`, `feed-rs`, rclone |
 | **v1.20** | 📅 | Protocoles avancés : SFTP (`russh`), FTPS, S3 OpenDAL, WebDAV | T4 2027 | Moyen | `russh-sftp`, `suppaftp` |
 | **v1.21** | 📅 | Réseau multi-interfaces (Wi-Fi + Ethernet), LEDBAT, DoH, PAC | T1 2028 | Moyen | Multi-homing, Happy Eyeballs |
@@ -126,12 +126,12 @@ Chaque fonctionnalité doit impérativement respecter les **5 règles d'or** :
 - [x] **Contrôle de réputation par hachage** : vérification hash-only opt-in via l'API VirusTotal v3 sans jamais transmettre le moindre octet du fichier (privacy-first).
 - [x] **Vérification et réparation granulaire par segment** : recalcul des sommes de contrôle par morceau et retéléchargement ciblé des seuls blocs altérés (style recheck torrent).
 
-### 📅 v1.18 — Capture, Collecte de liens & Native Messaging
-- [ ] **Vérificateur d'état des liens en masse** : requêtes légères parallèles `HEAD` / `Range: bytes=0-0` (nom, taille, statut 🟢/🔴/🟡).
-- [ ] **Détection intelligente des doublons** : détection d'URL normalisée, empreinte ou taille déjà présente dans la file ou l'historique.
-- [ ] **Link Grabber intégré** : extraction et filtrage puissant de tous les liens d'une page HTML (par type, regex, extension).
-- [ ] **Extension Native Messaging** : communication sécurisée bidirectionnelle par entrée/sortie standard sans ouvrir de port réseau local.
-- [ ] **Détecteur de flux multimédia** dans l'extension navigateur : détection non bloquante des manifestes vidéo (`.m3u8`, `.mpd`, flux audio).
+### 📅 v1.18 — Capture, Collecte de liens & Native Messaging ✅ (Livré)
+- [x] **Vérificateur d'état des liens en masse** : requêtes légères parallèles `HEAD` / `Range: bytes=0-0` (nom, taille, statut 🟢/🔴/🟡, support multi-flux 206 et nettoyage en 1-clic).
+- [x] **Détection intelligente des doublons** : détection multidimensionnelle (URL normalisée, hash, couple nom/taille) avec renommage automatique non destructif.
+- [x] **Link Grabber intégré** : extraction et filtrage puissant de tous les liens depuis une page Web distante ou code HTML source (par type, regex, extension).
+- [x] **Extension Native Messaging** : communication sécurisée bidirectionnelle par entrée/sortie standard sans ouvrir de port réseau local HTTP, avec auto-enregistrement dans le registre Windows.
+- [x] **Détecteur de flux multimédia** dans l'extension navigateur : détection non bloquante des manifestes vidéo (`.m3u8`, `.mpd`, flux direct MP4/Audio) avec badge de détection dynamique.
 
 ### 📅 v1.19 — Règles, Automatisation & Cloud Sync
 - [ ] **Moteur de règles automatisé « Si... Alors... »** : tri automatique par domaine, extension, taille ou calendrier vers dossiers et priorités cibles.
