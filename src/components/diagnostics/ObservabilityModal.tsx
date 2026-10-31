@@ -19,6 +19,7 @@ import {
   apiExportHarTrace,
 } from '../../lib/tauri';
 import { HosterHealthStatus, DiagnosticBundle, DownloadItem } from '../../types/download';
+import { useI18n } from '../../lib/i18n';
 
 interface ObservabilityModalProps {
   isOpen: boolean;
@@ -33,6 +34,7 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
   onClose,
   downloads,
 }) => {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<TabType>('hosters');
 
   // Hosters health state
@@ -141,13 +143,13 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2">
-                Observabilité, Diagnostic & Métriques
+                {t('observabilityModal.title')}
                 <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
                   v1.25
                 </span>
               </h2>
               <p className="text-xs text-slate-400">
-                Santé hébergeurs en direct, Métriques Prometheus (/metrics), Paquets expurgés et Traces HAR
+                {t('observabilityModal.subtitle')}
               </p>
             </div>
           </div>
@@ -170,7 +172,7 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
             }`}
           >
             <Server className="w-4 h-4" />
-            Santé des Hébergeurs
+            {t('observabilityModal.tabHosters')}
           </button>
           <button
             onClick={() => setActiveTab('prometheus')}
@@ -181,7 +183,7 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
             }`}
           >
             <BarChart2 className="w-4 h-4" />
-            Prometheus (/metrics)
+            {t('observabilityModal.tabPrometheus')}
           </button>
           <button
             onClick={() => setActiveTab('diagnostic')}
@@ -192,7 +194,7 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
             }`}
           >
             <ShieldCheck className="w-4 h-4" />
-            Diagnostic Expurgé
+            {t('observabilityModal.tabDiagnostic')}
           </button>
           <button
             onClick={() => setActiveTab('har')}
@@ -203,7 +205,7 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
             }`}
           >
             <FileCode className="w-4 h-4" />
-            Traces Réseau HAR
+            {t('observabilityModal.tabHar')}
           </button>
         </div>
 
@@ -215,10 +217,10 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-bold text-slate-100">
-                    Disponibilité & Latence des Hébergeurs Cloud
+                    {t('observabilityModal.hostersTitle')}
                   </h3>
                   <p className="text-xs text-slate-400">
-                    Sondes légères synchronisées mesurant la latence réelle et la compatibilité multi-flux HTTP 206
+                    {t('observabilityModal.hostersDesc')}
                   </p>
                 </div>
                 <button
@@ -227,7 +229,7 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
                   className="flex items-center gap-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-cyan-400 rounded-lg text-xs font-semibold transition-all disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingHosters ? 'animate-spin' : ''}`} />
-                  Tester maintenant
+                  {t('observabilityModal.btnRefresh')}
                 </button>
               </div>
 
@@ -253,23 +255,23 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
 
                     <div className="pt-2 border-t border-slate-800/80 grid grid-cols-2 gap-2 text-xs">
                       <div>
-                        <div className="text-[10px] text-slate-500 uppercase">Latence</div>
+                        <div className="text-[10px] text-slate-500 uppercase">{t('observabilityModal.thLatency')}</div>
                         <div className="font-mono font-bold text-cyan-300">{h.latency_ms} ms</div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-slate-500 uppercase">Succès 7j</div>
+                        <div className="text-[10px] text-slate-500 uppercase">{t('observabilityModal.thSuccessRate')}</div>
                         <div className="font-mono font-bold text-emerald-400">{h.success_rate_7d}%</div>
                       </div>
                     </div>
 
                     <div className="flex items-center justify-between pt-1 text-[10px]">
-                      <span className="text-slate-500">Multi-flux 206 :</span>
+                      <span className="text-slate-500">{t('observabilityModal.thRangeSupport')} :</span>
                       <span
                         className={`font-semibold ${
                           h.multi_stream_supported ? 'text-emerald-400' : 'text-slate-400'
                         }`}
                       >
-                        {h.multi_stream_supported ? 'Oui (Partageable)' : 'Flux unique'}
+                        {h.multi_stream_supported ? t('common.yes') : t('common.no')}
                       </span>
                     </div>
                   </div>
@@ -284,17 +286,17 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
               <div className="p-4 bg-blue-950/20 border border-blue-500/30 rounded-xl flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-bold text-blue-300">
-                    Endpoint Prometheus natif : <code className="text-white font-mono">http://localhost:18492/metrics</code>
+                    {t('observabilityModal.prometheusTitle')} : <code className="text-white font-mono">http://localhost:18492/metrics</code>
                   </h4>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    Scrapable en continu par Prometheus, VictoriaMetrics ou Grafana Agent sans configuration supplémentaire.
+                    {t('observabilityModal.prometheusDesc')}
                   </p>
                 </div>
                 <button
                   onClick={fetchPrometheus}
                   className="px-3 py-1.5 bg-blue-600/30 hover:bg-blue-600/50 text-blue-300 border border-blue-500/40 rounded-lg text-xs font-semibold"
                 >
-                  Actualiser
+                  {t('common.refresh')}
                 </button>
               </div>
 
@@ -302,7 +304,7 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-slate-300">
-                    Exemple de configuration <code className="text-cyan-400">prometheus.yml</code> :
+                    {t('observabilityModal.scrapeConfigTitle')}
                   </label>
                   <button
                     onClick={() => {
@@ -313,7 +315,7 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
                     className="flex items-center gap-1 text-xs text-cyan-400 hover:text-cyan-300"
                   >
                     {isScrapeCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                    Copier snippet YAML
+                    {t('observabilityModal.btnCopyConfig')}
                   </button>
                 </div>
                 <pre className="p-3 bg-[#070D1A] border border-slate-800 rounded-xl font-mono text-xs text-blue-300 overflow-x-auto">
@@ -325,7 +327,7 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-slate-300">
-                    Aperçu du flux OpenMetrics en direct :
+                    {t('observabilityModal.prometheusTitle')} :
                   </label>
                   <button
                     onClick={() => {
@@ -336,7 +338,7 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
                     className="flex items-center gap-1 text-xs text-cyan-400 hover:text-cyan-300"
                   >
                     {isPrometheusCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                    Copier les métriques
+                    {t('observabilityModal.btnCopyMetrics')}
                   </button>
                 </div>
                 <textarea
@@ -355,11 +357,10 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-bold text-slate-100">
-                    Rapport de diagnostic certifié sans fuite de secrets
+                    {t('observabilityModal.diagnosticTitle')}
                   </h3>
                   <p className="text-xs text-slate-400">
-                    Tous les jetons Bearer, clés API, mots de passe et répertoires utilisateurs sont automatiquement
-                    remplacés par <code className="text-purple-400">[REDACTED]</code>.
+                    {t('observabilityModal.diagnosticDesc')}
                   </p>
                 </div>
                 <button
@@ -375,7 +376,7 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
                   className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-lg text-xs font-bold transition-all shadow-[0_0_15px_rgba(168,85,247,0.3)] disabled:opacity-50"
                 >
                   <Download className="w-4 h-4" />
-                  Télécharger le bundle JSON
+                  {t('observabilityModal.btnDownloadDiagnostic')}
                 </button>
               </div>
 
@@ -385,7 +386,7 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
                 </pre>
               ) : (
                 <div className="text-center py-12 text-slate-500 text-xs">
-                  Génération du rapport en cours...
+                  {t('common.loading')}
                 </div>
               )}
             </div>
@@ -396,11 +397,10 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
             <div className="space-y-4">
               <div>
                 <h3 className="text-sm font-bold text-slate-100">
-                  Export de traces réseau au format HTTP Archive (HAR 1.2)
+                  {t('observabilityModal.harTitle')}
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Générez une archive complète des requêtes GET Range, en-têtes HTTP et temporisations (DNS, connect, SSL, wait, receive)
-                  compatible Chrome DevTools et Wireshark.
+                  {t('observabilityModal.harDesc')}
                 </p>
               </div>
 
@@ -411,7 +411,7 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
                   className="flex-1 px-3 py-2 bg-[#0F172A] border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-amber-500"
                 >
                   {downloads.length === 0 ? (
-                    <option value="">Aucun téléchargement disponible</option>
+                    <option value="">{t('observabilityModal.selectDownloadPrompt')}</option>
                   ) : (
                     downloads.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -427,7 +427,7 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
                   className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white rounded-lg text-xs font-bold transition-all disabled:opacity-50"
                 >
                   <Zap className="w-4 h-4" />
-                  Générer Trace HAR
+                  {t('observabilityModal.btnExportHar')}
                 </button>
 
                 {harOutput && (
@@ -436,7 +436,7 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
                     className="flex items-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-amber-300 rounded-lg text-xs font-bold transition-all"
                   >
                     <Download className="w-4 h-4" />
-                    Enregistrer .har
+                    {t('observabilityModal.btnDownloadHar')}
                   </button>
                 )}
               </div>
@@ -444,7 +444,7 @@ export const ObservabilityModal: React.FC<ObservabilityModalProps> = ({
               {harOutput && (
                 <div className="space-y-2">
                   <span className="text-xs font-semibold text-slate-300">
-                    Aperçu de l'archive HAR générée :
+                    {t('observabilityModal.harTitle')} :
                   </span>
                   <pre className="p-3 bg-[#070D1A] border border-slate-800 rounded-xl font-mono text-xs text-amber-200 max-h-72 overflow-y-auto">
                     {harOutput}

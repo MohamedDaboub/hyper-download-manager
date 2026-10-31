@@ -29,6 +29,7 @@ import {
   apiCheckServerStatus,
 } from '../../lib/tauri';
 import { ApiToken, AuditLogEntry, TotpStatus, TotpSetupPayload } from '../../types/download';
+import { useI18n } from '../../lib/i18n';
 
 interface SecurityModalProps {
   isOpen: boolean;
@@ -38,6 +39,7 @@ interface SecurityModalProps {
 type TabType = 'mobile' | 'totp' | 'tokens' | 'audit';
 
 export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose }) => {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<TabType>('mobile');
 
   // Mobile pairing state
@@ -232,13 +234,13 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2">
-                Sécurité, Mobile & Accès Distant
+                {t('securityModal.title')}
                 <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
                   v1.24
                 </span>
               </h2>
               <p className="text-xs text-slate-400">
-                PWA Smartphone, QR Code, Double Authentification TOTP (RFC 6238) et Jetons d'API Scrutés
+                {t('securityModal.subtitle')}
               </p>
             </div>
           </div>
@@ -261,7 +263,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
             }`}
           >
             <Smartphone className="w-4 h-4" />
-            Appairage Mobile & PWA
+            {t('securityModal.tabMobile')}
           </button>
           <button
             onClick={() => setActiveTab('totp')}
@@ -272,7 +274,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
             }`}
           >
             <Lock className="w-4 h-4" />
-            Double Authentification (2FA)
+            {t('securityModal.tabTotp')}
             {totpStatus?.enabled && (
               <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
             )}
@@ -286,7 +288,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
             }`}
           >
             <Key className="w-4 h-4" />
-            Jetons d'API (Scopes)
+            {t('securityModal.tabTokens')}
           </button>
           <button
             onClick={() => setActiveTab('audit')}
@@ -297,7 +299,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
             }`}
           >
             <FileText className="w-4 h-4" />
-            Journal d'Audit
+            {t('securityModal.tabAudit')}
           </button>
         </div>
 
@@ -331,19 +333,17 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                 <div className="space-y-4">
                   <div>
                     <h3 className="text-base font-bold text-slate-100 mb-1">
-                      Scannez et pilotez depuis votre smartphone
+                      {t('securityModal.mobileTitle')}
                     </h3>
                     <p className="text-xs text-slate-400 leading-relaxed">
-                      Connectez votre smartphone au même réseau Wi-Fi. Scannez le code QR pour ouvrir immédiatement
-                      la WebUI distante. L'application Web Progressive (PWA) vous proposera ensuite d'installer
-                      HyperDM sur votre écran d'accueil sans passer par un store !
+                      {t('securityModal.mobileDesc')}
                     </p>
                   </div>
 
                   {/* IP Address Selector */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-slate-300">
-                      Interface réseau Wi-Fi / LAN :
+                      {t('securityModal.selectIp')}
                     </label>
                     <select
                       value={selectedIp}
@@ -352,7 +352,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                     >
                       {localIps.map((ip) => (
                         <option key={ip} value={ip}>
-                          {ip} {ip.startsWith('127.') ? '(Localhost uniquement)' : '(Réseau local Wi-Fi)'}
+                          {ip} {ip.startsWith('127.') ? '(Localhost)' : '(LAN/Wi-Fi)'}
                         </option>
                       ))}
                     </select>
@@ -360,7 +360,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
 
                   {/* URL Display with Copy */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-300">URL d'accès directe :</label>
+                    <label className="text-xs font-semibold text-slate-300">{t('securityModal.openUrl')}</label>
                     <div className="flex items-center gap-2">
                       <input
                         type="text"
@@ -375,7 +375,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                           setTimeout(() => setMobileUrlCopied(false), 2000);
                         }}
                         className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg transition-colors"
-                        title="Copier l'URL"
+                        title={t('securityModal.btnCopyUrl')}
                       >
                         {mobileUrlCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                       </button>
@@ -386,12 +386,12 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                   <div className="p-3 bg-cyan-950/20 border border-cyan-800/30 rounded-xl space-y-2">
                     <div className="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
                       <Smartphone className="w-3.5 h-3.5" />
-                      Installation PWA ultra-rapide :
+                      {t('securityModal.pwaInstructionsTitle')}
                     </div>
                     <ul className="text-xs text-slate-400 space-y-1 list-disc list-inside">
-                      <li>Ouvrez l'appareil photo du téléphone et visez le QR Code.</li>
-                      <li>Dans Chrome/Safari, appuyez sur <b className="text-slate-200">Partager</b> → <b className="text-cyan-400">Sur l'écran d'accueil</b>.</li>
-                      <li>L'application s'exécute en plein écran avec le Service Worker hors-ligne !</li>
+                      <li>{t('securityModal.pwaStep1')}</li>
+                      <li>{t('securityModal.pwaStep2')}</li>
+                      <li>{t('securityModal.pwaStep3')}</li>
                     </ul>
                   </div>
                 </div>
@@ -416,7 +416,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                   </div>
                   <div>
                     <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                      Protection TOTP : {totpStatus?.enabled ? 'ACTIVÉE' : 'DÉSACTIVÉE'}
+                      {totpStatus?.enabled ? t('securityModal.totpStatusActive') : t('securityModal.totpStatusInactive')}
                       {totpStatus?.enabled && (
                         <span className="px-2 py-0.5 text-xs rounded-full bg-emerald-500/20 text-emerald-400 font-semibold">
                           RFC 6238 Conforme
@@ -424,7 +424,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                       )}
                     </h3>
                     <p className="text-xs text-slate-400">
-                      Exige un code temporaire à 6 chiffres depuis Google Authenticator, Bitwarden ou Aegis
+                      {totpStatus?.enabled ? t('securityModal.totpActiveDesc') : t('securityModal.totpInactiveDesc')}
                     </p>
                   </div>
                 </div>
@@ -435,14 +435,14 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                       onClick={handleDisableTotp}
                       className="px-4 py-2 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 rounded-lg text-xs font-bold transition-all"
                     >
-                      Désactiver la 2FA
+                      {t('securityModal.btnDisableTotp')}
                     </button>
                   ) : !isSettingUpTotp ? (
                     <button
                       onClick={handleStartTotpSetup}
                       className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-xs font-bold transition-all shadow-[0_0_15px_rgba(168,85,247,0.4)]"
                     >
-                      Configurer la double authentification
+                      {t('securityModal.btnEnableTotp')}
                     </button>
                   ) : null}
                 </div>
@@ -467,13 +467,13 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                 <div className="p-6 bg-[#070D1A] border border-purple-500/30 rounded-2xl space-y-6">
                   <div className="flex items-center justify-between">
                     <h4 className="text-sm font-bold text-purple-300 uppercase tracking-wide">
-                      Étape 1 : Scannez le code avec votre application Authenticator
+                      {t('securityModal.totpScanDesc')}
                     </h4>
                     <button
                       onClick={() => setIsSettingUpTotp(false)}
                       className="text-xs text-slate-400 hover:text-white"
                     >
-                      Annuler
+                      {t('common.cancel')}
                     </button>
                   </div>
 
@@ -491,7 +491,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                     <div className="space-y-4">
                       <div>
                         <label className="text-xs font-semibold text-slate-300">
-                          Ou entrez cette clé secrète manuellement :
+                          {t('securityModal.totpManualKey')}
                         </label>
                         <div className="flex items-center gap-2 mt-1">
                           <input
@@ -517,7 +517,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                       <div>
                         <label className="text-xs font-semibold text-amber-300 flex items-center gap-1">
                           <Key className="w-3.5 h-3.5" />
-                          Codes de récupération d'urgence (notez-les !) :
+                          Codes de récupération d'urgence (backup codes) :
                         </label>
                         <div className="grid grid-cols-2 gap-1.5 mt-1 p-2 bg-[#0B0F17] border border-amber-500/20 rounded-lg font-mono text-xs text-amber-200">
                           {totpSetup.backup_codes.map((c) => (
@@ -529,13 +529,13 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                       {/* Verification Step */}
                       <div className="pt-2">
                         <label className="text-xs font-semibold text-slate-200">
-                          Étape 2 : Entrez le code à 6 chiffres affiché sur votre téléphone
+                          {t('securityModal.totpEnterCode')}
                         </label>
                         <div className="flex items-center gap-3 mt-1.5">
                           <input
                             type="text"
                             maxLength={6}
-                            placeholder="ex: 123456"
+                            placeholder={t('securityModal.totpCodePlaceholder')}
                             value={verifyCode}
                             onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, ''))}
                             className="w-36 px-3 py-2 bg-[#0B0F17] border border-purple-500/50 rounded-lg text-center font-mono text-base tracking-widest text-white focus:outline-none focus:border-purple-400"
@@ -545,7 +545,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                             disabled={verifyCode.length !== 6}
                             className="flex-1 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 disabled:opacity-40 text-white rounded-lg text-xs font-bold transition-all"
                           >
-                            Valider & Activer la 2FA
+                            {t('securityModal.btnVerifyAndSave')}
                           </button>
                         </div>
                       </div>
@@ -563,13 +563,13 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
               <form onSubmit={handleCreateToken} className="p-4 bg-[#0F172A] border border-slate-800 rounded-xl space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
                   <Plus className="w-4 h-4" />
-                  Générer un nouveau jeton d'API sécurisé
+                  {t('securityModal.tokensTitle')}
                 </h4>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div className="md:col-span-2">
                     <input
                       type="text"
-                      placeholder="Nom du client (ex: Extension Chrome, Bot Discord, NAS)"
+                      placeholder={t('securityModal.newTokenName')}
                       value={newTokenName}
                       onChange={(e) => setNewTokenName(e.target.value)}
                       className="w-full px-3 py-2 bg-[#070D1A] border border-slate-700 rounded-lg text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500"
@@ -581,9 +581,9 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                       onChange={(e) => setNewTokenScope(e.target.value as 'read' | 'add' | 'admin')}
                       className="w-full px-3 py-2 bg-[#070D1A] border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-amber-500"
                     >
-                      <option value="read">Portée: Lecture seule (read)</option>
-                      <option value="add">Portée: Ajout seul (add)</option>
-                      <option value="admin">Portée: Administrateur (admin)</option>
+                      <option value="read">{t('securityModal.scopeRead')}</option>
+                      <option value="add">{t('securityModal.scopeAdd')}</option>
+                      <option value="admin">{t('securityModal.scopeAdmin')}</option>
                     </select>
                   </div>
                 </div>
@@ -593,7 +593,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                     disabled={!newTokenName.trim()}
                     className="px-4 py-2 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 disabled:opacity-40 text-white rounded-lg text-xs font-bold transition-all shadow-[0_0_15px_rgba(245,158,11,0.2)]"
                   >
-                    Générer le jeton
+                    {t('securityModal.btnCreateToken')}
                   </button>
                 </div>
               </form>
@@ -604,13 +604,13 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
                       <AlertTriangle className="w-4 h-4 text-amber-400" />
-                      Copiez votre jeton maintenant (il ne sera plus jamais réaffiché en clair) :
+                      {t('securityModal.newlyCreatedAlert')}
                     </span>
                     <button
                       onClick={() => setNewlyCreatedRaw(null)}
                       className="text-xs text-slate-400 hover:text-white"
                     >
-                      Fermer
+                      {t('common.close')}
                     </button>
                   </div>
                   <div className="flex items-center gap-2">
@@ -637,11 +637,11 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
               {/* Token List */}
               <div className="space-y-2">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Jetons actifs enregistrés ({tokens.length})
+                  {t('securityModal.tabTokens')} ({tokens.length})
                 </h4>
                 {tokens.length === 0 ? (
                   <div className="text-center py-8 text-xs text-slate-500 border border-slate-800 rounded-xl">
-                    Aucun jeton d'API personnalisé généré pour le moment.
+                    {t('securityModal.noTokens')}
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -668,13 +668,13 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                             </span>
                             {tok.revoked && (
                               <span className="px-1.5 py-0.5 rounded text-[10px] bg-red-950 text-red-400 font-bold">
-                                RÉVOQUÉ
+                                {t('securityModal.btnRevoke')}
                               </span>
                             )}
                           </div>
                           <div className="text-[11px] font-mono text-slate-500">
-                            Préfixe : {tok.token_prefix} • Créé le {new Date(tok.created_at).toLocaleDateString()}
-                            {tok.last_used_at && ` • Dernier accès : ${new Date(tok.last_used_at).toLocaleTimeString()}`}
+                            Prefix : {tok.token_prefix} • {new Date(tok.created_at).toLocaleDateString()}
+                            {tok.last_used_at && ` • ${new Date(tok.last_used_at).toLocaleTimeString()}`}
                           </div>
                         </div>
 
@@ -682,7 +682,7 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                           <button
                             onClick={() => handleRevokeToken(tok.id)}
                             className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors"
-                            title="Révoquer le jeton"
+                            title={t('securityModal.btnRevoke')}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -701,10 +701,10 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
               <div className="flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                    Événements de sécurité tracés ({auditLogs.length})
+                    {t('securityModal.auditTitle')} ({auditLogs.length})
                   </h4>
                   <p className="text-[11px] text-slate-500">
-                    Journal persistant immuable des créations de jetons, connexions et accès distants
+                    {t('securityModal.auditDesc')}
                   </p>
                 </div>
                 {auditLogs.length > 0 && (
@@ -712,14 +712,14 @@ export const SecurityModal: React.FC<SecurityModalProps> = ({ isOpen, onClose })
                     onClick={handleClearAuditLogs}
                     className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition-colors"
                   >
-                    Effacer le journal
+                    {t('securityModal.btnClearLogs')}
                   </button>
                 )}
               </div>
 
               {auditLogs.length === 0 ? (
                 <div className="text-center py-12 text-xs text-slate-500 border border-slate-800 rounded-xl">
-                  Aucun événement de sécurité consigné pour l'instant.
+                  {t('securityModal.noLogs')}
                 </div>
               ) : (
                 <div className="space-y-2 max-h-96 overflow-y-auto">

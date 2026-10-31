@@ -134,7 +134,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <div className="flex items-center gap-2.5">
                 <FolderKanban className={`w-4 h-4 ${activeView === 'groups' ? 'text-rose-400' : 'text-rose-400'}`} />
-                <span>Groupes & Files</span>
+                <span>{t('nav.groups')}</span>
               </div>
               <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono font-semibold">
                 YouTube

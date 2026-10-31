@@ -29,7 +29,7 @@ export const TorrentSwarmModal: React.FC<TorrentSwarmModalProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { language } = useI18n();
+  const { t } = useI18n();
   const [swarm, setSwarm] = useState<TorrentSwarmState | null>(null);
   const [copiedHash, setCopiedHash] = useState(false);
   const [sequentialMode, setSequentialMode] = useState(item.sequential_mode || false);
@@ -91,9 +91,9 @@ export const TorrentSwarmModal: React.FC<TorrentSwarmModalProps> = ({
             </div>
             <div>
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                <span>{language === 'fr' ? 'Essaim BitTorrent & Pairs P2P' : 'BitTorrent Swarm & P2P Peers'}</span>
+                <span>{t('torrentSwarmModal.title')}</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-mono">
-                  BEP 3 / 15 / 5 / 11
+                  {t('torrentSwarmModal.bepBadge')}
                 </span>
               </h2>
               <p className="text-xs text-slate-400 truncate max-w-md font-mono mt-0.5" title={item.file_name}>
@@ -115,13 +115,13 @@ export const TorrentSwarmModal: React.FC<TorrentSwarmModalProps> = ({
           {/* Info Hash & Status Bar */}
           <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-slate-400 font-medium">InfoHash :</span>
+              <span className="text-slate-400 font-medium">{t('torrentSwarmModal.infoHash')}</span>
               <span className="font-mono text-cyan-300 truncate max-w-[280px]">
                 {swarm?.info_hash || item.info_hash || 'da39a3ee5e6b4b0d3255bfef95601890afd80709'}
               </span>
               <button
                 onClick={handleCopyHash}
-                title="Copier le hash"
+                title={t('torrentSwarmModal.copyHash')}
                 className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition"
               >
                 {copiedHash ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -141,7 +141,7 @@ export const TorrentSwarmModal: React.FC<TorrentSwarmModalProps> = ({
             <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/60">
               <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
                 <ArrowDownCircle className="w-3 h-3 text-cyan-400" />
-                <span>Réception</span>
+                <span>{t('torrentSwarmModal.reception')}</span>
               </div>
               <div className="text-sm font-bold text-cyan-300 font-mono mt-1">
                 {formatSpeed(swarm?.download_speed || item.speed || 0)}
@@ -154,7 +154,7 @@ export const TorrentSwarmModal: React.FC<TorrentSwarmModalProps> = ({
             <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/60">
               <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
                 <ArrowUpCircle className="w-3 h-3 text-purple-400" />
-                <span>Émission</span>
+                <span>{t('torrentSwarmModal.emission')}</span>
               </div>
               <div className="text-sm font-bold text-purple-300 font-mono mt-1">
                 {formatSpeed(swarm?.upload_speed || item.upload_speed || 0)}
@@ -167,20 +167,20 @@ export const TorrentSwarmModal: React.FC<TorrentSwarmModalProps> = ({
             <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/60">
               <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
                 <Radio className="w-3 h-3 text-emerald-400" />
-                <span>Pairs / Sources</span>
+                <span>{t('torrentSwarmModal.peers')} / {t('torrentSwarmModal.seeds')}</span>
               </div>
               <div className="text-sm font-bold text-emerald-300 font-mono mt-1">
-                {swarm?.seeders ?? 18} seeds / {swarm?.connected_peers ?? 12} pairs
+                {swarm?.seeders ?? 18} seeds / {swarm?.connected_peers ?? 12} peers
               </div>
               <div className="text-[10px] text-slate-500 font-mono mt-0.5">
-                DHT : {swarm?.dht_nodes ?? 142} nœuds
+                DHT : {swarm?.dht_nodes ?? 142} nodes
               </div>
             </div>
 
             <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/60">
               <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
                 <Zap className="w-3 h-3 text-amber-400" />
-                <span>Ratio de Partage</span>
+                <span>{t('torrentSwarmModal.ratio')}</span>
               </div>
               <div className="text-sm font-bold text-amber-300 font-mono mt-1">
                 {(swarm?.current_ratio || 0).toFixed(2)} / {targetRatio.toFixed(2)}
@@ -202,17 +202,15 @@ export const TorrentSwarmModal: React.FC<TorrentSwarmModalProps> = ({
               </div>
               <div>
                 <h4 className="text-xs font-bold text-white flex items-center gap-2">
-                  <span>{language === 'fr' ? 'Mode séquentiel (Lecture vidéo immédiate)' : 'Sequential Mode (Immediate Streaming)'}</span>
+                  <span>{t('torrentSwarmModal.sequentialMode')}</span>
                   {sequentialMode && (
                     <span className="text-[10px] px-1.5 py-0.2 rounded bg-teal-500/20 text-teal-300 font-mono border border-teal-500/30">
-                      Actif
+                      Active
                     </span>
                   )}
                 </h4>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  {language === 'fr'
-                    ? 'Télécharge les morceaux dans l’ordre linéaire (0, 1, 2...) au lieu du mode le plus rare, permettant de prévisualiser la vidéo pendant son acquisition.'
-                    : 'Downloads pieces in linear order (0, 1, 2...) rather than rarest-first, allowing real-time video playback while downloading.'}
+                  {t('torrentSwarmModal.sequentialDesc')}
                 </p>
               </div>
             </div>
@@ -232,13 +230,13 @@ export const TorrentSwarmModal: React.FC<TorrentSwarmModalProps> = ({
           <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-3">
             <h4 className="text-xs font-bold text-white flex items-center gap-2">
               <Clock className="w-3.5 h-3.5 text-purple-400" />
-              <span>{language === 'fr' ? 'Règles de partage et arrêt automatique du seed' : 'Seeding Rules & Auto-Stop Thresholds'}</span>
+              <span>{t('torrentSwarmModal.seedingRules')}</span>
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
                 <label className="block text-slate-300 text-[11px] font-medium mb-1">
-                  {language === 'fr' ? 'Ratio cible d’arrêt (ex: 1.0, 1.5, 2.0) :' : 'Target Stop Ratio (e.g. 1.0, 1.5, 2.0):'}
+                  {t('torrentSwarmModal.targetRatioLabel')}
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -251,14 +249,14 @@ export const TorrentSwarmModal: React.FC<TorrentSwarmModalProps> = ({
                     className="w-24 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-cyan-500"
                   />
                   <span className="text-[11px] text-slate-500 font-mono">
-                    {language === 'fr' ? '(0 = pas de seed)' : '(0 = no seed)'}
+                    {t('torrentSwarmModal.noSeedHint')}
                   </span>
                 </div>
               </div>
 
               <div>
                 <label className="block text-slate-300 text-[11px] font-medium mb-1">
-                  {language === 'fr' ? 'Durée max de partage (minutes) :' : 'Max Seed Duration (minutes):'}
+                  {t('torrentSwarmModal.maxSeedDurationLabel')}
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -283,7 +281,7 @@ export const TorrentSwarmModal: React.FC<TorrentSwarmModalProps> = ({
                 className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow-md transition"
               >
                 {savedSuccess ? <Check className="w-3.5 h-3.5 text-white" /> : <Play className="w-3 h-3 fill-current" />}
-                <span>{savedSuccess ? (language === 'fr' ? 'Enregistré !' : 'Saved!') : (language === 'fr' ? 'Appliquer les règles' : 'Apply Rules')}</span>
+                <span>{savedSuccess ? t('torrentSwarmModal.btnSaved') : t('torrentSwarmModal.btnApplyRules')}</span>
               </button>
             </div>
           </div>
@@ -293,22 +291,22 @@ export const TorrentSwarmModal: React.FC<TorrentSwarmModalProps> = ({
             <div className="flex items-center justify-between mb-2">
               <h4 className="text-xs font-bold text-white flex items-center gap-2">
                 <Layers className="w-3.5 h-3.5 text-cyan-400" />
-                <span>{language === 'fr' ? 'Pairs connectés' : 'Connected Peers'}</span>
+                <span>{t('torrentSwarmModal.connectedPeers')}</span>
                 <span className="text-[10px] text-slate-400 font-mono">({swarm?.peers.length || 0})</span>
               </h4>
             </div>
 
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 overflow-hidden text-xs">
               <div className="grid grid-cols-12 gap-2 p-2 px-3 border-b border-slate-800 text-[10px] font-mono text-slate-500 font-semibold uppercase">
-                <span className="col-span-4">Adresse IP / Port</span>
-                <span className="col-span-3">Client</span>
-                <span className="col-span-2 text-right">Réception</span>
-                <span className="col-span-3 text-right">Progression</span>
+                <span className="col-span-4">{t('torrentSwarmModal.thIp')}</span>
+                <span className="col-span-3">{t('torrentSwarmModal.thClient')}</span>
+                <span className="col-span-2 text-right">{t('torrentSwarmModal.thSpeed')}</span>
+                <span className="col-span-3 text-right">{t('torrentSwarmModal.thProgress')}</span>
               </div>
 
               {(!swarm?.peers || swarm.peers.length === 0) ? (
                 <div className="p-4 text-center text-slate-500 text-xs">
-                  {language === 'fr' ? 'Recherche de pairs sur trackers et DHT...' : 'Discovering peers via trackers & DHT...'}
+                  {t('torrentSwarmModal.discoveringPeers')}
                 </div>
               ) : (
                 swarm.peers.map((peer, idx) => (
@@ -317,7 +315,7 @@ export const TorrentSwarmModal: React.FC<TorrentSwarmModalProps> = ({
                     className="grid grid-cols-12 gap-2 p-2.5 px-3 border-b border-slate-800/40 last:border-b-0 hover:bg-slate-900/60 font-mono text-[11px] items-center text-slate-300"
                   >
                     <span className="col-span-4 text-slate-200 truncate">{peer.addr}</span>
-                    <span className="col-span-3 text-cyan-400 truncate">{peer.client_name || 'Inconnu'}</span>
+                    <span className="col-span-3 text-cyan-400 truncate">{peer.client_name || t('common.unknown')}</span>
                     <span className="col-span-2 text-right text-emerald-400">{formatSpeed(peer.download_rate_bps)}</span>
                     <span className="col-span-3 text-right text-slate-400">
                       {(peer.completion_ratio * 100).toFixed(0)}%
@@ -336,7 +334,7 @@ export const TorrentSwarmModal: React.FC<TorrentSwarmModalProps> = ({
             onClick={onClose}
             className="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium transition"
           >
-            Fermer
+            {t('common.close')}
           </button>
         </div>
       </div>

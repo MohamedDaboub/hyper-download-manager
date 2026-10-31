@@ -1,6 +1,7 @@
 import React from 'react';
 import { Segment } from '../../types/download';
 import { formatBytes } from '../../lib/formatters';
+import { useI18n } from '../../lib/i18n';
 
 interface SegmentGridProps {
   segments: Segment[];
@@ -8,16 +9,17 @@ interface SegmentGridProps {
 }
 
 export const SegmentGrid: React.FC<SegmentGridProps> = ({ segments, isDownloading }) => {
+  const { t } = useI18n();
   if (!segments || segments.length === 0) return null;
 
   return (
     <div className="mt-3 pt-3 border-t border-slate-800/80">
       <div className="flex items-center justify-between mb-2">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-          Progression par flux ({segments.length} segment{segments.length > 1 ? 's' : ''})
+          {t('segmentGrid.progress', { count: segments.length, plural: segments.length > 1 ? 's' : '' })}
         </span>
         <span className="text-[10px] text-slate-500 font-mono">
-          Données réelles du moteur Rust
+          {t('segmentGrid.realData')}
         </span>
       </div>
 

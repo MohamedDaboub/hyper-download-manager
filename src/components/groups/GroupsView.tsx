@@ -46,7 +46,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
   onOpenFolder,
   onRefreshDownloads,
 }) => {
-  const { language } = useI18n();
+  const { t } = useI18n();
   const [groups, setGroups] = useState<DownloadGroup[]>([]);
   const [selectedGroup, setSelectedGroup] = useState<string>('YouTube');
   const [batchUrlsInput, setBatchUrlsInput] = useState('');
@@ -223,7 +223,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
       .filter((u) => u.length > 0 && (u.startsWith('http://') || u.startsWith('https://') || u.startsWith('magnet:')));
 
     if (urls.length === 0) {
-      alert(language === 'fr' ? 'Veuillez saisir au moins une URL valide.' : 'Please enter at least one valid URL.');
+      alert(t('groups.validationEnterUrl'));
       return;
     }
 
@@ -232,9 +232,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
       const addedIds = await apiSaveLinksToGroup(urls, selectedGroup);
       setBatchUrlsInput('');
       setSaveNotification(
-        language === 'fr'
-          ? `${addedIds.length} lien(s) enregistré(s) dans le groupe "${selectedGroup}" sans téléchargement immédiat.`
-          : `${addedIds.length} link(s) saved in group "${selectedGroup}" without immediate download.`
+        t('groups.notifySavedLinks', { count: addedIds.length, group: selectedGroup })
       );
       setTimeout(() => setSaveNotification(null), 5000);
 
@@ -256,13 +254,11 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
       const count = await apiStartGroupDownloads(groupName);
       await onRefreshDownloads();
       setSaveNotification(
-        language === 'fr'
-          ? `${count} téléchargement(s) démarré(s) pour le groupe "${groupName}".`
-          : `${count} download(s) started for group "${groupName}".`
+        t('groups.notifyStartedDownloads', { count, group: groupName })
       );
       setTimeout(() => setSaveNotification(null), 4000);
     } catch (err: any) {
-      alert(`Erreur lors du démarrage : ${err}`);
+      alert(`Erreur : ${err}`);
     }
   };
 
@@ -289,7 +285,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
   // Save new or edited group
   const handleSaveGroupModal = async () => {
     if (!groupNameInput.trim()) {
-      alert(language === 'fr' ? 'Le nom du groupe est requis.' : 'Group name is required.');
+      alert(t('groups.modalNameLabel') + ' ' + t('common.error'));
       return;
     }
 
@@ -314,20 +310,29 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
       setSelectedGroup(newGroup.name);
       setIsGroupModalOpen(false);
     } catch (err: any) {
-      alert(`Erreur d'enregistrement : ${err?.message || err}`);
+      alert(`Erreur : ${err?.message || err}`);
     }
   };
 
   // Delete custom group
   const handleDeleteGroup = async (group: DownloadGroup) => {
-    if (confirm(language === 'fr' ? `Supprimer le groupe "${group.name}" ?` : `Delete group "${group.name}"?`)) {
+    if (confirm(t('groups.deleteConfirm', { name: group.name }))) {
       try {
         await apiDeleteDownloadGroup(group.id);
         await loadGroups();
       } catch (err: any) {
-        alert(`Erreur suppression : ${err}`);
+        alert(`Erreur : ${err}`);
       }
     }
+  };
+
+  const getLocalizedGroupName = (name: string) => {
+    if (name === 'YouTube') return t('groups.nameYoutube');
+    if (name === 'Médias & Streaming' || name === 'Media & Streaming') return t('groups.nameMedia');
+    if (name === 'Logiciels & Code' || name === 'Software & Code') return t('groups.nameCode');
+    if (name === 'Archives & ISOs') return t('groups.nameArchives');
+    if (name === 'Autre' || name === 'Other') return t('groups.nameOther');
+    return name;
   };
 
   const currentGroupObj = groups.find((g) => g.name === selectedGroup);
@@ -344,15 +349,13 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
             </div>
             <div>
               <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
-                <span>{language === 'fr' ? 'Groupes & Files d’Attente' : 'Download Groups & Queues'}</span>
+                <span>{t('groups.title')}</span>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-mono">
-                  {groups.length} {language === 'fr' ? 'groupes' : 'groups'}
+                  {t('groups.groupsCount', { count: groups.length })}
                 </span>
               </h1>
               <p className="text-xs text-slate-400 mt-0.5">
-                {language === 'fr'
-                  ? 'Organisez vos téléchargements par catégorie (YouTube, Médias, Logiciels...) et mémorisez des listes de liens sans les télécharger immédiatement.'
-                  : 'Organize downloads by category (YouTube, Media, Software...) and store link collections without downloading immediately.'}
+                {t('groups.description')}
               </p>
             </div>
           </div>
@@ -363,7 +366,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
           className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow-lg shadow-cyan-950/50 transition-all hover:scale-105"
         >
           <Plus className="w-4 h-4" />
-          <span>{language === 'fr' ? 'Nouveau Groupe' : 'New Group'}</span>
+          <span>{t('groups.newGroup')}</span>
         </button>
       </div>
 
@@ -406,10 +409,12 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
                     </div>
                     <div className="min-w-0">
                       <h3 className="text-sm font-bold text-white tracking-tight truncate" title={group.name}>
-                        {group.name}
+                        {getLocalizedGroupName(group.name)}
                       </h3>
                       <div className="text-[10px] text-slate-400 font-mono">
-                        {stats.total} {language === 'fr' ? (stats.total > 1 ? 'fichiers' : 'fichier') : (stats.total > 1 ? 'files' : 'file')}
+                        {stats.total > 1
+                          ? t('groups.filePlural', { count: stats.total })
+                          : t('groups.fileSingle', { count: stats.total })}
                       </div>
                     </div>
                   </div>
@@ -422,7 +427,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
                           e.stopPropagation();
                           handleOpenEditModal(group);
                         }}
-                        title={language === 'fr' ? 'Modifier le groupe' : 'Edit group'}
+                        title={t('groups.editGroup')}
                         className="p-1.5 rounded-lg text-slate-400 hover:text-cyan-400 hover:bg-slate-800/80 transition-colors"
                       >
                         <Settings className="w-3.5 h-3.5" />
@@ -433,7 +438,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
                             e.stopPropagation();
                             handleDeleteGroup(group);
                           }}
-                          title={language === 'fr' ? 'Supprimer le groupe' : 'Delete group'}
+                          title={t('groups.deleteGroup')}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800/80 transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -445,7 +450,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
                     {isSelected ? (
                       <div className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border flex items-center gap-1.5 ${styles.activePill}`}>
                         <span className={`w-1.5 h-1.5 rounded-full ${styles.dot}`} />
-                        <span>{language === 'fr' ? 'Actif' : 'Active'}</span>
+                        <span>{t('groups.active')}</span>
                       </div>
                     ) : (
                       <span className="w-1.5 h-1.5 rounded-full bg-slate-700/60 group-hover:bg-slate-500 transition-colors mr-1" />
@@ -477,7 +482,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
                     </>
                   ) : (
                     <span className="text-[10px] text-slate-500 italic">
-                      {language === 'fr' ? 'Affectation manuelle' : 'Manual queue'}
+                      {t('groups.manualQueue')}
                     </span>
                   )}
                 </div>
@@ -489,7 +494,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
                   <div className="flex flex-col items-center justify-center py-2 px-1 hover:bg-amber-500/5 transition-colors">
                     <div className="flex items-center gap-1 text-[10px] font-medium text-amber-400/90">
                       <Clock className="w-2.5 h-2.5 text-amber-400 shrink-0" />
-                      <span>{language === 'fr' ? 'Attente' : 'Wait'}</span>
+                      <span>{t('groups.wait')}</span>
                     </div>
                     <span className="text-xs font-bold text-amber-300 font-mono mt-0.5">
                       {stats.pending}
@@ -499,7 +504,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
                   <div className="flex flex-col items-center justify-center py-2 px-1 hover:bg-cyan-500/5 transition-colors">
                     <div className="flex items-center gap-1 text-[10px] font-medium text-cyan-400/90">
                       <ArrowDownCircle className={`w-2.5 h-2.5 text-cyan-400 shrink-0 ${stats.active > 0 ? 'animate-bounce' : ''}`} />
-                      <span>{language === 'fr' ? 'Actifs' : 'Active'}</span>
+                      <span>{t('groups.activeStreams')}</span>
                     </div>
                     <span className="text-xs font-bold text-cyan-300 font-mono mt-0.5">
                       {stats.active}
@@ -509,7 +514,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
                   <div className="flex flex-col items-center justify-center py-2 px-1 hover:bg-emerald-500/5 transition-colors">
                     <div className="flex items-center gap-1 text-[10px] font-medium text-emerald-400/90">
                       <CheckCircle2 className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
-                      <span>{language === 'fr' ? 'Finis' : 'Done'}</span>
+                      <span>{t('groups.done')}</span>
                     </div>
                     <span className="text-xs font-bold text-emerald-300 font-mono mt-0.5">
                       {stats.completed}
@@ -528,9 +533,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
                   >
                     <Play className="w-3 h-3 fill-current" />
                     <span>
-                      {language === 'fr'
-                        ? `Tout lancer (${stats.pending})`
-                        : `Download all (${stats.pending})`}
+                      {t('groups.startAll', { count: stats.pending })}
                     </span>
                   </button>
                 )}
@@ -552,18 +555,18 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
             )}
             <div>
               <h2 className="text-base font-bold text-white flex items-center gap-2">
-                <span>Groupe : {selectedGroup}</span>
+                <span>{getLocalizedGroupName(selectedGroup)}</span>
                 <span className="text-xs text-slate-400 font-mono">
-                  ({currentGroupItems.length} {language === 'fr' ? 'éléments' : 'items'})
+                  ({currentGroupItems.length > 1
+                    ? t('groups.filePlural', { count: currentGroupItems.length })
+                    : t('groups.fileSingle', { count: currentGroupItems.length })})
                 </span>
               </h2>
               {currentGroupObj?.auto_domains && currentGroupObj.auto_domains.length > 0 && (
                 <p className="text-[11px] text-cyan-400/90 font-mono mt-0.5 flex items-center gap-1.5">
                   <Sparkles className="w-3 h-3 text-cyan-400" />
                   <span>
-                    {language === 'fr'
-                      ? `Détection automatique active pour : ${currentGroupObj.auto_domains.join(', ')}`
-                      : `Auto-detection active for: ${currentGroupObj.auto_domains.join(', ')}`}
+                    {currentGroupObj.auto_domains.join(', ')}
                   </span>
                 </p>
               )}
@@ -578,9 +581,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
                 <span>
-                  {language === 'fr'
-                    ? `Tout lancer (${groupStats[selectedGroup].pending})`
-                    : `Start All (${groupStats[selectedGroup].pending})`}
+                  {t('groups.startAll', { count: groupStats[selectedGroup].pending })}
                 </span>
               </button>
             )}
@@ -590,26 +591,18 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
         {/* Quick Batch Add Links Drawer for this Group */}
         <div className="my-4 p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
           <label className="block text-xs font-semibold text-slate-200 mb-1.5">
-            {language === 'fr'
-              ? `Ajouter des liens dans le groupe "${selectedGroup}" sans téléchargement immédiat :`
-              : `Add links into group "${selectedGroup}" without immediate download:`}
+            {t('groups.batchSectionSubtitle', { group: getLocalizedGroupName(selectedGroup) })}
           </label>
           <textarea
             value={batchUrlsInput}
             onChange={(e) => setBatchUrlsInput(e.target.value)}
-            placeholder={
-              selectedGroup === 'YouTube'
-                ? 'Collez vos liens YouTube ici (un par ligne)...'
-                : 'https://example.com/file1.zip\nhttps://example.com/file2.mp4'
-            }
+            placeholder={t('groups.batchPlaceholder')}
             rows={2}
             className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 text-xs font-mono placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500 resize-none mb-2.5"
           />
           <div className="flex items-center justify-between">
             <span className="text-[11px] text-slate-500 font-mono">
-              💡 {language === 'fr'
-                ? 'Les liens sont sauvegardés dans votre groupe et prêts à être lancés en 1 clic plus tard.'
-                : 'Links are stored in your group and ready to be started in 1-click later.'}
+              💡 {t('groups.description')}
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -618,7 +611,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 disabled:opacity-40 text-white text-xs font-medium transition cursor-pointer"
               >
                 <Clock className="w-3.5 h-3.5" />
-                <span>{language === 'fr' ? 'Enregistrer sans télécharger' : 'Save without downloading'}</span>
+                <span>{t('groups.saveWithoutDownload')}</span>
               </button>
               <button
                 onClick={() => handleSaveLinks(true)}
@@ -626,7 +619,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 text-white text-xs font-medium transition cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
-                <span>{language === 'fr' ? 'Enregistrer et démarrer' : 'Save & Start Now'}</span>
+                <span>{t('groups.saveAndStart')}</span>
               </button>
             </div>
           </div>
@@ -638,14 +631,10 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
             <div className="h-48 flex flex-col items-center justify-center text-center text-slate-500">
               <Layers className="w-8 h-8 mb-2 opacity-50" />
               <p className="text-xs">
-                {language === 'fr'
-                  ? `Aucun lien dans le groupe "${selectedGroup}".`
-                  : `No links in group "${selectedGroup}".`}
+                {t('groups.emptyQueueTitle')}
               </p>
               <p className="text-[11px] text-slate-600 mt-0.5">
-                {language === 'fr'
-                  ? 'Collez des liens ci-dessus pour les stocker sans les télécharger immédiatement.'
-                  : 'Paste links above to save them without starting download.'}
+                {t('groups.emptyQueueDesc')}
               </p>
             </div>
           ) : (
@@ -666,17 +655,17 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
                       </span>
                       {isPending && (
                         <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-mono">
-                          ⏳ {language === 'fr' ? 'Enregistré (en attente)' : 'Queued'}
+                          ⏳ {t('groups.statusQueued')}
                         </span>
                       )}
                       {isDownloading && (
                         <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-[10px] font-mono animate-pulse">
-                          ⬇️ {language === 'fr' ? 'Téléchargement' : 'Downloading'}
+                          ⬇️ {t('groups.statusDownloading')}
                         </span>
                       )}
                       {isCompleted && (
                         <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-mono">
-                          ✅ {language === 'fr' ? 'Terminé' : 'Completed'}
+                          ✅ {t('groups.statusCompleted')}
                         </span>
                       )}
                     </div>
@@ -687,7 +676,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
                       <span>•</span>
                       <span>
                         {formatBytes(item.downloaded_bytes)} /{' '}
-                        {item.total_size ? formatBytes(item.total_size) : 'Inconnu'}
+                        {item.total_size ? formatBytes(item.total_size) : t('common.unknown')}
                       </span>
                     </div>
                   </div>
@@ -696,18 +685,18 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
                     {isPending && (
                       <button
                         onClick={() => onStartDownload(item.id)}
-                        title={language === 'fr' ? 'Démarrer le téléchargement' : 'Start download'}
+                        title={t('groups.btnStart')}
                         className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-semibold transition"
                       >
                         <Play className="w-3 h-3 fill-current" />
-                        <span>{language === 'fr' ? 'Démarrer' : 'Start'}</span>
+                        <span>{t('groups.btnStart')}</span>
                       </button>
                     )}
 
                     {isCompleted && (
                       <button
                         onClick={() => onOpenFolder(item.dest_path)}
-                        title={language === 'fr' ? 'Ouvrir le dossier' : 'Open folder'}
+                        title={t('groups.btnOpenFolder')}
                         className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 transition"
                       >
                         <FolderOpen className="w-3.5 h-3.5" />
@@ -716,7 +705,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
 
                     <button
                       onClick={() => onRemoveDownload(item.id, false)}
-                      title={language === 'fr' ? 'Retirer du groupe' : 'Remove from group'}
+                      title={t('groups.btnDeleteFile')}
                       className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 transition"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -736,7 +725,11 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
                 <FolderKanban className="w-4 h-4 text-cyan-400" />
-                <span>{editingGroup ? 'Modifier le groupe' : 'Créer un nouveau groupe'}</span>
+                <span>
+                  {editingGroup
+                    ? t('groups.modalEditTitle')
+                    : t('groups.modalCreateTitle')}
+                </span>
               </h3>
               <button onClick={() => setIsGroupModalOpen(false)} className="text-slate-400 hover:text-white">
                 <X className="w-4 h-4" />
@@ -744,18 +737,22 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Nom du groupe :</label>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                {t('groups.modalNameLabel')}
+              </label>
               <input
                 type="text"
                 value={groupNameInput}
                 onChange={(e) => setGroupNameInput(e.target.value)}
-                placeholder="Ex: YouTube, Cours, Jeux..."
+                placeholder={t('groups.modalNamePlaceholder')}
                 className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-cyan-500"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Icône :</label>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                {t('groups.modalIconLabel')}
+              </label>
               <div className="grid grid-cols-6 gap-2">
                 {['youtube', 'film', 'code', 'archive', 'music', 'folder'].map((ic) => (
                   <button
@@ -775,7 +772,9 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Couleur :</label>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                {t('groups.modalColorLabel')}
+              </label>
               <div className="grid grid-cols-6 gap-2">
                 {['rose', 'purple', 'cyan', 'amber', 'emerald', 'blue'].map((col) => {
                   const s = getGroupColorStyles(col);
@@ -797,17 +796,17 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Domaines auto-détectés (séparés par virgules) :
+                {t('groups.modalDomainsLabel')}
               </label>
               <input
                 type="text"
                 value={groupDomainsInput}
                 onChange={(e) => setGroupDomainsInput(e.target.value)}
-                placeholder="youtube.com, youtu.be"
+                placeholder={t('groups.modalDomainsPlaceholder')}
                 className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-100 font-mono focus:outline-none focus:ring-1 focus:ring-cyan-500"
               />
               <p className="text-[10px] text-slate-500 mt-1">
-                Tout lien collé contenant l'un de ces domaines sera automatiquement affecté à ce groupe.
+                {t('groups.modalDomainsHelp')}
               </p>
             </div>
 
@@ -815,16 +814,16 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsGroupModalOpen(false)}
-                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium"
+                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium cursor-pointer"
               >
-                Annuler
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
                 onClick={handleSaveGroupModal}
-                className="px-4 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow-md"
+                className="px-4 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow-md cursor-pointer"
               >
-                Enregistrer
+                {t('groups.btnSaveGroup')}
               </button>
             </div>
           </div>

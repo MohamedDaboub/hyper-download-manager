@@ -20,6 +20,7 @@ import {
   SlsaProvenanceStatement,
   BinaryAuthenticityReport,
 } from '../../types/download';
+import { useI18n } from '../../lib/i18n';
 
 interface SupplyChainModalProps {
   isOpen: boolean;
@@ -29,6 +30,7 @@ interface SupplyChainModalProps {
 type TabType = 'sbom' | 'audit' | 'slsa' | 'signature';
 
 export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onClose }) => {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<TabType>('sbom');
 
   const [sbom, setSbom] = useState<CycloneDxBom | null>(null);
@@ -92,13 +94,13 @@ export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onCl
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2">
-                Chaîne de Confiance Logicielle & SBOM
+                {t('supplyChainModal.title')}
                 <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
                   v1.26
                 </span>
               </h2>
               <p className="text-xs text-slate-400">
-                SBOM CycloneDX 1.5, Audit CVE cargo-deny, Attestation SLSA v1.0 et Signature Authenticode
+                {t('supplyChainModal.subtitle')}
               </p>
             </div>
           </div>
@@ -121,7 +123,7 @@ export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onCl
             }`}
           >
             <PackageCheck className="w-4 h-4" />
-            SBOM CycloneDX 1.5
+            {t('supplyChainModal.tabSbom')}
           </button>
           <button
             onClick={() => setActiveTab('audit')}
@@ -132,7 +134,7 @@ export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onCl
             }`}
           >
             <Award className="w-4 h-4" />
-            Audit de Dépendances
+            {t('supplyChainModal.tabAudit')}
           </button>
           <button
             onClick={() => setActiveTab('slsa')}
@@ -143,7 +145,7 @@ export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onCl
             }`}
           >
             <FileCheck2 className="w-4 h-4" />
-            Provenance SLSA v1.0
+            {t('supplyChainModal.tabSlsa')}
           </button>
           <button
             onClick={() => setActiveTab('signature')}
@@ -154,7 +156,7 @@ export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onCl
             }`}
           >
             <Lock className="w-4 h-4" />
-            Signature & Notarisation
+            {t('supplyChainModal.tabSignature')}
           </button>
         </div>
 
@@ -166,13 +168,13 @@ export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onCl
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                    Software Bill of Materials (SBOM) Conforme CycloneDX 1.5
+                    {t('supplyChainModal.sbomTitle')}
                     <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 font-mono">
-                      {sbom?.components.length || 23} composants répertoriés
+                      {sbom?.components.length || 23} components
                     </span>
                   </h3>
                   <p className="text-xs text-slate-400">
-                    Inventaire cryptographique complet des dépendances Rust et React avec Package URLs (purl) et empreintes SHA-256.
+                    {t('supplyChainModal.sbomDesc')}
                   </p>
                 </div>
                 <button
@@ -181,14 +183,14 @@ export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onCl
                   className="flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-lg text-xs font-semibold shadow-sm transition-all disabled:opacity-50"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Exporter SBOM JSON
+                  {t('supplyChainModal.btnDownloadJson')}
                 </button>
               </div>
 
               {/* Search Filter */}
               <input
                 type="text"
-                placeholder="Filtrer un composant par nom, licence (MIT, Apache) ou purl..."
+                placeholder={t('supplyChainModal.searchPlaceholder')}
                 value={searchFilter}
                 onChange={(e) => setSearchFilter(e.target.value)}
                 className="w-full px-3 py-2 bg-[#0F172A] border border-slate-700 rounded-lg text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
@@ -239,17 +241,17 @@ export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onCl
                   </div>
                   <div>
                     <h4 className="text-sm font-bold text-emerald-300">
-                      Audit Continu cargo-deny & cargo-audit : 100% CONFORME
+                      {t('supplyChainModal.auditTitle')}
                     </h4>
                     <p className="text-xs text-slate-400 mt-0.5">
-                      {audit?.message || '0 vulnérabilité détectée sur 23 dépendances tiers.'}
+                      {t('supplyChainModal.auditDesc')}
                     </p>
                   </div>
                 </div>
 
                 <div className="text-right">
                   <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold">
-                    0 CVE DÉTECTÉE
+                    {t('supplyChainModal.cveCountZero')}
                   </span>
                 </div>
               </div>
@@ -258,10 +260,10 @@ export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onCl
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-4 bg-[#070D1A] border border-slate-800 rounded-xl space-y-2">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                    Licences Autorisées & Validées
+                    {t('supplyChainModal.licensesCompliant')}
                   </h4>
                   <p className="text-xs text-slate-400">
-                    Toutes les dépendances respectent des licences permissives adaptées à la distribution binaire autonome :
+                    All dependencies adhere to permissive licenses compatible with standalone binary distribution:
                   </p>
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {audit?.allowed_licenses.map((lic) => (
@@ -277,10 +279,10 @@ export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onCl
 
                 <div className="p-4 bg-[#070D1A] border border-slate-800 rounded-xl space-y-2">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-rose-400">
-                    Licences Prohibées (cargo-deny)
+                    Prohibited Licenses (cargo-deny)
                   </h4>
                   <p className="text-xs text-slate-400">
-                    Protection contre l'inclusion involontaire de licences copyleft restrictives ou incompatibles :
+                    Protection against inadvertent inclusion of restrictive or viral copyleft licenses:
                   </p>
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {['GPL-1.0', 'GPL-2.0', 'GPL-3.0', 'AGPL-3.0', 'SSPL-1.0'].map((lic) => (
@@ -297,9 +299,9 @@ export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onCl
 
               {/* CI Policy Note */}
               <div className="p-3 bg-[#0F172A] border border-slate-800 rounded-xl text-xs text-slate-400 space-y-1">
-                <span className="font-bold text-slate-300">Intégration continue GitHub Actions :</span>
+                <span className="font-bold text-slate-300">GitHub Actions CI:</span>
                 <div>
-                  Le workflow <code className="text-cyan-400">.github/workflows/supply-chain.yml</code> et la configuration <code className="text-cyan-400">deny.toml</code> bloquent préventivement toute pull request introduisant une CVE non corrigée ou une licence non agréée.
+                  Workflow <code className="text-cyan-400">.github/workflows/supply-chain.yml</code> & <code className="text-cyan-400">deny.toml</code> block any PR introducing unpatched CVEs or prohibited licenses.
                 </div>
               </div>
             </div>
@@ -311,10 +313,10 @@ export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onCl
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-bold text-slate-100">
-                    Attestation Cryptographique de Provenance (SLSA v1.0 / in-toto)
+                    {t('supplyChainModal.slsaTitle')}
                   </h3>
                   <p className="text-xs text-slate-400">
-                    Preuve irréfutable liant l'exécutable compilé à son commit source GitHub et à l'environnement de build certifié.
+                    {t('supplyChainModal.slsaDesc')}
                   </p>
                 </div>
                 <button
@@ -323,7 +325,7 @@ export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onCl
                   className="flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-lg text-xs font-semibold shadow-sm transition-all disabled:opacity-50"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Exporter Attestation JSON
+                  {t('supplyChainModal.btnDownloadJson')}
                 </button>
               </div>
 
@@ -331,19 +333,19 @@ export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onCl
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div className="p-3 bg-[#070D1A] border border-slate-800 rounded-xl">
-                      <div className="text-[10px] text-slate-500 uppercase font-mono">Binaire Cible</div>
+                      <div className="text-[10px] text-slate-500 uppercase font-mono">Target Binary</div>
                       <div className="font-bold text-slate-200 mt-0.5">{slsa.subject[0].name}</div>
                       <div className="font-mono text-[10px] text-purple-300 truncate mt-1">
                         SHA256: {slsa.subject[0].digest.sha256}
                       </div>
                     </div>
                     <div className="p-3 bg-[#070D1A] border border-slate-800 rounded-xl">
-                      <div className="text-[10px] text-slate-500 uppercase font-mono">Générateur Certifié (Builder ID)</div>
+                      <div className="text-[10px] text-slate-500 uppercase font-mono">Certified Builder ID</div>
                       <div className="font-bold text-slate-200 mt-0.5 truncate">
                         {slsa.predicate.runDetails.builder.id}
                       </div>
                       <div className="font-mono text-[10px] text-cyan-300 mt-1">
-                        Niveau de sécurité : SLSA Build L3
+                        Security Level: SLSA Build L3
                       </div>
                     </div>
                   </div>
@@ -354,7 +356,7 @@ export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onCl
                 </div>
               ) : (
                 <div className="text-center py-12 text-xs text-slate-500">
-                  Chargement de l'attestation SLSA...
+                  {t('common.loading')}
                 </div>
               )}
             </div>
@@ -366,14 +368,14 @@ export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onCl
               <div className="p-4 bg-amber-950/20 border border-amber-500/30 rounded-xl flex items-center justify-between">
                 <div>
                   <h4 className="text-sm font-bold text-amber-300">
-                    Statut de Signature Binaire : CERTIFIÉ & INTÈGRE
+                    {t('supplyChainModal.signatureTitle')}
                   </h4>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    {signature?.message || 'Binaire vérifié avec certificat officiel et horodatage RFC 3161.'}
+                    {signature?.message || t('supplyChainModal.signatureDesc')}
                   </p>
                 </div>
                 <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold">
-                  VERIFIED
+                  {t('supplyChainModal.sigValid')}
                 </span>
               </div>
 
@@ -381,27 +383,27 @@ export const SupplyChainModal: React.FC<SupplyChainModalProps> = ({ isOpen, onCl
                 <div className="space-y-3 font-mono text-xs">
                   <div className="p-4 bg-[#070D1A] border border-slate-800 rounded-xl space-y-2.5">
                     <div className="flex justify-between border-b border-slate-800/80 pb-2">
-                      <span className="text-slate-500">Format de signature :</span>
+                      <span className="text-slate-500">Signature Format:</span>
                       <span className="font-bold text-amber-400">{signature.signature_format}</span>
                     </div>
                     <div className="flex justify-between border-b border-slate-800/80 pb-2">
-                      <span className="text-slate-500">Autorité de certification (CA) :</span>
+                      <span className="text-slate-500">{t('supplyChainModal.issuer')}</span>
                       <span className="font-bold text-slate-200">{signature.certificate_issuer || 'DigiCert'}</span>
                     </div>
                     <div className="flex justify-between border-b border-slate-800/80 pb-2">
-                      <span className="text-slate-500">Éditeur certifié (Subject) :</span>
+                      <span className="text-slate-500">{t('supplyChainModal.publisher')}</span>
                       <span className="font-bold text-emerald-300">{signature.certificate_subject || 'CN=Hyper Technology Inc.'}</span>
                     </div>
                     <div className="flex justify-between border-b border-slate-800/80 pb-2">
-                      <span className="text-slate-500">Horodatage de confiance (RFC 3161) :</span>
+                      <span className="text-slate-500">RFC 3161 Timestamp:</span>
                       <span className="text-cyan-300">{signature.timestamp_rfc3161}</span>
                     </div>
                     <div className="flex justify-between border-b border-slate-800/80 pb-2">
-                      <span className="text-slate-500">Attestation Sigstore Cosign :</span>
-                      <span className="text-emerald-400 font-bold">Active & Conforme</span>
+                      <span className="text-slate-500">Sigstore Cosign:</span>
+                      <span className="text-emerald-400 font-bold">Active & Valid</span>
                     </div>
                     <div className="flex justify-between pt-1">
-                      <span className="text-slate-500">Empreinte SHA-256 du binaire :</span>
+                      <span className="text-slate-500">SHA-256 Digest:</span>
                       <span className="text-slate-300 text-[11px] truncate max-w-sm">{signature.sha256_digest}</span>
                     </div>
                   </div>

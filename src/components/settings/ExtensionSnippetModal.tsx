@@ -12,6 +12,7 @@ import {
   Globe,
   BookOpen,
 } from 'lucide-react';
+import { useI18n } from '../../lib/i18n';
 
 interface ExtensionSnippetModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export const ExtensionSnippetModal: React.FC<ExtensionSnippetModalProps> = ({
   serverToken,
   onOpenGuide,
 }) => {
+  const { t } = useI18n();
   if (!isOpen) return null;
 
   const [activeTab, setActiveTab] = useState<'quick' | 'manifest' | 'background' | 'popup'>('quick');
@@ -190,9 +192,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             <Puzzle className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-white">Extension Navigateur (Chrome, Edge, Firefox)</h2>
+            <h2 className="text-base font-bold text-white">{t('extensionSnippetModal.title')}</h2>
             <p className="text-xs text-slate-400">
-              Capturez les téléchargements d'un clic droit directement depuis votre navigateur
+              {t('extensionSnippetModal.subtitle')}
             </p>
           </div>
         </div>
@@ -202,7 +204,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <div className="flex items-center gap-2 text-cyan-300">
             <ShieldCheck className="w-4 h-4 text-cyan-400 flex-shrink-0" />
             <span>
-              Extension préconfigurée disponible dans le dossier :{' '}
+              {t('extensionSnippetModal.bannerText')}{' '}
               <strong className="text-white font-mono bg-cyan-900/50 px-1.5 py-0.5 rounded border border-cyan-500/40">
                 browser-extension/
               </strong>
@@ -213,7 +215,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             className="flex items-center gap-1 px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 text-[11px] font-medium transition-colors"
           >
             {pathCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{pathCopied ? 'Copié !' : 'Copier'}</span>
+            <span>{pathCopied ? t('extensionSnippetModal.btnCopied') : t('extensionSnippetModal.btnCopy')}</span>
           </button>
         </div>
 
@@ -229,7 +231,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               }`}
             >
               <Globe className="w-3.5 h-3.5" />
-              <span>Installation en 3 clics</span>
+              <span>{t('extensionSnippetModal.tabQuick')}</span>
             </button>
             <button
               onClick={() => setActiveTab('background')}
@@ -272,7 +274,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               className="flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-colors mb-1"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-cyan-400" />}
-              <span>{copied ? 'Copié !' : 'Copier'}</span>
+              <span>{copied ? t('extensionSnippetModal.btnCopied') : t('extensionSnippetModal.btnCopy')}</span>
             </button>
           )}
         </div>

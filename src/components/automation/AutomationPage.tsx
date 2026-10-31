@@ -44,6 +44,7 @@ import {
   apiResolveS3Url,
   apiRegisterHdmProtocol,
 } from '../../lib/tauri';
+import { useI18n } from '../../lib/i18n';
 
 interface AutomationPageProps {
   settings: AppSettings;
@@ -56,6 +57,7 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({
   onSaveSettings,
   onAddDownload,
 }) => {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<'rules' | 'rss' | 'watched' | 'cloud' | 'protocols' | 'cli'>('rules');
 
   // Rules state
@@ -328,10 +330,10 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({
             </div>
             <div>
               <h1 className="text-xl font-bold text-white tracking-wide">
-                Règles, Automatisation & Cloud
+                {t('automation.title')}
               </h1>
               <p className="text-xs text-slate-400">
-                Moteur d'évaluation 'Si... Alors...', ingestion continue de dossiers, flux RSS & synchro rclone
+                {t('automation.subtitle')}
               </p>
             </div>
           </div>
@@ -356,7 +358,7 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({
             }`}
           >
             <Workflow className="w-4 h-4" />
-            <span>Moteur de Règles</span>
+            <span>{t('automation.tabRules')}</span>
             <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-300">
               {rules.length}
             </span>
@@ -371,7 +373,7 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({
             }`}
           >
             <Rss className="w-4 h-4" />
-            <span>Flux RSS / Atom</span>
+            <span>{t('automation.tabRss')}</span>
             <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-300">
               {feeds.length}
             </span>
@@ -386,7 +388,7 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({
             }`}
           >
             <FolderSync className="w-4 h-4" />
-            <span>Dossier Surveillé</span>
+            <span>{t('automation.tabWatched')}</span>
             {watchedEnabled && (
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             )}
@@ -401,7 +403,7 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({
             }`}
           >
             <Cloud className="w-4 h-4" />
-            <span>Cloud Sync (rclone)</span>
+            <span>{t('automation.tabCloud')}</span>
             {rcloneStatus?.is_available && (
               <span className="w-2 h-2 rounded-full bg-cyan-400" />
             )}
@@ -416,7 +418,7 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({
             }`}
           >
             <Server className="w-4 h-4" />
-            <span>Protocoles SFTP / S3 / WebDAV</span>
+            <span>{t('automation.tabProtocols')}</span>
             <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-cyan-950 text-cyan-300 font-mono">
               v1.20
             </span>
@@ -431,7 +433,7 @@ export const AutomationPage: React.FC<AutomationPageProps> = ({
             }`}
           >
             <Terminal className="w-4 h-4" />
-            <span>CLI Terminal</span>
+            <span>{t('automation.tabCli')}</span>
           </button>
         </div>
       </div>

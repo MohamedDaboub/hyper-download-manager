@@ -86,7 +86,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   clipboardMonitoring,
   floatingWidgetVisible,
 }) => {
-  const { language, setLanguage } = useI18n();
+  const { t, language, setLanguage } = useI18n();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -107,8 +107,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       // Downloads Category
       {
         id: 'new-download',
-        title: language === 'fr' ? 'Nouveau Téléchargement' : 'New Download',
-        subtitle: language === 'fr' ? 'Coller une URL ou un lien Magnet / Torrent' : 'Paste a URL or Magnet / Torrent link',
+        title: t('commandPalette.titleNewDownload'),
+        subtitle: t('commandPalette.subNewDownload'),
         category: 'downloads',
         icon: <Plus className="w-4 h-4 text-cyan-400" />,
         shortcut: 'Ctrl+N',
@@ -119,8 +119,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'batch-add',
-        title: language === 'fr' ? 'Importer des URLs en Masse' : 'Batch Import URLs',
-        subtitle: language === 'fr' ? 'Ajouter une liste d’URLs ou exporter l’historique' : 'Add URL list or export download history',
+        title: t('commandPalette.titleBatchAdd'),
+        subtitle: t('commandPalette.subBatchAdd'),
         category: 'downloads',
         icon: <Layers className="w-4 h-4 text-purple-400" />,
         onSelect: () => {
@@ -130,8 +130,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'resume-all',
-        title: language === 'fr' ? 'Reprendre Tous les Téléchargements' : 'Resume All Downloads',
-        subtitle: language === 'fr' ? 'Relancer tous les téléchargements en attente ou en pause' : 'Start all paused or queued downloads',
+        title: t('commandPalette.titleResumeAll'),
+        subtitle: t('commandPalette.subResumeAll'),
         category: 'downloads',
         icon: <Play className="w-4 h-4 text-emerald-400 fill-current" />,
         onSelect: () => {
@@ -141,8 +141,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'pause-all',
-        title: language === 'fr' ? 'Mettre Tous en Pause' : 'Pause All Downloads',
-        subtitle: language === 'fr' ? 'Mettre en pause tous les transferts actifs' : 'Pause all active download streams',
+        title: t('commandPalette.titlePauseAll'),
+        subtitle: t('commandPalette.subPauseAll'),
         category: 'downloads',
         icon: <Pause className="w-4 h-4 text-amber-400" />,
         onSelect: () => {
@@ -152,8 +152,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'clear-completed',
-        title: language === 'fr' ? 'Nettoyer les Téléchargements Terminés' : 'Clear Completed Downloads',
-        subtitle: language === 'fr' ? 'Retirer les fichiers terminés de la liste active' : 'Remove completed items from the list',
+        title: t('commandPalette.titleClearCompleted'),
+        subtitle: t('commandPalette.subClearCompleted'),
         category: 'downloads',
         icon: <CheckCircle2 className="w-4 h-4 text-emerald-400" />,
         onSelect: () => {
@@ -163,8 +163,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'cancel-all',
-        title: language === 'fr' ? 'Annuler Tous les Téléchargements' : 'Cancel All Downloads',
-        subtitle: language === 'fr' ? 'Arrêter et annuler toutes les tâches de la file' : 'Stop and cancel all queue tasks',
+        title: t('commandPalette.titleCancelAll'),
+        subtitle: t('commandPalette.subCancelAll'),
         category: 'downloads',
         icon: <Trash2 className="w-4 h-4 text-rose-400" />,
         onSelect: () => {
@@ -174,12 +174,14 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'toggle-clipboard',
-        title: language === 'fr'
-          ? (clipboardMonitoring ? 'Désactiver la Surveillance du Presse-papiers' : 'Activer la Surveillance du Presse-papiers')
-          : (clipboardMonitoring ? 'Disable Clipboard Monitor' : 'Enable Clipboard Monitor'),
-        subtitle: language === 'fr' ? 'Détection automatique des liens copiés' : 'Auto-detect copied download links',
+        title: clipboardMonitoring
+          ? t('commandPalette.titleDisableClipboard')
+          : t('commandPalette.titleEnableClipboard'),
+        subtitle: t('commandPalette.subClipboard'),
         category: 'tools',
-        badge: clipboardMonitoring ? 'Actif' : 'Inactif',
+        badge: clipboardMonitoring
+          ? t('commandPalette.badgeActive')
+          : t('commandPalette.badgeInactive'),
         icon: <Clipboard className="w-4 h-4 text-cyan-400" />,
         onSelect: () => {
           onClose();
@@ -188,12 +190,14 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'toggle-widget',
-        title: language === 'fr'
-          ? (floatingWidgetVisible ? 'Masquer le Mini-Widget Flottant' : 'Afficher le Mini-Widget Flottant')
-          : (floatingWidgetVisible ? 'Hide Floating Mini-Widget' : 'Show Floating Mini-Widget'),
-        subtitle: language === 'fr' ? 'Jauge de bande passante compacte à l’écran' : 'Compact screen bandwidth HUD overlay',
+        title: floatingWidgetVisible
+          ? t('commandPalette.titleHideWidget')
+          : t('commandPalette.titleShowWidget'),
+        subtitle: t('commandPalette.subWidget'),
         category: 'tools',
-        badge: floatingWidgetVisible ? 'Visible' : 'Masqué',
+        badge: floatingWidgetVisible
+          ? t('commandPalette.badgeVisible')
+          : t('commandPalette.badgeHidden'),
         icon: <Radio className="w-4 h-4 text-purple-400" />,
         onSelect: () => {
           onClose();
@@ -202,8 +206,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'first-run-wizard',
-        title: language === 'fr' ? 'Assistant de Premier Lancement (Onboarding)' : 'First-Run Setup Wizard',
-        subtitle: language === 'fr' ? 'Configurer pas-à-pas les dossiers, flux et extensions' : 'Step-by-step setup for paths, streams and extensions',
+        title: t('commandPalette.titleWizard'),
+        subtitle: t('commandPalette.subWizard'),
         category: 'tools',
         icon: <Sparkles className="w-4 h-4 text-amber-400" />,
         onSelect: () => {
@@ -213,8 +217,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'security-2fa-mobile',
-        title: language === 'fr' ? 'Sécurité & Accès Mobile (2FA, QR Code, API)' : 'Security & Mobile Access (2FA, QR, API)',
-        subtitle: language === 'fr' ? 'Double authentification TOTP RFC 6238, appairage PWA smartphone et jetons d’API' : 'RFC 6238 TOTP 2FA, smartphone PWA pairing & scoped API tokens',
+        title: t('commandPalette.titleSecurity'),
+        subtitle: t('commandPalette.subSecurity'),
         category: 'tools',
         badge: 'v1.24',
         icon: <Activity className="w-4 h-4 text-cyan-400" />,
@@ -225,8 +229,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'observability-metrics',
-        title: language === 'fr' ? 'Observabilité, Métriques Prometheus & Traces HAR' : 'Observability, Prometheus Metrics & HAR Traces',
-        subtitle: language === 'fr' ? 'Sondes de santé hébergeurs, exposition /metrics et paquets expurgés' : 'Live hoster probes, /metrics exporter and sanitized diagnostic',
+        title: t('commandPalette.titleObservability'),
+        subtitle: t('commandPalette.subObservability'),
         category: 'tools',
         badge: 'v1.25',
         icon: <Zap className="w-4 h-4 text-blue-400" />,
@@ -237,8 +241,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'supply-chain-sbom',
-        title: language === 'fr' ? 'Chaîne de Confiance Logicielle & SBOM' : 'Software Supply Chain & SBOM',
-        subtitle: language === 'fr' ? 'CycloneDX 1.5, Audit CVE cargo-deny, SLSA v1.0 et Authenticode' : 'CycloneDX 1.5, cargo-deny CVE audit, SLSA v1.0 and Authenticode',
+        title: t('commandPalette.titleSupplyChain'),
+        subtitle: t('commandPalette.subSupplyChain'),
         category: 'tools',
         badge: 'v1.26',
         icon: <ShieldCheck className="w-4 h-4 text-emerald-400" />,
@@ -251,7 +255,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       // Navigation Category
       {
         id: 'nav-downloads-all',
-        title: language === 'fr' ? 'Vue : Tous les Téléchargements' : 'View: All Downloads',
+        title: t('commandPalette.titleNavAll'),
         category: 'navigation',
         icon: <Layers className="w-4 h-4 text-cyan-400" />,
         onSelect: () => {
@@ -262,7 +266,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'nav-downloads-active',
-        title: language === 'fr' ? 'Vue : Téléchargements Actifs' : 'View: Active Downloads',
+        title: t('commandPalette.titleNavActive'),
         category: 'navigation',
         icon: <Zap className="w-4 h-4 text-emerald-400" />,
         onSelect: () => {
@@ -273,7 +277,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'nav-downloads-completed',
-        title: language === 'fr' ? 'Vue : Téléchargements Terminés' : 'View: Completed Downloads',
+        title: t('commandPalette.titleNavCompleted'),
         category: 'navigation',
         icon: <CheckCircle2 className="w-4 h-4 text-blue-400" />,
         onSelect: () => {
@@ -284,8 +288,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'nav-groups',
-        title: language === 'fr' ? 'Vue : Groupes & Files d’Attente' : 'View: Groups & Queues',
-        subtitle: language === 'fr' ? 'YouTube, Médias, Logiciels & Code, Archives' : 'YouTube, Media, Software, Archives',
+        title: t('commandPalette.titleNavGroups'),
+        subtitle: t('commandPalette.subNavGroups'),
         category: 'navigation',
         icon: <FolderKanban className="w-4 h-4 text-rose-400" />,
         onSelect: () => {
@@ -295,8 +299,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'nav-automation',
-        title: language === 'fr' ? 'Vue : Règles & Automatisation' : 'View: Rules & Automation',
-        subtitle: language === 'fr' ? 'Dossier surveillé, flux RSS, rclone Cloud Sync' : 'Watched folder, RSS feeds, rclone Cloud Sync',
+        title: t('commandPalette.titleNavAutomation'),
+        subtitle: t('commandPalette.subNavAutomation'),
         category: 'navigation',
         icon: <Sliders className="w-4 h-4 text-purple-400" />,
         onSelect: () => {
@@ -306,8 +310,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'nav-guide',
-        title: language === 'fr' ? 'Guide : Comment ça marche ?' : 'Guide: How It Works',
-        subtitle: language === 'fr' ? 'Architecture Rust multi-flux et sécurité' : 'Rust multi-stream architecture and security',
+        title: t('commandPalette.titleNavGuide'),
+        subtitle: t('commandPalette.subNavGuide'),
         category: 'navigation',
         icon: <HelpCircle className="w-4 h-4 text-teal-400" />,
         onSelect: () => {
@@ -317,8 +321,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'nav-roadmap',
-        title: language === 'fr' ? 'Roadmap : Feuille de Route Technique' : 'Roadmap: Technical Milestones',
-        subtitle: language === 'fr' ? 'Jalons v1.0 à v2.0 (P2P, DoH, LEDBAT)' : 'Milestones v1.0 to v2.0',
+        title: t('commandPalette.titleNavRoadmap'),
+        subtitle: t('commandPalette.subNavRoadmap'),
         category: 'navigation',
         icon: <Map className="w-4 h-4 text-amber-400" />,
         onSelect: () => {
@@ -330,8 +334,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       // Tools Category
       {
         id: 'tool-server-diag',
-        title: language === 'fr' ? 'Tableau de Santé des Hébergeurs' : 'Hoster Health Dashboard',
-        subtitle: language === 'fr' ? 'Test de latence en direct 🟢🟡🔴 (GDrive, Mega, GoFile, 1fichier...)' : 'Live latency checks 🟢🟡🔴',
+        title: t('commandPalette.titleToolHealth'),
+        subtitle: t('commandPalette.subToolHealth'),
         category: 'tools',
         icon: <Activity className="w-4 h-4 text-emerald-400" />,
         onSelect: () => {
@@ -341,8 +345,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'tool-settings',
-        title: language === 'fr' ? 'Paramètres de l’Application' : 'App Settings',
-        subtitle: language === 'fr' ? 'Dossier par défaut, limites de vitesse, programmateur' : 'Default folder, speed limits, scheduler',
+        title: t('commandPalette.titleToolSettings'),
+        subtitle: t('commandPalette.subToolSettings'),
         category: 'tools',
         shortcut: 'Ctrl+,',
         icon: <Settings className="w-4 h-4 text-slate-400" />,
@@ -353,8 +357,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'toggle-lang',
-        title: language === 'fr' ? 'Switch Language to English' : 'Changer la langue en Français',
-        subtitle: language === 'fr' ? 'Current: Français' : 'Actuel: English',
+        title: language === 'fr' ? t('commandPalette.switchLangEn') : t('commandPalette.switchLangFr'),
+        subtitle: t('commandPalette.currentLang', { lang: language === 'fr' ? 'Français' : 'English' }),
         category: 'tools',
         icon: <Languages className="w-4 h-4 text-cyan-400" />,
         onSelect: () => {
@@ -474,15 +478,11 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
-            placeholder={
-              language === 'fr'
-                ? 'Rechercher une action, un fichier ou une commande...'
-                : 'Search actions, files or commands...'
-            }
+            placeholder={t('commandPalette.placeholder')}
             className="w-full pl-8 pr-16 py-3.5 bg-transparent text-sm text-slate-100 placeholder-slate-500 focus:outline-none font-sans"
           />
           <div className="absolute right-4 flex items-center gap-1 text-[10px] text-slate-500 font-mono">
-            <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">Échap</kbd>
+            <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">{t('commandPalette.esc')}</kbd>
           </div>
         </div>
 
@@ -490,9 +490,9 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         <div ref={listRef} className="p-2 overflow-y-auto space-y-1 flex-1">
           {filteredActions.length === 0 ? (
             <div className="p-8 text-center text-slate-500 text-xs">
-              <p>{language === 'fr' ? 'Aucune action trouvée.' : 'No actions found.'}</p>
+              <p>{t('commandPalette.noActions')}</p>
               <p className="text-[11px] text-slate-600 mt-1">
-                {language === 'fr' ? 'Essayez des mots-clés comme "télécharger", "pause", "groupe" ou le nom d’un fichier.' : 'Try keywords like "download", "pause", "group" or a filename.'}
+                {t('commandPalette.tryKeywords')}
               </p>
             </div>
           ) : (
@@ -549,10 +549,10 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         {/* Footer shortcuts helper */}
         <div className="p-2.5 px-4 border-t border-slate-800 bg-slate-950/80 flex items-center justify-between text-[11px] text-slate-500 font-mono">
           <div className="flex items-center gap-3">
-            <span>↑↓ pour naviguer</span>
-            <span>↵ pour exécuter</span>
+            <span>{t('commandPalette.navigateHelper')}</span>
+            <span>{t('commandPalette.executeHelper')}</span>
           </div>
-          <span>Hyper Command Palette • v1.23</span>
+          <span>{t('commandPalette.footerVersion')}</span>
         </div>
       </div>
     </div>

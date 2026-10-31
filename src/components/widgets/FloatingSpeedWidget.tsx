@@ -36,7 +36,7 @@ export const FloatingSpeedWidget: React.FC<FloatingSpeedWidgetProps> = ({
   onResumeAll,
   onOpenAddModal,
 }) => {
-  const { language } = useI18n();
+  const { t } = useI18n();
   const [isMinimized, setIsMinimized] = useState(false);
 
   if (!visible) return null;
@@ -54,7 +54,7 @@ export const FloatingSpeedWidget: React.FC<FloatingSpeedWidgetProps> = ({
             {formatSpeed(totalDownloadSpeed)}
           </span>
           <span className="text-[10px] font-mono text-slate-400">
-            ({activeCount} {language === 'fr' ? 'actifs' : 'active'})
+            {t('floatingWidget.activeDownloads', { count: activeCount, plural: activeCount > 1 ? 's' : '' })}
           </span>
           <button
             onClick={(e) => {
@@ -62,7 +62,7 @@ export const FloatingSpeedWidget: React.FC<FloatingSpeedWidgetProps> = ({
               setIsMinimized(false);
             }}
             className="p-1 rounded text-slate-400 hover:text-white"
-            title="Agrandir le widget"
+            title="HUD"
           >
             <Maximize2 className="w-3 h-3" />
           </button>
@@ -81,11 +81,11 @@ export const FloatingSpeedWidget: React.FC<FloatingSpeedWidgetProps> = ({
               <Radio className="w-3.5 h-3.5 animate-pulse" />
             </div>
             <div>
-              <span className="text-xs font-bold text-white tracking-tight">HUD Débit</span>
+              <span className="text-xs font-bold text-white tracking-tight">HUD</span>
               <div className="text-[10px] font-mono text-emerald-400 flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 <span>
-                  {activeCount} {language === 'fr' ? 'actif(s)' : 'active'} / {totalCount}
+                  {t('floatingWidget.activeOfTotal', { active: activeCount, total: totalCount, plural: activeCount > 1 ? 's' : '' })}
                 </span>
               </div>
             </div>
@@ -94,14 +94,14 @@ export const FloatingSpeedWidget: React.FC<FloatingSpeedWidgetProps> = ({
           <div className="flex items-center gap-1">
             <button
               onClick={() => setIsMinimized(true)}
-              title={language === 'fr' ? 'Réduire en pilule' : 'Minimize'}
+              title={t('floatingWidget.minimize')}
               className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800/80 transition"
             >
               <Minimize2 className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={onClose}
-              title={language === 'fr' ? 'Fermer le widget' : 'Close widget'}
+              title={t('floatingWidget.close')}
               className="p-1 rounded-md text-slate-400 hover:text-rose-400 hover:bg-slate-800/80 transition"
             >
               <X className="w-3.5 h-3.5" />
@@ -115,7 +115,7 @@ export const FloatingSpeedWidget: React.FC<FloatingSpeedWidgetProps> = ({
           <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800/60">
             <div className="flex items-center gap-1 text-[10px] text-cyan-400/90 font-medium font-mono">
               <ArrowDownCircle className="w-3 h-3 text-cyan-400" />
-              <span>{language === 'fr' ? 'Réception' : 'Download'}</span>
+              <span>{t('floatingWidget.download')}</span>
             </div>
             <div className="text-sm font-bold text-cyan-300 font-mono mt-0.5 tracking-tight">
               {formatSpeed(totalDownloadSpeed)}
@@ -126,7 +126,7 @@ export const FloatingSpeedWidget: React.FC<FloatingSpeedWidgetProps> = ({
           <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800/60">
             <div className="flex items-center gap-1 text-[10px] text-purple-400/90 font-medium font-mono">
               <ArrowUpCircle className="w-3 h-3 text-purple-400" />
-              <span>{language === 'fr' ? 'Émission' : 'Upload'}</span>
+              <span>{t('floatingWidget.upload')}</span>
             </div>
             <div className="text-sm font-bold text-purple-300 font-mono mt-0.5 tracking-tight">
               {formatSpeed(totalUploadSpeed)}
@@ -158,7 +158,7 @@ export const FloatingSpeedWidget: React.FC<FloatingSpeedWidgetProps> = ({
               className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-semibold transition"
             >
               <Pause className="w-3 h-3" />
-              <span>Pause</span>
+              <span>{t('floatingWidget.pause')}</span>
             </button>
           ) : (
             <button
@@ -166,14 +166,14 @@ export const FloatingSpeedWidget: React.FC<FloatingSpeedWidgetProps> = ({
               className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition"
             >
               <Play className="w-3 h-3 fill-current" />
-              <span>{language === 'fr' ? 'Reprendre' : 'Resume'}</span>
+              <span>{t('floatingWidget.resume')}</span>
             </button>
           )}
 
           <button
             onClick={onOpenAddModal}
             className="p-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white transition shadow-sm"
-            title={language === 'fr' ? 'Nouveau téléchargement' : 'New download'}
+            title={t('floatingWidget.newDownload')}
           >
             <Plus className="w-4 h-4" />
           </button>

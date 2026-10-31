@@ -30,7 +30,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
   settings,
   onSaveSettings,
 }) => {
-  const { language } = useI18n();
+  const { t } = useI18n();
   const [currentStep, setCurrentStep] = useState(1);
   const [downloadDir, setDownloadDir] = useState(settings.download_dir || '');
   const [defaultStreams, setDefaultStreams] = useState(settings.default_streams || 8);
@@ -71,15 +71,13 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
             </div>
             <div>
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <span>{language === 'fr' ? 'Configuration Initiale' : 'First-Run Setup Wizard'}</span>
+                <span>{t('onboarding.wizardTitle')}</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-mono">
-                  Étape {currentStep} sur 4
+                  {t('onboarding.stepIndicator', { step: currentStep, total: 4 })}
                 </span>
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                {language === 'fr'
-                  ? 'Personnalisez votre gestionnaire de téléchargements ultra-rapide'
-                  : 'Customize your high-performance download manager'}
+                {t('onboarding.subtitle')}
               </p>
             </div>
           </div>
@@ -108,12 +106,10 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
               <div className="p-4 rounded-2xl bg-cyan-950/40 border border-cyan-500/30">
                 <h4 className="text-sm font-bold text-cyan-300 flex items-center gap-2">
                   <Zap className="w-4 h-4 text-cyan-400" />
-                  <span>{language === 'fr' ? 'Bienvenue dans Hyper Download Manager' : 'Welcome to Hyper Download Manager'}</span>
+                  <span>{t('onboarding.step1Welcome')}</span>
                 </h4>
                 <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                  {language === 'fr'
-                    ? 'Conçu en Rust avec un moteur asynchrone Tokio, Hyper Download Manager découpe chaque fichier en flux parallèles concurrents et écrit directement sur le disque sans passer par la RAM, pour exploiter 100% de votre débit réseau.'
-                    : 'Crafted in Rust with Tokio async engine, Hyper Download Manager segments each file into concurrent parallel streams and writes directly to disk, unlocking 100% of your network bandwidth.'}
+                  {t('onboarding.step1Desc')}
                 </p>
               </div>
 
@@ -121,9 +117,9 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                 <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 flex items-start gap-2.5">
                   <Cpu className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-semibold text-slate-200">Zero Télémétrie</span>
+                    <span className="font-semibold text-slate-200">{t('onboarding.zeroTelemetryTitle')}</span>
                     <p className="text-[11px] text-slate-400 mt-0.5">
-                      Aucune donnée personnelle n’est envoyée à l’extérieur.
+                      {t('onboarding.zeroTelemetryDesc')}
                     </p>
                   </div>
                 </div>
@@ -131,9 +127,9 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                 <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 flex items-start gap-2.5">
                   <ShieldCheck className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-semibold text-slate-200">Intégrité SQLite WAL</span>
+                    <span className="font-semibold text-slate-200">{t('onboarding.walIntegrityTitle')}</span>
                     <p className="text-[11px] text-slate-400 mt-0.5">
-                      Reprise instantanée à l’octet près en cas de crash.
+                      {t('onboarding.walIntegrityDesc')}
                     </p>
                   </div>
                 </div>
@@ -147,22 +143,20 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
               <div>
                 <h4 className="text-sm font-bold text-white flex items-center gap-2">
                   <HardDrive className="w-4 h-4 text-cyan-400" />
-                  <span>{language === 'fr' ? 'Dossier de Téléchargement par Défaut' : 'Default Download Directory'}</span>
+                  <span>{t('onboarding.step2Folder')}</span>
                 </h4>
                 <p className="text-xs text-slate-400 mt-1">
-                  {language === 'fr'
-                    ? 'Choisissez le dossier principal où seront stockés vos fichiers et vos archives.'
-                    : 'Choose the default destination folder where your downloads will be saved.'}
+                  {t('onboarding.step2FolderDesc')}
                 </p>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
-                <label className="text-[11px] font-semibold text-slate-300">Chemin actuel :</label>
+                <label className="text-[11px] font-semibold text-slate-300">{t('onboarding.currentPathLabel')}</label>
                 <input
                   type="text"
                   value={downloadDir}
                   onChange={(e) => setDownloadDir(e.target.value)}
-                  placeholder="Ex: C:\Users\VotreNom\Downloads"
+                  placeholder="Ex: C:\Users\User\Downloads"
                   className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-200 font-mono focus:outline-none focus:ring-1 focus:ring-cyan-500"
                 />
               </div>
@@ -170,9 +164,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
               <div className="p-3 rounded-xl bg-slate-950/50 border border-slate-800/80 text-[11px] text-slate-400 flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span>
-                  {language === 'fr'
-                    ? 'Support natif des chemins longs Windows (> 260 caractères avec \\\\?\\) et protection contre les limites FAT32 (4 Gio).'
-                    : 'Native support for Windows long paths (> 260 chars) and automatic FAT32 limit detection.'}
+                  Support natif des chemins longs Windows (&gt; 260 chars) et FAT32.
                 </span>
               </div>
             </div>
@@ -184,12 +176,10 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
               <div>
                 <h4 className="text-sm font-bold text-white flex items-center gap-2">
                   <Sliders className="w-4 h-4 text-cyan-400" />
-                  <span>{language === 'fr' ? 'Puissance & Flux Parallèles par Fichier' : 'Parallel Streams per Download'}</span>
+                  <span>{t('onboarding.step3Speed')}</span>
                 </h4>
                 <p className="text-xs text-slate-400 mt-1">
-                  {language === 'fr'
-                    ? 'Déterminez le nombre de morceaux simultanés téléchargés en parallèle.'
-                    : 'Choose how many segments are concurrently downloaded per file.'}
+                  {t('onboarding.step3SpeedDesc')}
                 </p>
               </div>
 
@@ -209,7 +199,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                         : 'bg-slate-950/60 border-slate-800/80 text-slate-400 hover:border-slate-700'
                     }`}
                   >
-                    <div className="text-base font-bold font-mono text-cyan-300">{tier.count} flux</div>
+                    <div className="text-base font-bold font-mono text-cyan-300">{tier.count} {t('onboarding.streamsUnit')}</div>
                     <div className="text-[11px] font-semibold text-slate-200 mt-1">{tier.label}</div>
                     <div className="text-[10px] text-slate-500 mt-0.5">{tier.desc}</div>
                   </div>
@@ -218,9 +208,9 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
 
               <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-semibold text-slate-200">Vérification automatique SHA-256</span>
+                  <span className="text-xs font-semibold text-slate-200">SHA-256</span>
                   <p className="text-[11px] text-slate-400">
-                    Contrôle automatique d’intégrité lorsque l’empreinte est fournie.
+                    Contrôle automatique d'intégrité (streaming 256 Ko).
                   </p>
                 </div>
                 <input
@@ -239,12 +229,10 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
               <div>
                 <h4 className="text-sm font-bold text-white flex items-center gap-2">
                   <Globe className="w-4 h-4 text-cyan-400" />
-                  <span>{language === 'fr' ? 'Intégration Système & Navigateur' : 'System & Browser Integration'}</span>
+                  <span>{t('onboarding.step4Integration')}</span>
                 </h4>
                 <p className="text-xs text-slate-400 mt-1">
-                  {language === 'fr'
-                    ? 'Activez les raccourcis pour capturer instantanément vos liens de téléchargement.'
-                    : 'Enable capture workflows for immediate one-click downloading.'}
+                  {t('onboarding.step4IntegrationDesc')}
                 </p>
               </div>
 
@@ -253,12 +241,10 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                   <Clipboard className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
                   <div>
                     <span className="text-xs font-semibold text-slate-200">
-                      {language === 'fr' ? 'Surveillance du Presse-papiers' : 'Clipboard Link Monitor'}
+                      {t('onboarding.clipboardMonitor')}
                     </span>
                     <p className="text-[11px] text-slate-400">
-                      {language === 'fr'
-                        ? 'Ouvre automatiquement la fenêtre d’ajout lorsqu’un lien de fichier valide est copié.'
-                        : 'Automatically prompts download when a valid media/archive URL is copied.'}
+                      {t('onboarding.clipboardMonitorDesc')}
                     </p>
                   </div>
                 </div>
@@ -275,12 +261,10 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                 <Zap className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
                 <div>
                   <span className="text-xs font-semibold text-slate-200">
-                    {language === 'fr' ? 'Protocole hdm:// Enregistré' : 'hdm:// Deep-Link Protocol'}
+                    {t('onboarding.deepLinkProtocol')}
                   </span>
                   <p className="text-[11px] text-slate-400">
-                    {language === 'fr'
-                      ? 'Permet aux sites Web de déclencher un téléchargement dans Hyper DM en 1 clic.'
-                      : 'Allows web pages to trigger downloads in Hyper DM directly.'}
+                    {t('onboarding.deepLinkProtocolDesc')}
                   </p>
                 </div>
               </div>
@@ -295,7 +279,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                 className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>{language === 'fr' ? 'Précédent' : 'Back'}</span>
+                <span>{t('onboarding.btnBack')}</span>
               </button>
             ) : (
               <div />
@@ -306,7 +290,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                 onClick={() => setCurrentStep((prev) => prev + 1)}
                 className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow-md transition cursor-pointer"
               >
-                <span>{language === 'fr' ? 'Suivant' : 'Next'}</span>
+                <span>{t('onboarding.btnNext')}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             ) : (
@@ -316,7 +300,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
                 className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white text-xs font-bold shadow-lg shadow-emerald-950/40 transition hover:scale-105 cursor-pointer disabled:opacity-50"
               >
                 <Check className="w-4 h-4" />
-                <span>{language === 'fr' ? 'Terminer & Démarrer' : 'Finish & Start'}</span>
+                <span>{t('onboarding.btnFinish')}</span>
               </button>
             )}
           </div>

@@ -97,7 +97,7 @@ export const Topbar: React.FC<TopbarProps> = ({
             type="button"
             onClick={onOpenCommandPalette}
             className="absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-[10px] text-slate-400 font-mono border border-slate-700/60 flex items-center gap-0.5 cursor-pointer transition hover:text-white"
-            title="Ouvrir la palette de commandes (Ctrl+K)"
+            title={t('topbar.openCommandPalette')}
           >
             <kbd className="font-semibold">Ctrl</kbd>
             <span>+</span>
@@ -188,11 +188,7 @@ export const Topbar: React.FC<TopbarProps> = ({
             <button
               type="button"
               onClick={onToggleFloatingWidget}
-              title={
-                language === 'fr'
-                  ? (floatingWidgetVisible ? 'Masquer le mini-widget flottant (HUD)' : 'Afficher le mini-widget flottant (HUD)')
-                  : (floatingWidgetVisible ? 'Hide floating HUD widget' : 'Show floating HUD widget')
-              }
+              title={floatingWidgetVisible ? t('topbar.hudActiveTitle') : t('topbar.hudInactiveTitle')}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono transition-all cursor-pointer active:scale-95 ${
                 floatingWidgetVisible
                   ? 'bg-purple-500/25 text-purple-300 shadow-sm border border-purple-500/40'
@@ -200,7 +196,7 @@ export const Topbar: React.FC<TopbarProps> = ({
               }`}
             >
               <Radio className={`w-3.5 h-3.5 ${floatingWidgetVisible ? 'text-purple-300' : 'text-purple-400'}`} />
-              <span className="hidden xl:inline font-semibold">HUD</span>
+              <span className="hidden xl:inline font-semibold">{t('topbar.hud')}</span>
             </button>
           )}
 
@@ -211,11 +207,11 @@ export const Topbar: React.FC<TopbarProps> = ({
             <button
               type="button"
               onClick={onOpenSecurity}
-              title={language === 'fr' ? 'Sécurité & Accès Mobile (2FA TOTP, QR Code, Tokens API)' : 'Security & Mobile Access (2FA TOTP, QR Code, API Tokens)'}
+              title={t('topbar.securityTitle')}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono text-slate-300 hover:text-cyan-300 hover:bg-slate-800/80 transition-all cursor-pointer active:scale-95 group"
             >
               <Shield className="w-3.5 h-3.5 text-cyan-400 group-hover:scale-110 transition-transform" />
-              <span className="hidden xl:inline">2FA/Mobile</span>
+              <span className="hidden xl:inline">{t('topbar.security')}</span>
             </button>
           )}
 
@@ -226,11 +222,11 @@ export const Topbar: React.FC<TopbarProps> = ({
             <button
               type="button"
               onClick={onOpenObservability}
-              title={language === 'fr' ? 'Observabilité & Diagnostics (Santé hébergeurs, Prometheus, HAR)' : 'Observability & Diagnostics (Hosters Health, Prometheus, HAR)'}
+              title={t('topbar.metricsTitle')}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono text-slate-300 hover:text-blue-300 hover:bg-slate-800/80 transition-all cursor-pointer active:scale-95 group"
             >
               <BarChart3 className="w-3.5 h-3.5 text-blue-400 group-hover:scale-110 transition-transform" />
-              <span className="hidden xl:inline">Métriques</span>
+              <span className="hidden xl:inline">{t('topbar.metrics')}</span>
             </button>
           )}
 
@@ -241,11 +237,11 @@ export const Topbar: React.FC<TopbarProps> = ({
             <button
               type="button"
               onClick={onOpenSupplyChain}
-              title={language === 'fr' ? 'Chaîne de Confiance & SBOM (CycloneDX 1.5, SLSA v1.0, 0 CVE)' : 'Software Supply Chain & SBOM (CycloneDX 1.5, SLSA v1.0, 0 CVE)'}
+              title={t('topbar.trustTitle')}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono text-slate-300 hover:text-emerald-300 hover:bg-slate-800/80 transition-all cursor-pointer active:scale-95 group"
             >
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 group-hover:scale-110 transition-transform" />
-              <span className="hidden xl:inline">Confiance</span>
+              <span className="hidden xl:inline">{t('topbar.trust')}</span>
             </button>
           )}
         </div>

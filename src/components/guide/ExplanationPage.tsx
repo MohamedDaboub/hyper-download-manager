@@ -42,8 +42,7 @@ import { ObservabilityTab } from './ObservabilityTab';
 import { SupplyChainTab } from './SupplyChainTab';
 
 export const ExplanationPage: React.FC = () => {
-  const { t, language } = useI18n();
-  const isFr = language === 'fr';
+  const { t } = useI18n();
 
   const [activeTab, setActiveTab] = useState<
     | 'pipeline'
@@ -207,11 +206,11 @@ export const ExplanationPage: React.FC = () => {
         {/* Category Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {[
-            { id: 'all', label: isFr ? 'Toutes les catégories (17)' : 'All Categories (17)' },
-            { id: 'core', label: isFr ? '⚡ Cœur & Disque (5)' : '⚡ Core & Disk (5)' },
-            { id: 'network', label: isFr ? '🌐 Réseau & Protocoles (7)' : '🌐 Network & Protocols (7)' },
-            { id: 'media', label: isFr ? '🎬 Média & Règles (2)' : '🎬 Media & Rules (2)' },
-            { id: 'security', label: isFr ? '🛡️ Supervision & Sécurité (3)' : '🛡️ Security & Observability (3)' },
+            { id: 'all', label: t('guide.categories.all') },
+            { id: 'core', label: t('guide.categories.core') },
+            { id: 'network', label: t('guide.categories.network') },
+            { id: 'media', label: t('guide.categories.media') },
+            { id: 'security', label: t('guide.categories.security') },
           ].map((cat) => (
             <button
               key={cat.id}

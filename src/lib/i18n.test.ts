@@ -54,8 +54,10 @@ describe('i18n internationalization module', () => {
     expect(frKeys.sort()).toEqual(enKeys.sort());
 
     for (const section of frKeys) {
-      const frSub = Object.keys(translations.fr[section]).sort();
-      const enSub = Object.keys(translations.en[section]).sort();
+      const frSection = (translations.fr as Record<string, any>)[section] || {};
+      const enSection = (translations.en as Record<string, any>)[section] || {};
+      const frSub = Object.keys(frSection).sort();
+      const enSub = Object.keys(enSection).sort();
       expect(enSub).toEqual(frSub);
     }
   });

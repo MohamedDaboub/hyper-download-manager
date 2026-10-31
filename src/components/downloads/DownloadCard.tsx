@@ -69,7 +69,7 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
   onRetrySingleStream,
   onOpenUpdateUrlModal,
 }) => {
-  const { language } = useI18n();
+  const { t, language } = useI18n();
   const [showSegments, setShowSegments] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteFromDisk, setDeleteFromDisk] = useState(true);
@@ -178,13 +178,13 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
                   type="button"
                   onClick={() => setShowTorrentSwarm(true)}
                   className="text-[11px] font-mono text-cyan-400 flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-500/30 transition-colors cursor-pointer"
-                  title={language === 'fr' ? "Voir l'essaim BitTorrent, pairs connectés et mode séquentiel" : 'View BitTorrent swarm, peers and sequential mode'}
+                  title={t('downloadCard.viewSwarmTitle')}
                 >
                   <span className="text-cyan-300 font-semibold">🧲 P2P</span>
                   <span className="text-slate-500">·</span>
-                  <span>{item.peers_count || 12} pairs</span>
+                  <span>{item.peers_count || 12} {t('torrentSwarmModal.peers').toLowerCase()}</span>
                   <span className="text-slate-500">·</span>
-                  <span className="text-emerald-400">{item.seeds_count || 5} sources</span>
+                  <span className="text-emerald-400">{item.seeds_count || 5} {t('torrentSwarmModal.seeds').toLowerCase()}</span>
                   {Boolean(item.upload_speed && item.upload_speed > 0) && (
                     <>
                       <span className="text-slate-500">·</span>
@@ -194,7 +194,7 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
                   {item.sequential_mode && (
                     <>
                       <span className="text-slate-500">·</span>
-                      <span className="text-teal-300 font-semibold">⚡ Séquentiel</span>
+                      <span className="text-teal-300 font-semibold">{t('downloadCard.sequentialModeBadge')}</span>
                     </>
                   )}
                 </button>
