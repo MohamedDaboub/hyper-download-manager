@@ -169,6 +169,8 @@ pub fn run() {
             commands::run_dependency_security_audit,
             commands::get_slsa_provenance,
             commands::verify_binary_authenticity,
+            commands::run_network_ping,
+            commands::run_multi_stream_benchmark,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

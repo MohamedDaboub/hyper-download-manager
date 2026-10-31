@@ -1247,3 +1247,24 @@ pub async fn verify_binary_authenticity(
     let _ = state;
     Ok(crate::engine::supply_chain::verify_binary_authenticity())
 }
+
+// ==========================================
+// Test Réseau & Benchmark Multi-Flux
+// ==========================================
+
+#[tauri::command]
+pub async fn run_network_ping(
+    state: State<'_, AppState>,
+) -> Result<crate::engine::benchmark::NetworkPingReport, String> {
+    let _ = state;
+    Ok(crate::engine::benchmark::measure_ping_and_jitter().await)
+}
+
+#[tauri::command]
+pub async fn run_multi_stream_benchmark(
+    state: State<'_, AppState>,
+    options: crate::engine::benchmark::BenchmarkRunOptions,
+) -> Result<crate::engine::benchmark::BenchmarkReport, String> {
+    let _ = state;
+    Ok(crate::engine::benchmark::run_multi_stream_benchmark(options).await)
+}

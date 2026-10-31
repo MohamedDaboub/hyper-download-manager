@@ -5,6 +5,7 @@ pub mod antivirus;
 pub mod api_tokens;
 pub mod api_v2;
 pub mod aria2_rpc;
+pub mod benchmark;
 pub mod capture_server;
 pub mod cli;
 pub mod cloud_sync;

@@ -61,5 +61,6 @@ export interface Translations {
   floatingWidget?: Record<string, any>;
   onboarding?: Record<string, any>;
   commandPalette?: Record<string, any>;
+  benchmark?: Record<string, any>;
   [section: string]: Record<string, any> | undefined;
 }

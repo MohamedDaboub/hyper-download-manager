@@ -757,5 +757,67 @@ export interface BinaryAuthenticityReport {
 
 type bool_or_boolean = boolean;
 
+// ==========================================
+// Test Réseau & Benchmark Multi-Flux
+// ==========================================
+
+export interface NetworkPingTarget {
+  name: string;
+  host: string;
+  latency_ms: number;
+  status: string;
+}
+
+export interface NetworkPingReport {
+  avg_latency_ms: number;
+  min_latency_ms: number;
+  max_latency_ms: number;
+  jitter_ms: number;
+  packet_loss_pct: number;
+  targets: NetworkPingTarget[];
+}
+
+export interface StreamBenchmarkLevel {
+  streams: number;
+  duration_ms: number;
+  transferred_bytes: number;
+  speed_mbps: number;
+  speed_mb_s: number;
+  speedup_pct: number;
+  efficiency_pct: number;
+}
+
+export interface ConcurrencyBenchmarkLevel {
+  concurrent_downloads: number;
+  total_speed_mbps: number;
+  total_speed_mb_s: number;
+  avg_speed_per_download_mb_s: number;
+  saturation_reached: boolean;
+}
+
+export interface BenchmarkReport {
+  id: string;
+  timestamp: string;
+  mode: string;
+  ping: NetworkPingReport;
+  stream_levels: StreamBenchmarkLevel[];
+  concurrency_levels: ConcurrencyBenchmarkLevel[];
+  peak_speed_mbps: number;
+  peak_speed_mb_s: number;
+  baseline_speed_mb_s: number;
+  speedup_multiplier: number;
+  optimal_streams: number;
+  optimal_concurrent_downloads: number;
+  connection_tier: string;
+  recommendations: string[];
+}
+
+export interface BenchmarkRunOptions {
+  mode?: 'quick' | 'standard' | 'extreme' | 'local' | string;
+  custom_url?: string | null;
+  max_streams?: number | null;
+  test_bytes?: number | null;
+}
+
 
 

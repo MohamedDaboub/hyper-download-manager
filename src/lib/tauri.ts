@@ -1332,4 +1332,83 @@ export async function apiVerifyBinaryAuthenticity(): Promise<
   return await invoke('verify_binary_authenticity');
 }
 
+// ==========================================
+// Test Réseau & Benchmark Multi-Flux API
+// ==========================================
+
+export async function apiRunNetworkPing(): Promise<
+  import('../types/download').NetworkPingReport
+> {
+  if (!isTauriEnvironment()) {
+    await new Promise((r) => setTimeout(r, 600));
+    return {
+      avg_latency_ms: 14.8,
+      min_latency_ms: 8.2,
+      max_latency_ms: 22.4,
+      jitter_ms: 2.1,
+      packet_loss_pct: 0,
+      targets: [
+        { name: 'Cloudflare Edge CDN', host: '1.1.1.1', latency_ms: 8.2, status: 'ok' },
+        { name: 'Google Public DNS', host: '8.8.8.8', latency_ms: 12.5, status: 'ok' },
+        { name: 'Quad9 Anycast', host: '9.9.9.9', latency_ms: 16.1, status: 'ok' },
+        { name: 'Fastly CDN Edge', host: 'fastly.com', latency_ms: 22.4, status: 'ok' },
+      ],
+    };
+  }
+  return await invoke('run_network_ping');
+}
+
+export async function apiRunMultiStreamBenchmark(
+  options: import('../types/download').BenchmarkRunOptions = {}
+): Promise<import('../types/download').BenchmarkReport> {
+  if (!isTauriEnvironment()) {
+    await new Promise((r) => setTimeout(r, 1200));
+    return {
+      id: 'bench-mock-' + Date.now(),
+      timestamp: new Date().toISOString(),
+      mode: options.mode || 'standard',
+      ping: {
+        avg_latency_ms: 12.4,
+        min_latency_ms: 7.9,
+        max_latency_ms: 18.2,
+        jitter_ms: 1.8,
+        packet_loss_pct: 0,
+        targets: [
+          { name: 'Cloudflare Edge CDN', host: '1.1.1.1', latency_ms: 7.9, status: 'ok' },
+          { name: 'Google Anycast DNS', host: '8.8.8.8', latency_ms: 11.2, status: 'ok' },
+          { name: 'Quad9 Anycast DNS', host: '9.9.9.9', latency_ms: 14.3, status: 'ok' },
+          { name: 'Fastly Edge CDN', host: 'fastly.com', latency_ms: 18.2, status: 'ok' },
+        ],
+      },
+      stream_levels: [
+        { streams: 1, duration_ms: 850, transferred_bytes: 8388608, speed_mbps: 78.95, speed_mb_s: 9.87, speedup_pct: 0, efficiency_pct: 100 },
+        { streams: 4, duration_ms: 290, transferred_bytes: 8388608, speed_mbps: 231.41, speed_mb_s: 28.93, speedup_pct: 193.1, efficiency_pct: 73.3 },
+        { streams: 8, duration_ms: 145, transferred_bytes: 8388608, speed_mbps: 462.81, speed_mb_s: 57.85, speedup_pct: 486.1, efficiency_pct: 73.2 },
+        { streams: 16, duration_ms: 82, transferred_bytes: 8388608, speed_mbps: 818.4, speed_mb_s: 102.3, speedup_pct: 936.5, efficiency_pct: 64.7 },
+        { streams: 32, duration_ms: 76, transferred_bytes: 8388608, speed_mbps: 882.95, speed_mb_s: 110.37, speedup_pct: 1018.2, efficiency_pct: 35.0 },
+      ],
+      concurrency_levels: [
+        { concurrent_downloads: 1, total_speed_mbps: 240.5, total_speed_mb_s: 30.06, avg_speed_per_download_mb_s: 30.06, saturation_reached: false },
+        { concurrent_downloads: 2, total_speed_mbps: 472.0, total_speed_mb_s: 59.0, avg_speed_per_download_mb_s: 29.5, saturation_reached: false },
+        { concurrent_downloads: 4, total_speed_mbps: 865.0, total_speed_mb_s: 108.12, avg_speed_per_download_mb_s: 27.03, saturation_reached: false },
+        { concurrent_downloads: 8, total_speed_mbps: 890.0, total_speed_mb_s: 111.25, avg_speed_per_download_mb_s: 13.9, saturation_reached: true },
+      ],
+      peak_speed_mbps: 882.95,
+      peak_speed_mb_s: 110.37,
+      baseline_speed_mb_s: 9.87,
+      speedup_multiplier: 11.2,
+      optimal_streams: 16,
+      optimal_concurrent_downloads: 4,
+      connection_tier: 'Fibre Gigabit 1 Gbps+ (Très Haute Performance)',
+      recommendations: [
+        'Accélération Multi-Flux HDM : Le partitionnement en 16 flux simultanés multiplie votre débit par 11.2x par rapport à un navigateur classique (102.3 Mo/s vs 9.8 Mo/s).',
+        'Concurrence Recommandée : Configurez le moteur sur 4 téléchargements simultanés pour saturer votre ligne sans congestion de buffer.',
+        'Latence Excellente (< 15 ms) : Temps de réponse parfait pour les petits fichiers et les flux HLS/DASH instantanés.',
+      ],
+    };
+  }
+  return await invoke('run_multi_stream_benchmark', { options });
+}
+
+
 

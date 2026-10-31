@@ -49,7 +49,7 @@ interface CommandPaletteModalProps {
   onOpenSecurityModal?: () => void;
   onOpenObservabilityModal?: () => void;
   onOpenSupplyChainModal?: () => void;
-  onNavigateView: (view: 'downloads' | 'groups' | 'automation' | 'guide' | 'roadmap') => void;
+  onNavigateView: (view: 'downloads' | 'groups' | 'automation' | 'guide' | 'roadmap' | 'benchmark') => void;
   onNavigateFilter: (filter: 'all' | 'downloading' | 'completed') => void;
   onResumeAll: () => void;
   onPauseAll: () => void;
@@ -306,6 +306,18 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         onSelect: () => {
           onClose();
           onNavigateView('automation');
+        },
+      },
+      {
+        id: 'nav-benchmark',
+        title: t('nav.benchmark') || 'Test Réseau & Benchmark',
+        subtitle: t('benchmark.subtitleShort') || 'Mesurer la vitesse de ligne et l’accélération multi-flux',
+        category: 'navigation',
+        badge: 'v1.27',
+        icon: <Activity className="w-4 h-4 text-cyan-400" />,
+        onSelect: () => {
+          onClose();
+          onNavigateView('benchmark');
         },
       },
       {

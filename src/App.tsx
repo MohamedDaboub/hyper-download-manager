@@ -13,6 +13,7 @@ import { ExplanationPage } from './components/guide/ExplanationPage';
 import { RoadmapPage } from './components/roadmap/RoadmapPage';
 import { AutomationPage } from './components/automation/AutomationPage';
 import { GroupsView } from './components/groups/GroupsView';
+import { NetworkBenchmarkPage } from './components/benchmark/NetworkBenchmarkPage';
 import { CommandPaletteModal } from './components/navigation/CommandPaletteModal';
 import { FloatingSpeedWidget } from './components/widgets/FloatingSpeedWidget';
 import { OnboardingWizardModal } from './components/settings/OnboardingWizardModal';
@@ -258,6 +259,13 @@ export const App: React.FC = () => {
             onRemoveDownload={removeDownload}
             onOpenFolder={openFolder}
             onRefreshDownloads={refreshDownloads}
+          />
+        )}
+
+        {activeView === 'benchmark' && (
+          <NetworkBenchmarkPage
+            settings={settings}
+            onUpdateSettings={handleSaveSettings}
           />
         )}
       </div>
