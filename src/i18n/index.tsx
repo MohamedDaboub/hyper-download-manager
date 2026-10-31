@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { Language, Translations } from './types';
+import { Language, Translations, SUPPORTED_LANGUAGES } from './types';
 import { fr } from './fr';
 import { en } from './en';
 import { es } from './es';
@@ -9,7 +9,7 @@ export { fr } from './fr';
 export { en } from './en';
 export { es } from './es';
 
-export const translations: Record<Language, Translations> = {
+export const translations: Record<string, Translations> = {
   fr,
   en,
   es,
@@ -33,7 +33,9 @@ export function translate(
   key: string,
   params?: Record<string, string | number>
 ): string {
-  let template = getNestedTranslation(translations[lang], key);
+  let template = (translations as any)[lang]
+    ? getNestedTranslation((translations as any)[lang], key)
+    : undefined;
   if (!template && lang !== 'en') {
     template = getNestedTranslation(translations.en, key);
   }
@@ -74,8 +76,8 @@ export const I18nProvider: React.FC<{
 }> = ({ initialLanguage, onLanguageChange, children }) => {
   const [language, setLanguageState] = useState<Language>(() => {
     if (initialLanguage) return initialLanguage;
-    const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('hyper_dm_lang') : null;
-    return stored === 'en' || stored === 'fr' || stored === 'es' ? stored : 'fr';
+    const stored = typeof localStorage !== 'undefined' ? (localStorage.getItem('hyper_dm_lang') as Language) : null;
+    return stored && SUPPORTED_LANGUAGES.some((l) => l.code === stored) ? stored : 'fr';
   });
 
   useEffect(() => {

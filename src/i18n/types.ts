@@ -1,4 +1,37 @@
-export type Language = 'fr' | 'en' | 'es';
+export type Language =
+  | 'fr'
+  | 'en'
+  | 'es'
+  | 'pt'
+  | 'de'
+  | 'it'
+  | 'zh'
+  | 'ja'
+  | 'ru'
+  | 'ar'
+  | 'hi'
+  | 'bn';
+
+export interface LanguageOption {
+  code: Language;
+  name: string; // Native name
+  englishName: string;
+}
+
+export const SUPPORTED_LANGUAGES: LanguageOption[] = [
+  { code: 'en', name: 'English', englishName: 'English' },
+  { code: 'fr', name: 'Français', englishName: 'French' },
+  { code: 'es', name: 'Español', englishName: 'Spanish' },
+  { code: 'pt', name: 'Português', englishName: 'Portuguese' },
+  { code: 'zh', name: '中文', englishName: 'Chinese' },
+  { code: 'hi', name: 'हिन्दी', englishName: 'Hindi' },
+  { code: 'ar', name: 'العربية', englishName: 'Arabic' },
+  { code: 'bn', name: 'বাংলা', englishName: 'Bengali' },
+  { code: 'ru', name: 'Русский', englishName: 'Russian' },
+  { code: 'de', name: 'Deutsch', englishName: 'German' },
+  { code: 'it', name: 'Italiano', englishName: 'Italian' },
+  { code: 'ja', name: '日本語', englishName: 'Japanese' },
+];
 
 export interface Translations {
   common: Record<string, string>;

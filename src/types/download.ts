@@ -1,3 +1,5 @@
+import { Language } from '../i18n/types';
+
 export type DownloadStatus =
   | 'idle'
   | 'analyzing'
@@ -332,7 +334,7 @@ export interface AppSettings {
   webhook_on_error?: boolean;
   antivirus_scan_enabled?: boolean;
   auto_extract_archives?: boolean;
-  language?: 'fr' | 'en' | 'es';
+  language?: Language;
   keep_awake_during_download?: boolean;
   vpn_killswitch_enabled?: boolean;
   vpn_interface_name?: string;

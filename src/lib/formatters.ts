@@ -1,4 +1,5 @@
 import { DownloadStatus } from '../types/download';
+import { Language } from '../i18n/types';
 
 export function formatBytes(bytes: number | null | undefined, decimals = 2): string {
   if (bytes === null || bytes === undefined || isNaN(bytes)) return 'Taille inconnue';
@@ -68,7 +69,7 @@ export function formatPercentage(downloaded: number, total: number | null | unde
   return `${pct.toFixed(1).replace('.', ',')} %`;
 }
 
-export function getStatusText(status: DownloadStatus, lang: 'fr' | 'en' | 'es' = 'fr'): string {
+export function getStatusText(status: DownloadStatus, lang: Language = 'fr'): string {
   if (lang === 'es') {
     if (typeof status === 'string') {
       switch (status) {

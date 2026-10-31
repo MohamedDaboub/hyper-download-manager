@@ -13,11 +13,11 @@ import {
   Compass,
   Workflow,
   FolderKanban,
-  Languages,
 } from 'lucide-react';
 import { DownloadItem } from '../../types/download';
 import { formatSpeed } from '../../lib/formatters';
 import { useI18n } from '../../lib/i18n';
+import { LanguageDropdown } from '../common/LanguageDropdown';
 
 export type CategoryFilter = 'all' | 'downloading' | 'paused' | 'completed' | 'failed';
 export type ActiveView = 'downloads' | 'guide' | 'roadmap' | 'automation' | 'groups';
@@ -43,7 +43,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   serverOnline,
   clipboardEnabled,
 }) => {
-  const { t, language, setLanguage } = useI18n();
+  const { t } = useI18n();
   const counts = {
     all: downloads.length,
     downloading: downloads.filter((d) => d.status === 'downloading' || d.status === 'queued' || d.status === 'verifying_sha256').length,
@@ -241,36 +241,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <span>{t('nav.settingsAndIntegrations')}</span>
         </button>
 
-        {/* Global Multi-Language Switcher (Expandable: FR, EN, ES...) */}
+        {/* Global Multi-Language Card Dropdown (EN, FR, ES, PT, ZH, HI, AR, BN, RU...) */}
         <div className="pt-1">
-          <div className="flex items-center justify-between p-1 rounded-xl bg-slate-900/90 border border-slate-800/90 shadow-sm">
-            <div className="flex items-center gap-1.5 px-2 text-slate-400">
-              <Languages className="w-3.5 h-3.5 text-cyan-400" />
-              <span className="text-[11px] font-medium hidden sm:inline">{t('common.language')}</span>
-            </div>
-            <div className="flex items-center gap-1 bg-slate-950/80 p-0.5 rounded-lg border border-slate-800/60">
-              {[
-                { code: 'fr', label: 'FR', flag: '🇫🇷', title: 'Français' },
-                { code: 'en', label: 'EN', flag: '🇬🇧', title: 'English' },
-                { code: 'es', label: 'ES', flag: '🇪🇸', title: 'Español' },
-              ].map((item) => (
-                <button
-                  key={item.code}
-                  type="button"
-                  onClick={() => setLanguage(item.code as any)}
-                  title={item.title}
-                  className={`px-2 py-1 rounded-md text-[10px] font-mono font-bold transition-all cursor-pointer ${
-                    language === item.code
-                      ? 'bg-gradient-to-r from-purple-600 to-cyan-500 text-white shadow-md shadow-cyan-950/50 scale-105'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                  }`}
-                >
-                  <span className="mr-0.5">{item.flag}</span>
-                  <span>{item.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          <LanguageDropdown direction="up" />
         </div>
       </div>
     </aside>
