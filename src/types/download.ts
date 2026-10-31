@@ -602,3 +602,73 @@ export interface LedbatStatus {
 
 export type ProxyAction = 'Direct' | { Proxy: string };
 
+// ==========================================
+// v1.24 — Mobile, Écosystème & Sécurité
+// ==========================================
+
+export type ApiScope = 'read' | 'add' | 'admin';
+
+export interface ApiToken {
+  id: string;
+  name: string;
+  token_prefix: string;
+  scope: ApiScope | string;
+  created_at: string;
+  expires_at?: string | null;
+  last_used_at?: string | null;
+  revoked: boolean;
+}
+
+export interface CreatedTokenResponse {
+  token: ApiToken;
+  raw_token: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  event: string;
+  ip: string;
+  details: string;
+}
+
+export interface TotpStatus {
+  enabled: boolean;
+  created_at?: string | null;
+  last_verified_at?: string | null;
+  backup_codes_count: number;
+}
+
+export interface TotpSetupPayload {
+  secret: string;
+  otpauth_uri: string;
+  backup_codes: string[];
+}
+
+// ==========================================
+// v1.25 — Observabilité & Diagnostic
+// ==========================================
+
+export interface HosterHealthStatus {
+  name: string;
+  domain: string;
+  status: 'healthy' | 'degraded' | 'offline' | string;
+  latency_ms: number;
+  success_rate_7d: number;
+  multi_stream_supported: boolean;
+  last_checked: string;
+}
+
+export interface DiagnosticBundle {
+  timestamp: string;
+  app_version: string;
+  os_info: string;
+  total_downloads: number;
+  active_downloads: number;
+  current_download_speed_bps: number;
+  settings_sanitized: Record<string, unknown>;
+  hosters_status: HosterHealthStatus[];
+  recent_errors_sanitized: string[];
+}
+
+

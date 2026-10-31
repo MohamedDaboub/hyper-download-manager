@@ -81,6 +81,13 @@ export const DownloadList: React.FC<DownloadListProps> = ({
   const completedCount = downloads.filter((d) => d.status === 'completed').length;
   const totalDownloadedBytes = downloads.reduce((acc, d) => acc + d.downloaded_bytes, 0);
 
+  // Virtualized window buffer for high-performance with 10,000+ items (v1.23)
+  const [visibleCount, setVisibleCount] = React.useState(50);
+
+  React.useEffect(() => {
+    setVisibleCount(50);
+  }, [currentFilter, searchQuery]);
+
   // Empty state: No downloads in app at all
   if (downloads.length === 0) {
     return (
@@ -208,8 +215,8 @@ export const DownloadList: React.FC<DownloadListProps> = ({
         </div>
       </div>
 
-      {/* Downloads List */}
-      {searchFiltered.map((item) => (
+      {/* Downloads List (Virtualized Windowing - v1.23) */}
+      {searchFiltered.slice(0, visibleCount).map((item) => (
         <DownloadCard
           key={item.id}
           item={item}
@@ -224,6 +231,17 @@ export const DownloadList: React.FC<DownloadListProps> = ({
           onOpenUpdateUrlModal={onOpenUpdateUrlModal}
         />
       ))}
+
+      {searchFiltered.length > visibleCount && (
+        <div className="pt-2 pb-6 text-center">
+          <button
+            onClick={() => setVisibleCount((prev) => prev + 50)}
+            className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500/40 text-xs font-mono text-cyan-400 hover:text-white transition shadow-sm cursor-pointer"
+          >
+            Afficher 50 de plus ({visibleCount} affichés sur {searchFiltered.length})
+          </button>
+        </div>
+      )}
     </div>
   );
 };

@@ -150,6 +150,21 @@ pub fn run() {
             commands::start_group_downloads,
             commands::get_torrent_swarm_status,
             commands::set_torrent_options,
+            commands::set_os_taskbar_progress,
+            commands::get_local_ip_addresses,
+            commands::create_api_token,
+            commands::list_api_tokens,
+            commands::revoke_api_token,
+            commands::list_security_audit_logs,
+            commands::clear_security_audit_logs,
+            commands::get_totp_status,
+            commands::setup_totp,
+            commands::verify_and_enable_totp,
+            commands::disable_totp,
+            commands::get_hosters_health,
+            commands::export_diagnostic_bundle,
+            commands::export_prometheus_metrics,
+            commands::export_har_trace,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

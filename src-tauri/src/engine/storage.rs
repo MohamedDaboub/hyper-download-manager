@@ -169,6 +169,37 @@ impl Storage {
         let _ = conn.execute("ALTER TABLE downloads ADD COLUMN resolved_by TEXT;", []);
         let _ = conn.execute("ALTER TABLE downloads ADD COLUMN group_name TEXT;", []);
 
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS api_tokens (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                token_prefix TEXT NOT NULL,
+                token_hash TEXT NOT NULL,
+                scope TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                expires_at TEXT,
+                last_used_at TEXT,
+                revoked INTEGER NOT NULL DEFAULT 0
+            );
+
+            CREATE TABLE IF NOT EXISTS security_audit_log (
+                id TEXT PRIMARY KEY,
+                timestamp TEXT NOT NULL,
+                event TEXT NOT NULL,
+                ip TEXT NOT NULL,
+                details TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS totp_auth_config (
+                id TEXT PRIMARY KEY,
+                enabled INTEGER NOT NULL DEFAULT 0,
+                secret TEXT NOT NULL,
+                backup_codes TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                last_verified_at TEXT
+            );"
+        )?;
+
         Ok(())
     }
 
@@ -671,6 +702,176 @@ impl Storage {
             "INSERT OR REPLACE INTO rss_items (feed_id, item_guid, item_title, item_link, download_url, seen_at, downloaded)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![feed_id, item.guid, item.title, item.link, download_url, seen_at, if downloaded { 1 } else { 0 }],
+        )?;
+        Ok(())
+    }
+
+    // --- Scoped API Tokens ---
+    pub fn save_api_token(&self, token: &super::api_tokens::ApiTokenDto, token_hash: &str) -> Result<(), StorageError> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO api_tokens (id, name, token_prefix, token_hash, scope, created_at, expires_at, last_used_at, revoked)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                token.id,
+                token.name,
+                token.token_prefix,
+                token_hash,
+                token.scope,
+                token.created_at,
+                token.expires_at,
+                token.last_used_at,
+                if token.revoked { 1 } else { 0 }
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn list_api_tokens(&self) -> Result<Vec<super::api_tokens::ApiTokenDto>, StorageError> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare(
+            "SELECT id, name, token_prefix, scope, created_at, expires_at, last_used_at, revoked
+             FROM api_tokens ORDER BY created_at DESC"
+        )?;
+
+        let rows = stmt.query_map([], |row| {
+            let revoked_int: i32 = row.get(7)?;
+            Ok(super::api_tokens::ApiTokenDto {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                token_prefix: row.get(2)?,
+                scope: row.get(3)?,
+                created_at: row.get(4)?,
+                expires_at: row.get(5)?,
+                last_used_at: row.get(6)?,
+                revoked: revoked_int != 0,
+            })
+        })?;
+
+        let mut tokens = Vec::new();
+        for r in rows {
+            tokens.push(r?);
+        }
+        Ok(tokens)
+    }
+
+    pub fn revoke_api_token(&self, id: &str) -> Result<(), StorageError> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute("UPDATE api_tokens SET revoked = 1 WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
+    pub fn find_token_by_hash(&self, token_hash: &str) -> Result<Option<super::api_tokens::ApiTokenDto>, StorageError> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare(
+            "SELECT id, name, token_prefix, scope, created_at, expires_at, last_used_at, revoked
+             FROM api_tokens WHERE token_hash = ?1"
+        )?;
+
+        let mut rows = stmt.query(params![token_hash])?;
+        if let Some(row) = rows.next()? {
+            let revoked_int: i32 = row.get(7)?;
+            Ok(Some(super::api_tokens::ApiTokenDto {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                token_prefix: row.get(2)?,
+                scope: row.get(3)?,
+                created_at: row.get(4)?,
+                expires_at: row.get(5)?,
+                last_used_at: row.get(6)?,
+                revoked: revoked_int != 0,
+            }))
+        } else {
+            Ok(None)
+        }
+    }
+
+    pub fn touch_token_last_used(&self, id: &str) -> Result<(), StorageError> {
+        let conn = self.conn.lock().unwrap();
+        let now = chrono::Utc::now().to_rfc3339();
+        conn.execute("UPDATE api_tokens SET last_used_at = ?1 WHERE id = ?2", params![now, id])?;
+        Ok(())
+    }
+
+    // --- Security Audit Log ---
+    pub fn insert_audit_log(&self, entry: &super::api_tokens::AuditLogEntry) -> Result<(), StorageError> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO security_audit_log (id, timestamp, event, ip, details)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![entry.id, entry.timestamp, entry.event, entry.ip, entry.details],
+        )?;
+        Ok(())
+    }
+
+    pub fn list_audit_logs(&self, limit: usize) -> Result<Vec<super::api_tokens::AuditLogEntry>, StorageError> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare(
+            "SELECT id, timestamp, event, ip, details
+             FROM security_audit_log ORDER BY timestamp DESC LIMIT ?1"
+        )?;
+
+        let rows = stmt.query_map(params![limit as i64], |row| {
+            Ok(super::api_tokens::AuditLogEntry {
+                id: row.get(0)?,
+                timestamp: row.get(1)?,
+                event: row.get(2)?,
+                ip: row.get(3)?,
+                details: row.get(4)?,
+            })
+        })?;
+
+        let mut logs = Vec::new();
+        for r in rows {
+            logs.push(r?);
+        }
+        Ok(logs)
+    }
+
+    pub fn clear_audit_logs(&self) -> Result<(), StorageError> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute("DELETE FROM security_audit_log", [])?;
+        Ok(())
+    }
+
+    // --- TOTP Config ---
+    pub fn get_totp_config(&self) -> Result<Option<super::totp_auth::TotpAuthConfig>, StorageError> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare(
+            "SELECT id, enabled, secret, backup_codes, created_at, last_verified_at
+             FROM totp_auth_config WHERE id = 'default'"
+        )?;
+
+        let mut rows = stmt.query([])?;
+        if let Some(row) = rows.next()? {
+            let enabled_int: i32 = row.get(1)?;
+            let backup_codes_json: String = row.get(3)?;
+            let backup_codes: Vec<String> = serde_json::from_str(&backup_codes_json).unwrap_or_default();
+            Ok(Some(super::totp_auth::TotpAuthConfig {
+                enabled: enabled_int != 0,
+                secret: row.get(2)?,
+                backup_codes,
+                created_at: row.get(4)?,
+                last_verified_at: row.get(5)?,
+            }))
+        } else {
+            Ok(None)
+        }
+    }
+
+    pub fn save_totp_config(&self, config: &super::totp_auth::TotpAuthConfig) -> Result<(), StorageError> {
+        let conn = self.conn.lock().unwrap();
+        let backup_codes_json = serde_json::to_string(&config.backup_codes).unwrap_or_else(|_| "[]".to_string());
+        conn.execute(
+            "INSERT OR REPLACE INTO totp_auth_config (id, enabled, secret, backup_codes, created_at, last_verified_at)
+             VALUES ('default', ?1, ?2, ?3, ?4, ?5)",
+            params![
+                if config.enabled { 1 } else { 0 },
+                config.secret,
+                backup_codes_json,
+                config.created_at,
+                config.last_verified_at
+            ],
         )?;
         Ok(())
     }

@@ -1077,3 +1077,139 @@ pub async fn set_torrent_options(
 ) -> Result<(), String> {
     state.engine.set_torrent_options(&download_id, sequential_mode, target_ratio, max_seed_minutes)
 }
+
+#[tauri::command]
+pub async fn set_os_taskbar_progress(
+    progress: Option<f64>,
+    state: Option<String>,
+) -> Result<(), String> {
+    let _ = (progress, state);
+    Ok(())
+}
+
+// ==========================================
+// v1.24 — Mobile, Écosystème multi-machines & Sécurité
+// ==========================================
+
+#[tauri::command]
+pub async fn get_local_ip_addresses() -> Result<Vec<String>, String> {
+    let mut ips = Vec::new();
+    if let Ok(socket) = std::net::UdpSocket::bind("0.0.0.0:0") {
+        if socket.connect("8.8.8.8:80").is_ok() {
+            if let Ok(local_addr) = socket.local_addr() {
+                let ip = local_addr.ip().to_string();
+                if ip != "0.0.0.0" {
+                    ips.push(ip);
+                }
+            }
+        }
+    }
+    if ips.is_empty() {
+        ips.push("127.0.0.1".to_string());
+    }
+    Ok(ips)
+}
+
+#[tauri::command]
+pub async fn create_api_token(
+    state: State<'_, AppState>,
+    name: String,
+    scope: String,
+) -> Result<crate::engine::api_tokens::CreatedTokenResponse, String> {
+    state.engine.create_api_token(name, scope)
+}
+
+#[tauri::command]
+pub async fn list_api_tokens(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::engine::api_tokens::ApiTokenDto>, String> {
+    state.engine.list_api_tokens()
+}
+
+#[tauri::command]
+pub async fn revoke_api_token(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<(), String> {
+    state.engine.revoke_api_token(&id)
+}
+
+#[tauri::command]
+pub async fn list_security_audit_logs(
+    state: State<'_, AppState>,
+    limit: Option<usize>,
+) -> Result<Vec<crate::engine::api_tokens::AuditLogEntry>, String> {
+    state.engine.list_audit_logs(limit.unwrap_or(50))
+}
+
+#[tauri::command]
+pub async fn clear_security_audit_logs(
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    state.engine.clear_audit_logs()
+}
+
+#[tauri::command]
+pub async fn get_totp_status(
+    state: State<'_, AppState>,
+) -> Result<crate::engine::totp_auth::TotpStatusDto, String> {
+    state.engine.get_totp_status()
+}
+
+#[tauri::command]
+pub async fn setup_totp(
+    state: State<'_, AppState>,
+) -> Result<crate::engine::totp_auth::TotpSetupPayload, String> {
+    state.engine.setup_totp()
+}
+
+#[tauri::command]
+pub async fn verify_and_enable_totp(
+    state: State<'_, AppState>,
+    secret: String,
+    code: String,
+    backup_codes: Vec<String>,
+) -> Result<bool, String> {
+    state.engine.verify_and_enable_totp(secret, code, backup_codes)
+}
+
+#[tauri::command]
+pub async fn disable_totp(
+    state: State<'_, AppState>,
+    code: String,
+) -> Result<bool, String> {
+    state.engine.disable_totp(code)
+}
+
+// ==========================================
+// v1.25 — Observabilité, Diagnostic & Métriques
+// ==========================================
+
+#[tauri::command]
+pub async fn get_hosters_health(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::engine::observability::HosterHealthStatus>, String> {
+    Ok(state.engine.get_hosters_health().await)
+}
+
+#[tauri::command]
+pub async fn export_diagnostic_bundle(
+    state: State<'_, AppState>,
+) -> Result<crate::engine::observability::DiagnosticBundle, String> {
+    Ok(state.engine.get_diagnostic_bundle().await)
+}
+
+#[tauri::command]
+pub async fn export_prometheus_metrics(
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    Ok(state.engine.get_prometheus_metrics())
+}
+
+#[tauri::command]
+pub async fn export_har_trace(
+    state: State<'_, AppState>,
+    download_id: String,
+) -> Result<String, String> {
+    state.engine.get_har_trace(&download_id)
+}

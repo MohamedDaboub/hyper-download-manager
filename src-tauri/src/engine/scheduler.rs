@@ -852,6 +852,183 @@ impl DownloadEngine {
         }
         Ok(started)
     }
+
+    // --- Scoped API Tokens ---
+    pub fn create_api_token(&self, name: String, scope_str: String) -> Result<super::api_tokens::CreatedTokenResponse, String> {
+        let scope = super::api_tokens::ApiScope::from_str(&scope_str).unwrap_or(super::api_tokens::ApiScope::Read);
+        let (raw_token, prefix, hash) = super::api_tokens::generate_scoped_token(scope);
+        let id = format!("tok-{}", uuid::Uuid::new_v4().to_string().replace('-', "")[..12].to_string());
+        let now = chrono::Utc::now().to_rfc3339();
+
+        let token_dto = super::api_tokens::ApiTokenDto {
+            id: id.clone(),
+            name: name.clone(),
+            token_prefix: prefix,
+            scope: scope.as_str().to_string(),
+            created_at: now.clone(),
+            expires_at: None,
+            last_used_at: None,
+            revoked: false,
+        };
+
+        self.storage.save_api_token(&token_dto, &hash).map_err(|e| e.to_string())?;
+
+        let _ = self.log_security_event(
+            "TOKEN_CREATED".to_string(),
+            "127.0.0.1".to_string(),
+            format!("Jeton '{}' créé avec portée '{}'", name, scope.as_str()),
+        );
+
+        Ok(super::api_tokens::CreatedTokenResponse {
+            token: token_dto,
+            raw_token,
+        })
+    }
+
+    pub fn list_api_tokens(&self) -> Result<Vec<super::api_tokens::ApiTokenDto>, String> {
+        self.storage.list_api_tokens().map_err(|e| e.to_string())
+    }
+
+    pub fn revoke_api_token(&self, id: &str) -> Result<(), String> {
+        self.storage.revoke_api_token(id).map_err(|e| e.to_string())?;
+        let _ = self.log_security_event(
+            "TOKEN_REVOKED".to_string(),
+            "127.0.0.1".to_string(),
+            format!("Révocation du jeton #{}", id),
+        );
+        Ok(())
+    }
+
+    // --- Security Audit Log ---
+    pub fn log_security_event(&self, event: String, ip: String, details: String) -> Result<(), String> {
+        let entry = super::api_tokens::AuditLogEntry {
+            id: format!("audit-{}", uuid::Uuid::new_v4().to_string().replace('-', "")[..12].to_string()),
+            timestamp: chrono::Utc::now().to_rfc3339(),
+            event,
+            ip,
+            details,
+        };
+        self.storage.insert_audit_log(&entry).map_err(|e| e.to_string())
+    }
+
+    pub fn list_audit_logs(&self, limit: usize) -> Result<Vec<super::api_tokens::AuditLogEntry>, String> {
+        self.storage.list_audit_logs(limit).map_err(|e| e.to_string())
+    }
+
+    pub fn clear_audit_logs(&self) -> Result<(), String> {
+        self.storage.clear_audit_logs().map_err(|e| e.to_string())
+    }
+
+    // --- TOTP 2FA ---
+    pub fn get_totp_status(&self) -> Result<super::totp_auth::TotpStatusDto, String> {
+        let config = self.storage.get_totp_config().map_err(|e| e.to_string())?;
+        match config {
+            Some(c) => Ok(super::totp_auth::TotpStatusDto {
+                enabled: c.enabled,
+                created_at: Some(c.created_at),
+                last_verified_at: c.last_verified_at,
+                backup_codes_count: c.backup_codes.len(),
+            }),
+            None => Ok(super::totp_auth::TotpStatusDto {
+                enabled: false,
+                created_at: None,
+                last_verified_at: None,
+                backup_codes_count: 0,
+            }),
+        }
+    }
+
+    pub fn setup_totp(&self) -> Result<super::totp_auth::TotpSetupPayload, String> {
+        let secret = super::totp_auth::generate_totp_secret();
+        let otpauth_uri = super::totp_auth::build_otpauth_uri("admin", "HyperDM", &secret);
+        let backup_codes = super::totp_auth::generate_backup_codes(5);
+
+        Ok(super::totp_auth::TotpSetupPayload {
+            secret,
+            otpauth_uri,
+            backup_codes,
+        })
+    }
+
+    pub fn verify_and_enable_totp(
+        &self,
+        secret: String,
+        code: String,
+        backup_codes: Vec<String>,
+    ) -> Result<bool, String> {
+        let now = chrono::Utc::now().timestamp() as u64;
+        let is_valid = super::totp_auth::verify_totp_code(&secret, &code, now, 1);
+        if !is_valid {
+            return Ok(false);
+        }
+
+        let config = super::totp_auth::TotpAuthConfig {
+            enabled: true,
+            secret,
+            backup_codes,
+            created_at: chrono::Utc::now().to_rfc3339(),
+            last_verified_at: Some(chrono::Utc::now().to_rfc3339()),
+        };
+
+        self.storage.save_totp_config(&config).map_err(|e| e.to_string())?;
+        let _ = self.log_security_event(
+            "TOTP_ENABLED".to_string(),
+            "127.0.0.1".to_string(),
+            "Double authentification TOTP activée avec succès".to_string(),
+        );
+
+        Ok(true)
+    }
+
+    pub fn disable_totp(&self, code: String) -> Result<bool, String> {
+        let config_opt = self.storage.get_totp_config().map_err(|e| e.to_string())?;
+        let config = match config_opt {
+            Some(c) if c.enabled => c,
+            _ => return Err("La double authentification n'est pas activée".to_string()),
+        };
+
+        let now = chrono::Utc::now().timestamp() as u64;
+        let is_valid = super::totp_auth::verify_totp_code(&config.secret, &code, now, 1)
+            || config.backup_codes.contains(&code.trim().to_uppercase());
+
+        if !is_valid {
+            return Ok(false);
+        }
+
+        let disabled_config = super::totp_auth::TotpAuthConfig {
+            enabled: false,
+            secret: String::new(),
+            backup_codes: Vec::new(),
+            created_at: chrono::Utc::now().to_rfc3339(),
+            last_verified_at: None,
+        };
+
+        self.storage.save_totp_config(&disabled_config).map_err(|e| e.to_string())?;
+        let _ = self.log_security_event(
+            "TOTP_DISABLED".to_string(),
+            "127.0.0.1".to_string(),
+            "Double authentification TOTP désactivée".to_string(),
+        );
+
+        Ok(true)
+    }
+
+    // --- Observabilité & Métriques ---
+    pub fn get_prometheus_metrics(self: &Arc<Self>) -> String {
+        super::observability::generate_prometheus_metrics(self)
+    }
+
+    pub async fn get_diagnostic_bundle(self: &Arc<Self>) -> super::observability::DiagnosticBundle {
+        super::observability::generate_sanitized_diagnostic_bundle(self).await
+    }
+
+    pub fn get_har_trace(self: &Arc<Self>, download_id: &str) -> Result<String, String> {
+        super::observability::generate_har_trace_for_download(self, download_id)
+    }
+
+    pub async fn get_hosters_health(&self) -> Vec<super::observability::HosterHealthStatus> {
+        super::observability::probe_hosters_health().await
+    }
 }
 
 async fn run_ytdlp_download_task(

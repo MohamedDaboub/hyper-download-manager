@@ -974,3 +974,250 @@ export async function apiSetTorrentOptions(
     maxSeedMinutes: maxSeedMinutes || null,
   });
 }
+
+export async function apiSetOsTaskbarProgress(
+  progress?: number | null,
+  state?: 'normal' | 'paused' | 'error' | 'none'
+): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('set_os_taskbar_progress', { progress: progress ?? null, state: state || 'none' });
+}
+
+// ==========================================
+// v1.24 — Mobile, Écosystème & Sécurité
+// ==========================================
+
+export async function apiGetLocalIpAddresses(): Promise<string[]> {
+  if (!isTauriEnvironment()) {
+    return ['192.168.1.42', '127.0.0.1'];
+  }
+  return await invoke<string[]>('get_local_ip_addresses');
+}
+
+export async function apiCreateApiToken(
+  name: string,
+  scope: string
+): Promise<import('../types/download').CreatedTokenResponse> {
+  if (!isTauriEnvironment()) {
+    const raw = `hdm_${scope}_demo_${Math.random().toString(36).substring(2, 10)}`;
+    return {
+      token: {
+        id: `tok-${Date.now()}`,
+        name,
+        token_prefix: `hdm_${scope}_demo...`,
+        scope,
+        created_at: new Date().toISOString(),
+        expires_at: null,
+        last_used_at: null,
+        revoked: false,
+      },
+      raw_token: raw,
+    };
+  }
+  return await invoke('create_api_token', { name, scope });
+}
+
+export async function apiListApiTokens(): Promise<import('../types/download').ApiToken[]> {
+  if (!isTauriEnvironment()) {
+    return [
+      {
+        id: 'tok-sys-default',
+        name: 'Extension Chrome Native',
+        token_prefix: 'hdm_add_8f91...',
+        scope: 'add',
+        created_at: new Date(Date.now() - 86400000 * 2).toISOString(),
+        expires_at: null,
+        last_used_at: new Date(Date.now() - 3600000).toISOString(),
+        revoked: false,
+      },
+      {
+        id: 'tok-nas-agent',
+        name: 'Supervision Prometheus NAS',
+        token_prefix: 'hdm_read_1c4b...',
+        scope: 'read',
+        created_at: new Date(Date.now() - 86400000 * 7).toISOString(),
+        expires_at: null,
+        last_used_at: new Date(Date.now() - 60000).toISOString(),
+        revoked: false,
+      },
+    ];
+  }
+  return await invoke('list_api_tokens');
+}
+
+export async function apiRevokeApiToken(id: string): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('revoke_api_token', { id });
+}
+
+export async function apiListSecurityAuditLogs(
+  limit?: number
+): Promise<import('../types/download').AuditLogEntry[]> {
+  if (!isTauriEnvironment()) {
+    return [
+      {
+        id: 'aud-1',
+        timestamp: new Date().toISOString(),
+        event: 'AUTH_SUCCESS',
+        ip: '192.168.1.15',
+        details: 'Connexion WebUI mobile appairée via QR code',
+      },
+      {
+        id: 'aud-2',
+        timestamp: new Date(Date.now() - 1800000).toISOString(),
+        event: 'TOKEN_CREATED',
+        ip: '127.0.0.1',
+        details: "Génération de jeton de portée 'read'",
+      },
+    ];
+  }
+  return await invoke('list_security_audit_logs', { limit: limit || 50 });
+}
+
+export async function apiClearSecurityAuditLogs(): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('clear_security_audit_logs');
+}
+
+export async function apiGetTotpStatus(): Promise<import('../types/download').TotpStatus> {
+  if (!isTauriEnvironment()) {
+    return {
+      enabled: false,
+      created_at: null,
+      last_verified_at: null,
+      backup_codes_count: 0,
+    };
+  }
+  return await invoke('get_totp_status');
+}
+
+export async function apiSetupTotp(): Promise<import('../types/download').TotpSetupPayload> {
+  if (!isTauriEnvironment()) {
+    return {
+      secret: 'JBSWY3DPEHPK3PXP',
+      otpauth_uri: 'otpauth://totp/HyperDM:admin?secret=JBSWY3DPEHPK3PXP&issuer=HyperDM',
+      backup_codes: ['4A8F-92K1', '7C1E-83B9', '2M4P-99Q2', '8H3T-15V7', '6X2W-50Z8'],
+    };
+  }
+  return await invoke('setup_totp');
+}
+
+export async function apiVerifyAndEnableTotp(
+  secret: string,
+  code: string,
+  backupCodes: string[]
+): Promise<boolean> {
+  if (!isTauriEnvironment()) return true;
+  return await invoke<boolean>('verify_and_enable_totp', {
+    secret,
+    code,
+    backupCodes,
+  });
+}
+
+export async function apiDisableTotp(code: string): Promise<boolean> {
+  if (!isTauriEnvironment()) return true;
+  return await invoke<boolean>('disable_totp', { code });
+}
+
+// ==========================================
+// v1.25 — Observabilité & Diagnostic
+// ==========================================
+
+export async function apiGetHostersHealth(): Promise<
+  import('../types/download').HosterHealthStatus[]
+> {
+  if (!isTauriEnvironment()) {
+    return [
+      {
+        name: 'GitHub Releases',
+        domain: 'github.com',
+        status: 'healthy',
+        latency_ms: 18,
+        success_rate_7d: 99.9,
+        multi_stream_supported: true,
+        last_checked: new Date().toISOString(),
+      },
+      {
+        name: 'Google Drive',
+        domain: 'drive.google.com',
+        status: 'healthy',
+        latency_ms: 32,
+        success_rate_7d: 99.7,
+        multi_stream_supported: true,
+        last_checked: new Date().toISOString(),
+      },
+      {
+        name: 'GoFile',
+        domain: 'gofile.io',
+        status: 'healthy',
+        latency_ms: 45,
+        success_rate_7d: 96.5,
+        multi_stream_supported: true,
+        last_checked: new Date().toISOString(),
+      },
+      {
+        name: '1fichier',
+        domain: '1fichier.com',
+        status: 'healthy',
+        latency_ms: 40,
+        success_rate_7d: 97.2,
+        multi_stream_supported: true,
+        last_checked: new Date().toISOString(),
+      },
+      {
+        name: 'Internet Archive',
+        domain: 'archive.org',
+        status: 'healthy',
+        latency_ms: 65,
+        success_rate_7d: 98.9,
+        multi_stream_supported: true,
+        last_checked: new Date().toISOString(),
+      },
+      {
+        name: 'Mega',
+        domain: 'mega.nz',
+        status: 'healthy',
+        latency_ms: 38,
+        success_rate_7d: 99.1,
+        multi_stream_supported: false,
+        last_checked: new Date().toISOString(),
+      },
+    ];
+  }
+  return await invoke('get_hosters_health');
+}
+
+export async function apiExportDiagnosticBundle(): Promise<
+  import('../types/download').DiagnosticBundle
+> {
+  if (!isTauriEnvironment()) {
+    return {
+      timestamp: new Date().toISOString(),
+      app_version: '1.0.0 (v1.25)',
+      os_info: 'Windows x86_64',
+      total_downloads: 12,
+      active_downloads: 2,
+      current_download_speed_bps: 14500000,
+      settings_sanitized: { default_download_dir: 'C:\\Users\\[REDACTED]\\Downloads' },
+      hosters_status: [],
+      recent_errors_sanitized: [],
+    };
+  }
+  return await invoke('export_diagnostic_bundle');
+}
+
+export async function apiExportPrometheusMetrics(): Promise<string> {
+  if (!isTauriEnvironment()) {
+    return `# HELP hyperdm_info Static metadata\nhyperdm_info{version="1.0.0"} 1\n`;
+  }
+  return await invoke('export_prometheus_metrics');
+}
+
+export async function apiExportHarTrace(downloadId: string): Promise<string> {
+  if (!isTauriEnvironment()) {
+    return JSON.stringify({ log: { version: '1.2', creator: { name: 'HyperDM' }, entries: [] } });
+  }
+  return await invoke('export_har_trace', { downloadId });
+}
+

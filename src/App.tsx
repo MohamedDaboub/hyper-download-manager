@@ -13,6 +13,11 @@ import { ExplanationPage } from './components/guide/ExplanationPage';
 import { RoadmapPage } from './components/roadmap/RoadmapPage';
 import { AutomationPage } from './components/automation/AutomationPage';
 import { GroupsView } from './components/groups/GroupsView';
+import { CommandPaletteModal } from './components/navigation/CommandPaletteModal';
+import { FloatingSpeedWidget } from './components/widgets/FloatingSpeedWidget';
+import { OnboardingWizardModal } from './components/settings/OnboardingWizardModal';
+import { SecurityModal } from './components/security/SecurityModal';
+import { ObservabilityModal } from './components/diagnostics/ObservabilityModal';
 import { useDownloads } from './hooks/useDownloads';
 import { useClipboardMonitor } from './hooks/useClipboardMonitor';
 import { AppSettings, DownloadItem } from './types/download';
@@ -32,6 +37,11 @@ export const App: React.FC = () => {
   const [inspectItem, setInspectItem] = useState<DownloadItem | null>(null);
   const [updateUrlItem, setUpdateUrlItem] = useState<DownloadItem | null>(null);
   const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [isFloatingWidgetVisible, setIsFloatingWidgetVisible] = useState(false);
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
+  const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
+  const [isObservabilityModalOpen, setIsObservabilityModalOpen] = useState(false);
 
   const [settings, setSettings] = useState<AppSettings>({
     download_dir: '',
@@ -107,9 +117,25 @@ export const App: React.FC = () => {
     },
   });
 
+  // Global shortcut: Ctrl+K / Cmd+K for Command Palette
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, []);
+
   // Calculate live aggregate speed
   const totalSpeed = downloads.reduce(
     (acc, d) => (d.status === 'downloading' ? acc + (d.speed || 0) : acc),
+    0
+  );
+  const totalUploadSpeed = downloads.reduce(
+    (acc, d) => (d.status === 'downloading' || d.status === 'completed' ? acc + (d.upload_speed || 0) : acc),
     0
   );
   const activeCount = downloads.filter((d) => d.status === 'downloading').length;
@@ -179,6 +205,11 @@ export const App: React.FC = () => {
           serverOnline={settings.local_server_enabled}
           onOpenServerDiag={() => setIsServerDiagOpen(true)}
           onPauseAll={pauseAll}
+          onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+          floatingWidgetVisible={isFloatingWidgetVisible}
+          onToggleFloatingWidget={() => setIsFloatingWidgetVisible((prev) => !prev)}
+          onOpenSecurity={() => setIsSecurityModalOpen(true)}
+          onOpenObservability={() => setIsObservabilityModalOpen(true)}
         />
 
         {/* Dynamic Views */}
@@ -300,6 +331,68 @@ export const App: React.FC = () => {
         defaultDir={settings.download_dir}
         defaultStreams={settings.default_streams}
         onAddBatch={handleBatchAdd}
+      />
+
+      {/* Modern Command Palette Modal (Ctrl+K) */}
+      <CommandPaletteModal
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        downloads={downloads}
+        onOpenAddModal={() => setIsAddModalOpen(true)}
+        onOpenBatchModal={() => setIsBatchModalOpen(true)}
+        onOpenSettingsModal={() => setIsSettingsModalOpen(true)}
+        onOpenServerDiag={() => setIsServerDiagOpen(true)}
+        onOpenOnboarding={() => setIsOnboardingOpen(true)}
+        onOpenSecurityModal={() => setIsSecurityModalOpen(true)}
+        onOpenObservabilityModal={() => setIsObservabilityModalOpen(true)}
+        onNavigateView={(view) => setActiveView(view as any)}
+        onNavigateFilter={(filter) => {
+          setActiveView('downloads');
+          setCurrentFilter(filter);
+        }}
+        onResumeAll={resumeAll}
+        onPauseAll={pauseAll}
+        onClearCompleted={clearCompleted}
+        onCancelAll={cancelAll}
+        onToggleClipboard={handleToggleClipboard}
+        onToggleFloatingWidget={() => setIsFloatingWidgetVisible((prev) => !prev)}
+        onOpenFolder={openFolder}
+        clipboardMonitoring={settings.clipboard_watch_enabled}
+        floatingWidgetVisible={isFloatingWidgetVisible}
+      />
+
+      {/* Floating Speed Widget HUD (v1.23) */}
+      <FloatingSpeedWidget
+        visible={isFloatingWidgetVisible}
+        onClose={() => setIsFloatingWidgetVisible(false)}
+        totalDownloadSpeed={totalSpeed}
+        totalUploadSpeed={totalUploadSpeed}
+        activeCount={activeCount}
+        totalCount={downloads.length}
+        onPauseAll={pauseAll}
+        onResumeAll={resumeAll}
+        onOpenAddModal={() => setIsAddModalOpen(true)}
+      />
+
+      {/* Step-by-Step Onboarding Setup Wizard (v1.23) */}
+      <OnboardingWizardModal
+        isOpen={isOnboardingOpen}
+        onClose={() => setIsOnboardingOpen(false)}
+        settings={settings}
+        onSaveSettings={handleSaveSettings}
+      />
+
+      {/* Security, Mobile QR Code & TOTP 2FA Modal (v1.24) */}
+      <SecurityModal
+        isOpen={isSecurityModalOpen}
+        onClose={() => setIsSecurityModalOpen(false)}
+      />
+
+      {/* Observability, Prometheus & HAR Modal (v1.25) */}
+      <ObservabilityModal
+        isOpen={isObservabilityModalOpen}
+        onClose={() => setIsObservabilityModalOpen(false)}
+        downloads={downloads}
       />
     </div>
   </I18nProvider>

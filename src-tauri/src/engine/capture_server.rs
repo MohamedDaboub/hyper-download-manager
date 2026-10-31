@@ -153,6 +153,53 @@ pub fn start_capture_server(
                                 return;
                             }
 
+                            // Prometheus Metrics Exporter (v1.25)
+                            if request.starts_with("GET /metrics ") || request.starts_with("GET /api/metrics ") {
+                                let metrics = engine_c.get_prometheus_metrics();
+                                let res = format!(
+                                    "HTTP/1.1 200 OK\r\n\
+                                     Content-Type: text/plain; version=0.0.4; charset=utf-8\r\n\
+                                     Access-Control-Allow-Origin: *\r\n\
+                                     Content-Length: {}\r\n\
+                                     Connection: close\r\n\r\n{}",
+                                    metrics.len(),
+                                    metrics
+                                );
+                                let _ = stream.write_all(res.as_bytes()).await;
+                                return;
+                            }
+
+                            // PWA Manifest & Service Worker (v1.24)
+                            if request.starts_with("GET /manifest.json ") || request.starts_with("GET /manifest.webmanifest ") {
+                                let manifest = r##"{"name":"Hyper Download Manager","short_name":"HyperDM","start_url":"/","display":"standalone","background_color":"#070B14","theme_color":"#0B0F17"}"##;
+                                let res = format!(
+                                    "HTTP/1.1 200 OK\r\n\
+                                     Content-Type: application/manifest+json\r\n\
+                                     Access-Control-Allow-Origin: *\r\n\
+                                     Content-Length: {}\r\n\
+                                     Connection: close\r\n\r\n{}",
+                                    manifest.len(),
+                                    manifest
+                                );
+                                let _ = stream.write_all(res.as_bytes()).await;
+                                return;
+                            }
+
+                            if request.starts_with("GET /sw.js ") {
+                                let sw = "self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('fetch',e=>{});";
+                                let res = format!(
+                                    "HTTP/1.1 200 OK\r\n\
+                                     Content-Type: application/javascript\r\n\
+                                     Access-Control-Allow-Origin: *\r\n\
+                                     Content-Length: {}\r\n\
+                                     Connection: close\r\n\r\n{}",
+                                    sw.len(),
+                                    sw
+                                );
+                                let _ = stream.write_all(res.as_bytes()).await;
+                                return;
+                            }
+
                             // WebUI Distante (v1.11)
                             if request.starts_with("GET / ") || request.starts_with("GET /webui ") || request.starts_with("GET /index.html ") {
                                 let html = render_webui_html(&token_c);

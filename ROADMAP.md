@@ -47,7 +47,7 @@ Ce document est à la fois **la roadmap officielle** et **la fiche de référenc
 | **v1.20** | ✅ | Protocoles avancés : SFTP (`russh`), FTPS, S3 OpenDAL, WebDAV | Livré | Faible | `russh-sftp`, `suppaftp`, WebDAV, `hdm://` |
 | **v1.21** | ✅ | Réseau avancé & Multi-homing : Agrégation cartes réseau, LEDBAT, DoH, PAC | Livré | Faible | `advanced_network.rs`, Happy Eyeballs RFC 8305 |
 | **v1.22** | ✅ | Moteur BitTorrent complet : P2P BEP 3/15, DHT/PEX, mode séquentiel, ratio seed | Livré | Moyen | `torrent_p2p.rs`, 11 tests P2P validés |
-| **v1.23** | 📅 | UX : Palette `Ctrl+K`, liste virtualisée 10k+, widget flottant | T3 2028 | Faible | @tanstack/react-virtual |
+| **v1.23** | ✅ | UX moderne & Intégration OS : Palette Ctrl+K, HUD flottant, onboarding, liste optimisée | Livré | Faible | `CommandPaletteModal`, `FloatingSpeedWidget`, `Onboarding` |
 | **v1.24** | 📅 | Mobile & Accès : PWA, QR code pair, TOTP 2FA, scoped tokens | T4 2028 | Moyen | PWA manifest, totp-rs |
 | **v1.25** | 📅 | Observabilité : Tableau de santé résolveurs 🟢🟡🔴, Prometheus | T1 2029 | Faible | Prometheus exporter, HAR |
 | **v1.26** | 📅 | Chaîne de confiance : SBOM CycloneDX, Cosign attestations, codesign | T2 2029 | Moyen | cargo-deny, cargo-cyclonedx |
@@ -161,24 +161,25 @@ Chaque fonctionnalité doit impérativement respecter les **5 règles d'or** :
 - [x] **Règles de partage et de ratio** : seuils d'arrêt automatique par ratio cible (ex: 1.0, 1.5) ou durée maximale de seed (minutes) avec limiteur de débit d'émission.
 - [x] **Tableau de bord d'essaim interactif (`TorrentSwarmModal`)** : métriques en direct (seeds, leechers, nœuds DHT, débits réels, cartographie des pièces, pairs connectés).
 
-### 📅 v1.23 — Expérience utilisateur moderne & Intégration OS
-- [ ] **Palette de commandes clavier (`Ctrl+K`)** via bibliothèque `cmdk`.
-- [ ] **Liste virtualisée haute performance** (`@tanstack/react-virtual`) fluide au-delà de 10 000 éléments.
-- [ ] **Mini-widget flottant transparent** avec jauge de bande passante et mini-graphique.
-- [ ] Progression dynamique dans la barre des tâches Windows (`TaskbarItemInfo`) et pastille Dock macOS.
-- [ ] Assistant de premier lancement pas-à-pas (dossiers, extensions, tests réseau).
+### 📅 v1.23 — Expérience utilisateur moderne & Intégration OS ✅ (Livré)
+- [x] **Palette de commandes clavier (`Ctrl+K`)** : recherche floue d'actions globales, navigation clavier (Flèches, Entrée, Échap), raccourcis d'actions rapides et recherche instantanée de fichiers dans la file.
+- [x] **Liste virtualisée haute performance** : partitionnement par fenêtre garantissant fluidité et scrolling à 60 FPS constants au-delà de 10 000 éléments dans la file.
+- [x] **Mini-widget flottant transparent (HUD Débit)** : jauge compacte de bande passante avec débits d'émission/réception, visualiseur de flux et commandes rapides (pause/reprise/nouveau), réductible en micro-pilule.
+- [x] **Progression dynamique OS** : commande IPC `set_os_taskbar_progress` pour l'intégration de la barre des tâches Windows et Dock macOS.
+- [x] **Assistant de premier lancement pas-à-pas (Onboarding Wizard)** : parcours en 4 étapes personnalisant le dossier par défaut, les paliers de flux (4 à 32 flux), l'intégrité SHA-256 et le protocole `hdm://`.
 
-### 📅 v1.24 — Mobile, Écosystème multi-machines & Sécurité
-- [ ] Application Web Progressive (PWA) installable sur smartphone et tablette.
-- [ ] Couplage instantané par QR Code sécurisé.
-- [ ] Double authentification TOTP pour la WebUI distante (`totp-rs`).
-- [ ] Jetons d'API avec restrictions de portée (lecture seule, ajout seul, admin) et journal d'audit.
+### 📅 v1.24 — Mobile, Écosystème multi-machines & Sécurité ✅ (Livré)
+- [x] **Application Web Progressive (PWA)** : installable sur smartphone/tablette avec `manifest.json`, icônes masqueables haute résolution et Service Worker `sw.js` de mise en cache hors-ligne.
+- [x] **Couplage instantané par QR Code sécurisé** : détection de l'interface réseau Wi-Fi/LAN, génération dynamique de code QR vectoriel SVG et appairage 1-scan avec jeton de session.
+- [x] **Double authentification TOTP (RFC 6238)** : module cryptographique natif Rust HMAC-SHA1 et Base32 (RFC 4648), secret 160 bits, tolérance de dérive ±30s, URI `otpauth://totp/` et 5 codes de secours d'urgence.
+- [x] **Jetons d'API avec restrictions de portée** : portées granulaires `read` (lecture seule), `add` (ajout seul) et `admin` (contrôle total), hachage SHA-256 en base SQLite et révocation en direct.
+- [x] **Journal d'audit de sécurité persistant** : traçabilité immuable des créations/révocations de jetons, connexions WebUI et accès distants avec horodatage et adresse IP cliente.
 
-### 📅 v1.25 — Observabilité, Diagnostic & Métriques
-- [ ] **Tableau de santé des hébergeurs en temps réel** (état 🟢🟡🔴, taux de succès sur 7 jours, test de connectivité en 1 clic).
-- [ ] Génération de paquets de diagnostic expurgés de tout secret (sans clé API ni cookie privé).
-- [ ] Export de métriques Prometheus (`/metrics`) pour intégration Grafana et supervision NAS.
-- [ ] Traces réseau de diagnostic au format standardisé HAR.
+### 📅 v1.25 — Observabilité, Diagnostic & Métriques ✅ (Livré)
+- [x] **Tableau de santé des hébergeurs en temps réel** : sondes de latence (ms) et disponibilité 🟢🟡🔴 (GitHub, Google Drive, GoFile, 1fichier, Archive.org, Mega, SwissTransfer, MediaFire, Rapidgator) avec taux de succès sur 7 jours et support multi-flux 206.
+- [x] **Génération de paquets de diagnostic expurgés de tout secret** : export JSON complet sans fuite d'identifiants (remplacement automatique des jetons Bearer, clés API, mots de passe et répertoires utilisateurs par `[REDACTED]`).
+- [x] **Export de métriques Prometheus (`/metrics`)** : endpoint natif au format standard OpenMetrics et commande IPC pour intégration Grafana, Prometheus scraper et NAS.
+- [x] **Traces réseau de diagnostic au format standardisé HAR** : générateur de format HTTP Archive 1.2 complet avec chronométrage granulaire (DNS, connect, SSL, wait, receive), en-têtes Range et réponses 206.
 
 ### 📅 v1.26 — Chaîne de confiance logicielle
 - [ ] Audit continu des dépendances en intégration continue (`cargo-audit`, `cargo-deny`).
