@@ -270,6 +270,13 @@ impl DownloadEngine {
             motw_applied: false,
             detected_checksum: meta.detected_checksum,
             checksum_source: meta.checksum_source,
+            group_name: {
+                let groups = self.storage.get_groups().unwrap_or_default();
+                super::types::detect_group_for_url(&url, &groups)
+            },
+            sequential_mode: false,
+            target_ratio: Some(1.5),
+            max_seed_time_minutes: Some(1440),
         };
 
         self.storage.save_download(&item).map_err(|e| e.to_string())?;
@@ -758,6 +765,92 @@ impl DownloadEngine {
         }
 
         Ok(res)
+    }
+
+    pub fn get_groups(&self) -> Result<Vec<super::types::DownloadGroup>, String> {
+        self.storage.get_groups().map_err(|e| e.to_string())
+    }
+
+    pub fn save_group(&self, group: super::types::DownloadGroup) -> Result<(), String> {
+        self.storage.save_group(&group).map_err(|e| e.to_string())
+    }
+
+    pub fn delete_group(&self, id: &str) -> Result<(), String> {
+        self.storage.delete_group(id).map_err(|e| e.to_string())
+    }
+
+    pub fn set_download_group(&self, download_id: &str, group_name: Option<String>) -> Result<(), String> {
+        self.storage.update_download_group(download_id, group_name.as_deref()).map_err(|e| e.to_string())?;
+        if let Some(ctrl) = self.downloads.read().get(download_id) {
+            ctrl.item.write().group_name = group_name;
+        }
+        Ok(())
+    }
+
+    pub fn set_torrent_options(
+        &self,
+        download_id: &str,
+        sequential_mode: bool,
+        target_ratio: Option<f32>,
+        max_seed_minutes: Option<u64>,
+    ) -> Result<(), String> {
+        if let Some(ctrl) = self.downloads.read().get(download_id) {
+            let mut item = ctrl.item.write();
+            item.sequential_mode = sequential_mode;
+            item.target_ratio = target_ratio;
+            item.max_seed_time_minutes = max_seed_minutes;
+        }
+        Ok(())
+    }
+
+    pub async fn save_links_to_group(
+        &self,
+        urls: Vec<String>,
+        group_name: String,
+        dest_dir: Option<String>,
+    ) -> Result<Vec<String>, String> {
+        let mut added_ids = Vec::new();
+        for url in urls {
+            let trimmed = url.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            // Auto start false: saves link in group without installing/downloading immediately!
+            if let Ok(id) = self.add_download_with_mirrors(
+                trimmed.to_string(),
+                dest_dir.clone(),
+                None,
+                None,
+                false,
+                None,
+            ).await {
+                let _ = self.set_download_group(&id, Some(group_name.clone()));
+                added_ids.push(id);
+            }
+        }
+        Ok(added_ids)
+    }
+
+    pub async fn start_group_downloads(&self, group_name: String) -> Result<usize, String> {
+        let ids: Vec<String> = {
+            let map = self.downloads.read();
+            map.iter()
+                .filter(|(_, ctrl)| {
+                    let item = ctrl.item.read();
+                    item.group_name.as_deref() == Some(&group_name)
+                        && matches!(item.status, DownloadStatus::Paused | DownloadStatus::Idle)
+                })
+                .map(|(id, _)| id.clone())
+                .collect()
+        };
+
+        let mut started = 0;
+        for id in ids {
+            if self.start_download(&id).await.is_ok() {
+                started += 1;
+            }
+        }
+        Ok(started)
     }
 }
 

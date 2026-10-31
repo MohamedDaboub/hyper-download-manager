@@ -12,6 +12,7 @@ import { BatchImportExportModal } from './components/downloads/BatchImportExport
 import { ExplanationPage } from './components/guide/ExplanationPage';
 import { RoadmapPage } from './components/roadmap/RoadmapPage';
 import { AutomationPage } from './components/automation/AutomationPage';
+import { GroupsView } from './components/groups/GroupsView';
 import { useDownloads } from './hooks/useDownloads';
 import { useClipboardMonitor } from './hooks/useClipboardMonitor';
 import { AppSettings, DownloadItem } from './types/download';
@@ -66,6 +67,7 @@ export const App: React.FC = () => {
     retrySingleStream,
     openFolder,
     updateComputedHash,
+    refreshDownloads,
   } = useDownloads();
 
   // Load app settings from SQLite backend
@@ -212,6 +214,16 @@ export const App: React.FC = () => {
             settings={settings}
             onSaveSettings={handleSaveSettings}
             onAddDownload={addDownload}
+          />
+        )}
+
+        {activeView === 'groups' && (
+          <GroupsView
+            downloads={downloads}
+            onStartDownload={resumeDownload}
+            onRemoveDownload={removeDownload}
+            onOpenFolder={openFolder}
+            onRefreshDownloads={refreshDownloads}
           />
         )}
       </div>

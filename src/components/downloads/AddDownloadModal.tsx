@@ -1128,6 +1128,11 @@ export const AddDownloadModal: React.FC<AddDownloadModalProps> = ({
                   <RotateCw className="w-4 h-4 animate-spin" />
                   <span>{t('common.loading')}</span>
                 </>
+              ) : !autoStart ? (
+                <>
+                  <Clock className="w-4 h-4 text-cyan-300" />
+                  <span>Enregistrer dans le groupe (sans télécharger)</span>
+                </>
               ) : (
                 <>
                   <Download className="w-4 h-4" />

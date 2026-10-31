@@ -214,6 +214,60 @@ export interface DownloadItem {
   motw_applied?: boolean;
   detected_checksum?: string | null;
   checksum_source?: string | null;
+  group_name?: string | null;
+  sequential_mode?: boolean;
+  target_ratio?: number | null;
+  max_seed_time_minutes?: number | null;
+}
+
+export type TorrentSessionStatus =
+  | 'Checking'
+  | 'ConnectingTrackers'
+  | 'Downloading'
+  | 'Seeding'
+  | 'Paused'
+  | 'Completed'
+  | 'Error';
+
+export interface TorrentPeerStatus {
+  addr: string;
+  client_name?: string | null;
+  download_rate_bps: number;
+  upload_rate_bps: number;
+  is_choked_by_peer: boolean;
+  is_interested_in_peer: boolean;
+  completion_ratio: number;
+}
+
+export interface TorrentSwarmState {
+  info_hash: string;
+  status: TorrentSessionStatus;
+  total_size: number;
+  downloaded_bytes: number;
+  uploaded_bytes: number;
+  download_speed: number;
+  upload_speed: number;
+  connected_peers: number;
+  seeders: number;
+  leechers: number;
+  dht_nodes: number;
+  current_ratio: number;
+  target_ratio?: number | null;
+  sequential_mode: boolean;
+  pieces_total: number;
+  pieces_completed: number;
+  bitfield_hex: string;
+  peers: TorrentPeerStatus[];
+}
+
+export interface DownloadGroup {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  auto_domains: string[];
+  custom_download_dir?: string | null;
+  created_at: string;
 }
 
 export interface DownloadProgressEvent {

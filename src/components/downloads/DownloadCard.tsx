@@ -31,6 +31,7 @@ import {
 import { AntivirusScanResult, DownloadItem, ExtractionResult } from '../../types/download';
 import { apiExtractArchive, apiScanFileAntivirus } from '../../lib/tauri';
 import { VideoPreviewModal } from './VideoPreviewModal';
+import { TorrentSwarmModal } from './TorrentSwarmModal';
 import {
   formatBytes,
   formatDuration,
@@ -73,6 +74,7 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteFromDisk, setDeleteFromDisk] = useState(true);
   const [showVideoPreview, setShowVideoPreview] = useState(false);
+  const [showTorrentSwarm, setShowTorrentSwarm] = useState(false);
   const isVideoFile = /\.(mp4|m4v|mov|webm|mkv|ts|avi)$/i.test(item.file_name);
   const [extracting, setExtracting] = useState(false);
   const [extractResult, setExtractResult] = useState<ExtractionResult | null>(null);
@@ -171,8 +173,13 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
                 {item.is_p2p ? 'Essaim BitTorrent (P2P)' : getDomainFromUrl(item.url)}
               </span>
               <span>•</span>
-              {item.is_p2p ? (
-                <span className="text-[11px] font-mono text-cyan-400 flex items-center gap-1.5">
+              {item.is_p2p || item.url.startsWith('magnet:') || item.url.endsWith('.torrent') ? (
+                <button
+                  type="button"
+                  onClick={() => setShowTorrentSwarm(true)}
+                  className="text-[11px] font-mono text-cyan-400 flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-500/30 transition-colors cursor-pointer"
+                  title={language === 'fr' ? "Voir l'essaim BitTorrent, pairs connectés et mode séquentiel" : 'View BitTorrent swarm, peers and sequential mode'}
+                >
                   <span className="text-cyan-300 font-semibold">🧲 P2P</span>
                   <span className="text-slate-500">·</span>
                   <span>{item.peers_count || 12} pairs</span>
@@ -184,7 +191,13 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
                       <span className="text-purple-300 font-medium">▲ {formatSpeed(item.upload_speed || 0)}</span>
                     </>
                   )}
-                </span>
+                  {item.sequential_mode && (
+                    <>
+                      <span className="text-slate-500">·</span>
+                      <span className="text-teal-300 font-semibold">⚡ Séquentiel</span>
+                    </>
+                  )}
+                </button>
               ) : (
                 <span className="text-[11px] font-mono text-cyan-400">
                   ● {item.streams} flux actif{item.streams > 1 ? 's' : ''}
@@ -196,6 +209,15 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 flex items-center gap-1">
                     <span>⚡ Résolu par :</span>
                     <span className="font-semibold uppercase">{item.resolved_by}</span>
+                  </span>
+                </>
+              )}
+              {item.group_name && (
+                <>
+                  <span>•</span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 font-semibold flex items-center gap-1">
+                    <span>📁</span>
+                    <span>{item.group_name}</span>
                   </span>
                 </>
               )}
@@ -626,6 +648,11 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
       {/* Video Preview Modal (v1.13) */}
       {showVideoPreview && (
         <VideoPreviewModal item={item} onClose={() => setShowVideoPreview(false)} />
+      )}
+
+      {/* BitTorrent Swarm Modal (v1.22) */}
+      {showTorrentSwarm && (
+        <TorrentSwarmModal item={item} isOpen={showTorrentSwarm} onClose={() => setShowTorrentSwarm(false)} />
       )}
     </div>
   );

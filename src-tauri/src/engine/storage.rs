@@ -125,11 +125,49 @@ impl Storage {
         )?;
 
         // Non-destructive migrations for v1.4 P2P & v1.5 Multi-Mirrors & v1.6 Resolvers
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS download_groups (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL UNIQUE,
+                icon TEXT NOT NULL,
+                color TEXT NOT NULL,
+                auto_domains TEXT NOT NULL,
+                custom_download_dir TEXT,
+                created_at TEXT NOT NULL
+            );"
+        )?;
+
+        let count: i64 = conn.query_row("SELECT COUNT(*) FROM download_groups;", [], |row| row.get(0)).unwrap_or(0);
+        if count == 0 {
+            let now = chrono::Utc::now().to_rfc3339();
+            let _ = conn.execute(
+                "INSERT INTO download_groups (id, name, icon, color, auto_domains, custom_download_dir, created_at)
+                 VALUES ('grp-youtube', 'YouTube', 'youtube', 'rose', '[\"youtube.com\",\"youtu.be\"]', NULL, ?1);",
+                [&now],
+            );
+            let _ = conn.execute(
+                "INSERT INTO download_groups (id, name, icon, color, auto_domains, custom_download_dir, created_at)
+                 VALUES ('grp-media', 'Médias & Streaming', 'film', 'purple', '[\"vimeo.com\",\"dailymotion.com\",\"twitch.tv\",\"tiktok.com\"]', NULL, ?1);",
+                [&now],
+            );
+            let _ = conn.execute(
+                "INSERT INTO download_groups (id, name, icon, color, auto_domains, custom_download_dir, created_at)
+                 VALUES ('grp-dev', 'Logiciels & Code', 'code', 'cyan', '[\"github.com\",\"gitlab.com\",\"sourceforge.net\"]', NULL, ?1);",
+                [&now],
+            );
+            let _ = conn.execute(
+                "INSERT INTO download_groups (id, name, icon, color, auto_domains, custom_download_dir, created_at)
+                 VALUES ('grp-archives', 'Archives & ISOs', 'archive', 'amber', '[\"archive.org\"]', NULL, ?1);",
+                [&now],
+            );
+        }
+
         let _ = conn.execute("ALTER TABLE downloads ADD COLUMN is_p2p INTEGER DEFAULT 0;", []);
         let _ = conn.execute("ALTER TABLE downloads ADD COLUMN info_hash TEXT;", []);
         let _ = conn.execute("ALTER TABLE downloads ADD COLUMN torrent_files_json TEXT;", []);
         let _ = conn.execute("ALTER TABLE downloads ADD COLUMN mirrors_json TEXT;", []);
         let _ = conn.execute("ALTER TABLE downloads ADD COLUMN resolved_by TEXT;", []);
+        let _ = conn.execute("ALTER TABLE downloads ADD COLUMN group_name TEXT;", []);
 
         Ok(())
     }
@@ -158,8 +196,8 @@ impl Storage {
                 id, url, file_name, dest_path, total_size, downloaded_bytes,
                 status, streams, resumable, expected_sha256, computed_sha256,
                 etag, last_modified, created_at, updated_at, error_message,
-                is_p2p, info_hash, torrent_files_json, mirrors_json, resolved_by
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)
+                is_p2p, info_hash, torrent_files_json, mirrors_json, resolved_by, group_name
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)
             ON CONFLICT(id) DO UPDATE SET
                 url = excluded.url,
                 downloaded_bytes = excluded.downloaded_bytes,
@@ -174,7 +212,8 @@ impl Storage {
                 info_hash = excluded.info_hash,
                 torrent_files_json = excluded.torrent_files_json,
                 mirrors_json = excluded.mirrors_json,
-                resolved_by = excluded.resolved_by;",
+                resolved_by = excluded.resolved_by,
+                group_name = excluded.group_name;",
             params![
                 item.id,
                 item.url,
@@ -197,6 +236,7 @@ impl Storage {
                 torrent_files_json,
                 mirrors_json,
                 item.resolved_by,
+                item.group_name,
             ],
         )?;
 
@@ -254,7 +294,7 @@ impl Storage {
             "SELECT id, url, file_name, dest_path, total_size, downloaded_bytes,
                     status, streams, resumable, expected_sha256, computed_sha256,
                     etag, last_modified, created_at, updated_at, error_message,
-                    is_p2p, info_hash, torrent_files_json, mirrors_json, resolved_by
+                    is_p2p, info_hash, torrent_files_json, mirrors_json, resolved_by, group_name
              FROM downloads ORDER BY created_at DESC;"
         )?;
 
@@ -271,6 +311,7 @@ impl Storage {
             let mirrors_json: Option<String> = row.get(19)?;
             let mirrors = mirrors_json.and_then(|s| serde_json::from_str(&s).ok());
             let resolved_by: Option<String> = row.get(20)?;
+            let group_name: Option<String> = row.get(21).ok();
 
             let status = match status_raw.as_str() {
                 "downloading" | "queued" | "analyzing" => {
@@ -346,8 +387,12 @@ impl Storage {
                 archive_extracted: false,
                 signature_info: None,
                 motw_applied: false,
+                group_name,
                 detected_checksum: None,
                 checksum_source: None,
+                sequential_mode: false,
+                target_ratio: Some(1.5),
+                max_seed_time_minutes: Some(1440),
             })
         })?;
 
@@ -544,6 +589,73 @@ impl Storage {
         Ok(())
     }
 
+    pub fn get_groups(&self) -> Result<Vec<super::types::DownloadGroup>, StorageError> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare(
+            "SELECT id, name, icon, color, auto_domains, custom_download_dir, created_at
+             FROM download_groups ORDER BY name ASC;"
+        )?;
+        let rows = stmt.query_map([], |row| {
+            let auto_domains_json: String = row.get(4)?;
+            let auto_domains = serde_json::from_str(&auto_domains_json).unwrap_or_default();
+            Ok(super::types::DownloadGroup {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                icon: row.get(2)?,
+                color: row.get(3)?,
+                auto_domains,
+                custom_download_dir: row.get(5)?,
+                created_at: row.get(6)?,
+            })
+        })?;
+
+        let mut groups = Vec::new();
+        for g in rows {
+            groups.push(g?);
+        }
+        Ok(groups)
+    }
+
+    pub fn save_group(&self, group: &super::types::DownloadGroup) -> Result<(), StorageError> {
+        let conn = self.conn.lock().unwrap();
+        let auto_domains_json = serde_json::to_string(&group.auto_domains).unwrap_or_else(|_| "[]".to_string());
+        conn.execute(
+            "INSERT INTO download_groups (id, name, icon, color, auto_domains, custom_download_dir, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(id) DO UPDATE SET
+                 name = excluded.name,
+                 icon = excluded.icon,
+                 color = excluded.color,
+                 auto_domains = excluded.auto_domains,
+                 custom_download_dir = excluded.custom_download_dir;",
+            params![
+                group.id,
+                group.name,
+                group.icon,
+                group.color,
+                auto_domains_json,
+                group.custom_download_dir,
+                group.created_at,
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete_group(&self, id: &str) -> Result<(), StorageError> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute("DELETE FROM download_groups WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
+    pub fn update_download_group(&self, download_id: &str, group_name: Option<&str>) -> Result<(), StorageError> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "UPDATE downloads SET group_name = ?1 WHERE id = ?2",
+            params![group_name, download_id],
+        )?;
+        Ok(())
+    }
+
     pub fn is_rss_item_seen(&self, feed_id: &str, guid: &str) -> Result<bool, StorageError> {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn.prepare("SELECT COUNT(*) FROM rss_items WHERE feed_id = ?1 AND item_guid = ?2")?;
@@ -630,6 +742,10 @@ mod tests {
             motw_applied: false,
             detected_checksum: None,
             checksum_source: None,
+            group_name: None,
+            sequential_mode: false,
+            target_ratio: Some(1.5),
+            max_seed_time_minutes: Some(1440),
         };
 
         storage.save_download(&item).unwrap();

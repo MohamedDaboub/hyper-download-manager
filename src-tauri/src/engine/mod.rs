@@ -30,6 +30,7 @@ pub mod sftp;
 pub mod storage;
 pub mod system_resilience;
 pub mod torrent;
+pub mod torrent_p2p;
 pub mod types;
 pub mod updater;
 pub mod watched_folder;
@@ -50,6 +51,10 @@ pub use storage::Storage;
 pub use torrent::{
     parse_bencode, parse_magnet_link, parse_torrent_bytes, BencodeValue, MagnetMetadata,
     TorrentFileItem, TorrentMetadata,
+};
+pub use torrent_p2p::{
+    PieceSelectorMode, TorrentBitfield, TorrentPeerStatus, TorrentSeedingPolicy,
+    TorrentSessionStatus, TorrentSwarmState,
 };
 pub use types::{
     AppSettings, DownloadItem, DownloadProgressEvent, DownloadStatus, ResourceMetadata, Segment,

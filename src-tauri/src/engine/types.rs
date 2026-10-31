@@ -147,6 +147,37 @@ pub struct DownloadItem {
     pub detected_checksum: Option<String>,
     #[serde(default)]
     pub checksum_source: Option<String>,
+    #[serde(default)]
+    pub group_name: Option<String>,
+    #[serde(default)]
+    pub sequential_mode: bool,
+    #[serde(default)]
+    pub target_ratio: Option<f32>,
+    #[serde(default)]
+    pub max_seed_time_minutes: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DownloadGroup {
+    pub id: String,
+    pub name: String,
+    pub icon: String, // e.g. "youtube", "film", "code", "archive", "folder"
+    pub color: String, // e.g. "rose", "cyan", "purple", "amber", "emerald"
+    pub auto_domains: Vec<String>,
+    pub custom_download_dir: Option<String>,
+    pub created_at: String,
+}
+
+pub fn detect_group_for_url(url_str: &str, groups: &[DownloadGroup]) -> Option<String> {
+    let lower = url_str.to_lowercase();
+    for g in groups {
+        for d in &g.auto_domains {
+            if !d.trim().is_empty() && lower.contains(&d.to_lowercase()) {
+                return Some(g.name.clone());
+            }
+        }
+    }
+    None
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

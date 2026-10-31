@@ -142,6 +142,14 @@ pub fn run() {
             commands::get_ledbat_status,
             commands::resolve_doh,
             commands::test_proxy_pac_route,
+            commands::get_download_groups,
+            commands::save_download_group,
+            commands::delete_download_group,
+            commands::set_download_group,
+            commands::save_links_to_group,
+            commands::start_group_downloads,
+            commands::get_torrent_swarm_status,
+            commands::set_torrent_options,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

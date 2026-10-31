@@ -12,13 +12,14 @@ import {
   BookOpen,
   Compass,
   Workflow,
+  FolderKanban,
 } from 'lucide-react';
 import { DownloadItem } from '../../types/download';
 import { formatSpeed } from '../../lib/formatters';
 import { useI18n } from '../../lib/i18n';
 
 export type CategoryFilter = 'all' | 'downloading' | 'paused' | 'completed' | 'failed';
-export type ActiveView = 'downloads' | 'guide' | 'roadmap' | 'automation';
+export type ActiveView = 'downloads' | 'guide' | 'roadmap' | 'automation' | 'groups';
 
 interface SidebarProps {
   activeView: ActiveView;
@@ -122,6 +123,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </button>
               );
             })}
+
+            <button
+              onClick={() => onSelectView('groups')}
+              className={`w-full mt-2 flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+                activeView === 'groups'
+                  ? 'bg-slate-800/90 text-white border border-cyan-500/30 shadow-glow-cyan/20'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <FolderKanban className={`w-4 h-4 ${activeView === 'groups' ? 'text-rose-400' : 'text-rose-400'}`} />
+                <span>Groupes & Files</span>
+              </div>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono font-semibold">
+                YouTube
+              </span>
+            </button>
           </nav>
         </div>
 

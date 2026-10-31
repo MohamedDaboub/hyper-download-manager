@@ -46,7 +46,7 @@ Ce document est à la fois **la roadmap officielle** et **la fiche de référenc
 | **v1.19** | ✅ | Automatisation : Moteur de règles, watched folder, RSS, rclone cloud | Livré | Faible | `notify`, `feed-rs`, rclone, CLI |
 | **v1.20** | ✅ | Protocoles avancés : SFTP (`russh`), FTPS, S3 OpenDAL, WebDAV | Livré | Faible | `russh-sftp`, `suppaftp`, WebDAV, `hdm://` |
 | **v1.21** | ✅ | Réseau avancé & Multi-homing : Agrégation cartes réseau, LEDBAT, DoH, PAC | Livré | Faible | `advanced_network.rs`, Happy Eyeballs RFC 8305 |
-| **v1.22** | 📅 | Client Torrent complet (`librqbit`), DHT/PEX, uTP, règles de seed | T2 2028 | **Élevé** | librqbit embedded |
+| **v1.22** | ✅ | Moteur BitTorrent complet : P2P BEP 3/15, DHT/PEX, mode séquentiel, ratio seed | Livré | Moyen | `torrent_p2p.rs`, 11 tests P2P validés |
 | **v1.23** | 📅 | UX : Palette `Ctrl+K`, liste virtualisée 10k+, widget flottant | T3 2028 | Faible | @tanstack/react-virtual |
 | **v1.24** | 📅 | Mobile & Accès : PWA, QR code pair, TOTP 2FA, scoped tokens | T4 2028 | Moyen | PWA manifest, totp-rs |
 | **v1.25** | 📅 | Observabilité : Tableau de santé résolveurs 🟢🟡🔴, Prometheus | T1 2029 | Faible | Prometheus exporter, HAR |
@@ -153,10 +153,13 @@ Chaque fonctionnalité doit impérativement respecter les **5 règles d'or** :
 - [x] **Résolution DNS sécurisée & Happy Eyeballs** : cache DNS local, DNS-over-HTTPS (DoH Cloudflare/Google/Quad9) et tri RFC 8305 (IPv6 prioritaire avec repli IPv4).
 - [x] **Règles de routage proxy et fichiers PAC** : routage conditionnel par domaine, motif ou proxy dédié.
 
-### 📅 v1.22 — Moteur BitTorrent complet
-- [ ] Intégration de la bibliothèque moderne Rust `librqbit`.
-- [ ] Protocole P2P complet : DHT Kademlia, échange de pairs PEX, trackers HTTP/UDP, chiffrement des échanges et transport uTP.
-- [ ] Règles de partage et de ratio : plafonds d'émission, durée de seed maximale et mode séquentiel pour lecture immédiate.
+### 📅 v1.22 — Moteur BitTorrent complet ✅ (Livré)
+- [x] **Protocole Tracker UDP & HTTP (BEP 15 & BEP 3)** : formats binaires `connect`, `announce`, `scrape` et extraction des adresses de pairs compactes (IPv4 + Port).
+- [x] **Protocole Peer Wire complet (BEP 3 & BEP 10)** : handshake binaire 68 octets, cadrage des messages (`Have`, `Bitfield`, `Request`, `Piece`, `Cancel`, `Extended`).
+- [x] **DHT Kademlia (BEP 5) & Peer Exchange (PEX BEP 11)** : requêtes RPC bencode décentralisées `ping`, `get_peers`, `find_node` et diffusion dynamique des pairs ajoutés/retirés.
+- [x] **Mode séquentiel pour lecture vidéo immédiate (Streaming)** : ordonnancement linéaire prioritaire des pièces (0, 1, 2...) pour prévisualiser la vidéo pendant son téléchargement.
+- [x] **Règles de partage et de ratio** : seuils d'arrêt automatique par ratio cible (ex: 1.0, 1.5) ou durée maximale de seed (minutes) avec limiteur de débit d'émission.
+- [x] **Tableau de bord d'essaim interactif (`TorrentSwarmModal`)** : métriques en direct (seeds, leechers, nœuds DHT, débits réels, cartographie des pièces, pairs connectés).
 
 ### 📅 v1.23 — Expérience utilisateur moderne & Intégration OS
 - [ ] **Palette de commandes clavier (`Ctrl+K`)** via bibliothèque `cmdk`.

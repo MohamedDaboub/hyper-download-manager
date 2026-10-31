@@ -875,3 +875,102 @@ export async function apiTestProxyPacRoute(host: string, proxyUrl?: string): Pro
   }
   return await invoke<import('../types/download').ProxyAction>('test_proxy_pac_route', { host, proxyUrl });
 }
+
+export async function apiGetDownloadGroups(): Promise<import('../types/download').DownloadGroup[]> {
+  if (!isTauriEnvironment()) {
+    return [
+      { id: 'grp-youtube', name: 'YouTube', icon: 'youtube', color: 'rose', auto_domains: ['youtube.com', 'youtu.be'], created_at: new Date().toISOString() },
+      { id: 'grp-media', name: 'Médias & Streaming', icon: 'film', color: 'purple', auto_domains: ['vimeo.com', 'dailymotion.com', 'twitch.tv', 'tiktok.com'], created_at: new Date().toISOString() },
+      { id: 'grp-dev', name: 'Logiciels & Code', icon: 'code', color: 'cyan', auto_domains: ['github.com', 'gitlab.com', 'sourceforge.net'], created_at: new Date().toISOString() },
+      { id: 'grp-archives', name: 'Archives & ISOs', icon: 'archive', color: 'amber', auto_domains: ['archive.org'], created_at: new Date().toISOString() },
+    ];
+  }
+  return await invoke<import('../types/download').DownloadGroup[]>('get_download_groups');
+}
+
+export async function apiSaveDownloadGroup(group: import('../types/download').DownloadGroup): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('save_download_group', { group });
+}
+
+export async function apiDeleteDownloadGroup(id: string): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('delete_download_group', { id });
+}
+
+export async function apiSetDownloadGroup(downloadId: string, groupName?: string | null): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('set_download_group', { downloadId, groupName: groupName || null });
+}
+
+export async function apiSaveLinksToGroup(urls: string[], groupName: string, destDir?: string): Promise<string[]> {
+  if (!isTauriEnvironment()) return urls.map(() => 'mock-id-' + Math.random().toString(36).substring(7));
+  return await invoke<string[]>('save_links_to_group', { urls, groupName, destDir });
+}
+
+export async function apiStartGroupDownloads(groupName: string): Promise<number> {
+  if (!isTauriEnvironment()) return 0;
+  return await invoke<number>('start_group_downloads', { groupName });
+}
+
+export async function apiGetTorrentSwarmStatus(
+  downloadId: string
+): Promise<import('../types/download').TorrentSwarmState> {
+  if (!isTauriEnvironment()) {
+    return {
+      info_hash: 'da39a3ee5e6b4b0d3255bfef95601890afd80709',
+      status: 'Downloading',
+      total_size: 104857600,
+      downloaded_bytes: 45000000,
+      uploaded_bytes: 12000000,
+      download_speed: 3500000,
+      upload_speed: 850000,
+      connected_peers: 14,
+      seeders: 22,
+      leechers: 5,
+      dht_nodes: 138,
+      current_ratio: 0.26,
+      target_ratio: 1.5,
+      sequential_mode: false,
+      pieces_total: 64,
+      pieces_completed: 28,
+      bitfield_hex: 'fffffff000000000',
+      peers: [
+        {
+          addr: '82.65.14.92:51413',
+          client_name: 'qBittorrent/4.6.3',
+          download_rate_bps: 1200000,
+          upload_rate_bps: 400000,
+          is_choked_by_peer: false,
+          is_interested_in_peer: true,
+          completion_ratio: 1.0,
+        },
+        {
+          addr: '194.25.0.18:6881',
+          client_name: 'Transmission/4.0.5',
+          download_rate_bps: 1800000,
+          upload_rate_bps: 350000,
+          is_choked_by_peer: false,
+          is_interested_in_peer: true,
+          completion_ratio: 0.94,
+        },
+      ],
+    };
+  }
+  return await invoke<import('../types/download').TorrentSwarmState>('get_torrent_swarm_status', { downloadId });
+}
+
+export async function apiSetTorrentOptions(
+  downloadId: string,
+  sequentialMode: boolean,
+  targetRatio?: number | null,
+  maxSeedMinutes?: number | null
+): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  await invoke('set_torrent_options', {
+    downloadId,
+    sequentialMode,
+    targetRatio: targetRatio || null,
+    maxSeedMinutes: maxSeedMinutes || null,
+  });
+}
