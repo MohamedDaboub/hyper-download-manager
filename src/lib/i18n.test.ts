@@ -61,4 +61,10 @@ describe('i18n internationalization module', () => {
       expect(enSub).toEqual(frSub);
     }
   });
+
+  it('supports Spanish (es) translations and fallback', () => {
+    expect(translate('es', 'nav.all')).toBe('Todas');
+    expect(translate('es', 'groups.wait')).toBe('En espera');
+    expect(translate('es', 'topbar.newDownload')).toBe('Nueva Descarga');
+  });
 });

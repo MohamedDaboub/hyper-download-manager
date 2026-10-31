@@ -46,6 +46,7 @@ export const en: Translations = {
     operational: 'Operational',
     degraded: 'Degraded',
     down: 'Down',
+    language: 'Language',
   },
   nav: {
     brandTitle: 'HYPER DM',

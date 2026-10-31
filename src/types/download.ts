@@ -332,7 +332,7 @@ export interface AppSettings {
   webhook_on_error?: boolean;
   antivirus_scan_enabled?: boolean;
   auto_extract_archives?: boolean;
-  language?: 'fr' | 'en';
+  language?: 'fr' | 'en' | 'es';
   keep_awake_during_download?: boolean;
   vpn_killswitch_enabled?: boolean;
   vpn_interface_name?: string;

@@ -345,13 +345,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span>{t('settings.languageLabel')}</span>
                 </label>
                 <span className="text-[10px] text-slate-400 font-mono">
-                  {form.language === 'en' ? 'English (UK/US)' : 'Français (FR)'}
+                  {form.language === 'en' ? 'English (UK/US)' : form.language === 'es' ? 'Español (ES)' : 'Français (FR)'}
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
                 {t('settings.languageDesc')}
               </p>
-              <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <div className="grid grid-cols-3 gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -386,6 +386,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div className="text-left">
                     <div className="font-medium">English</div>
                     <div className="text-[9px] text-slate-400 font-normal">English interface</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForm({ ...form, language: 'es' });
+                    setLanguage('es');
+                  }}
+                  className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                    form.language === 'es'
+                      ? 'bg-cyan-950/40 border-cyan-500 text-white shadow-glow-cyan/20'
+                      : 'bg-slate-950/50 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                  }`}
+                >
+                  <span className="text-base">🇪🇸</span>
+                  <div className="text-left">
+                    <div className="font-medium">Español</div>
+                    <div className="text-[9px] text-slate-400 font-normal">Interfaz en español</div>
                   </div>
                 </button>
               </div>

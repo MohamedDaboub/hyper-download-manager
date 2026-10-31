@@ -1,4 +1,4 @@
-export type Language = 'fr' | 'en';
+export type Language = 'fr' | 'en' | 'es';
 
 export interface Translations {
   common: Record<string, string>;

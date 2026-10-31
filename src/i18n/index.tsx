@@ -2,14 +2,17 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Language, Translations } from './types';
 import { fr } from './fr';
 import { en } from './en';
+import { es } from './es';
 
 export * from './types';
 export { fr } from './fr';
 export { en } from './en';
+export { es } from './es';
 
 export const translations: Record<Language, Translations> = {
   fr,
   en,
+  es,
 };
 
 export function getNestedTranslation(obj: any, path: string): string | undefined {
@@ -31,6 +34,9 @@ export function translate(
   params?: Record<string, string | number>
 ): string {
   let template = getNestedTranslation(translations[lang], key);
+  if (!template && lang !== 'en') {
+    template = getNestedTranslation(translations.en, key);
+  }
   if (!template && lang !== 'fr') {
     template = getNestedTranslation(translations.fr, key);
   }
@@ -69,7 +75,7 @@ export const I18nProvider: React.FC<{
   const [language, setLanguageState] = useState<Language>(() => {
     if (initialLanguage) return initialLanguage;
     const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('hyper_dm_lang') : null;
-    return stored === 'en' || stored === 'fr' ? stored : 'fr';
+    return stored === 'en' || stored === 'fr' || stored === 'es' ? stored : 'fr';
   });
 
   useEffect(() => {

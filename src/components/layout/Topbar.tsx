@@ -8,7 +8,6 @@ import {
   Moon,
   Gauge,
   Square,
-  Languages,
   Radio,
   Shield,
   BarChart3,
@@ -64,7 +63,7 @@ export const Topbar: React.FC<TopbarProps> = ({
   onOpenObservability,
   onOpenSupplyChain,
 }) => {
-  const { t, language, setLanguage } = useI18n();
+  const { t } = useI18n();
   const [speedDisplayMode, setSpeedDisplayMode] = useState<'both' | 'sec' | 'min'>('both');
 
   const toggleSpeedMode = () => {
@@ -291,16 +290,6 @@ export const Topbar: React.FC<TopbarProps> = ({
               <span className="hidden sm:inline">{t('topbar.clipboardOff')}</span>
             </>
           )}
-        </button>
-
-        {/* Language quick switcher */}
-        <button
-          onClick={() => setLanguage(language === 'fr' ? 'en' : 'fr')}
-          title={t('topbar.switchLang')}
-          className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 hover:text-white transition-all cursor-pointer shadow-sm active:scale-95 shrink-0"
-        >
-          <Languages className="w-3.5 h-3.5 text-cyan-400" />
-          <span className="font-bold text-[11px]">{language === 'fr' ? 'FR' : 'EN'}</span>
         </button>
 
         {/* Primary Add Download CTA */}
