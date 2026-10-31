@@ -83,65 +83,77 @@ export function useDownloads() {
     };
   }, [refreshDownloads]);
 
-  const addDownload = async (
-    url: string,
-    destDir?: string,
-    streams?: number,
-    expectedSha256?: string,
-    autoStart?: boolean,
-    mirrors?: string[]
-  ) => {
-    await apiAddDownload(url, destDir, streams, expectedSha256, autoStart ?? true, mirrors);
-    await refreshDownloads();
-  };
+  const addDownload = useCallback(
+    async (
+      url: string,
+      destDir?: string,
+      streams?: number,
+      expectedSha256?: string,
+      autoStart?: boolean,
+      mirrors?: string[]
+    ) => {
+      await apiAddDownload(url, destDir, streams, expectedSha256, autoStart ?? true, mirrors);
+      await refreshDownloads();
+    },
+    [refreshDownloads]
+  );
 
-  const pauseDownload = async (id: string) => {
+  const pauseDownload = useCallback(async (id: string) => {
     await apiPauseDownload(id);
     setDownloads((prev) =>
       prev.map((d) => (d.id === id ? { ...d, status: 'paused', speed: 0, eta_seconds: null } : d))
     );
-  };
+  }, []);
 
-  const resumeDownload = async (id: string) => {
+  const resumeDownload = useCallback(async (id: string) => {
     await apiResumeDownload(id);
     setDownloads((prev) =>
       prev.map((d) => (d.id === id ? { ...d, status: 'downloading', error_message: null } : d))
     );
-  };
+  }, []);
 
-  const updateDownloadUrl = async (id: string, newUrl: string) => {
-    await apiUpdateDownloadUrl(id, newUrl);
-    await refreshDownloads();
-  };
+  const updateDownloadUrl = useCallback(
+    async (id: string, newUrl: string) => {
+      await apiUpdateDownloadUrl(id, newUrl);
+      await refreshDownloads();
+    },
+    [refreshDownloads]
+  );
 
-  const retrySingleStream = async (id: string) => {
-    await apiRetrySingleStream(id);
-    await refreshDownloads();
-  };
+  const retrySingleStream = useCallback(
+    async (id: string) => {
+      await apiRetrySingleStream(id);
+      await refreshDownloads();
+    },
+    [refreshDownloads]
+  );
 
-  const cancelDownload = async (id: string) => {
+  const cancelDownload = useCallback(async (id: string) => {
     await apiCancelDownload(id);
     setDownloads((prev) =>
       prev.map((d) => (d.id === id ? { ...d, status: 'cancelled', speed: 0, eta_seconds: null } : d))
     );
-  };
+  }, []);
 
-  const removeDownload = async (id: string, deleteFile: boolean = false) => {
-    // Instantaneous UI removal (optimistic)
-    const previous = downloads;
-    setDownloads((prev) => prev.filter((d) => d.id !== id));
-    try {
-      await apiRemoveDownload(id, deleteFile);
-    } catch (err: any) {
-      console.error('Erreur lors de la suppression du téléchargement:', err);
-      // Revert if error
-      setDownloads(previous);
-      alert(`Erreur de suppression: ${typeof err === 'string' ? err : err.message || err}`);
-      await refreshDownloads();
-    }
-  };
+  const removeDownload = useCallback(
+    async (id: string, deleteFile: boolean = false) => {
+      // Instantaneous UI removal (optimistic)
+      const previous = downloadsRef.current;
+      setDownloads((prev) => prev.filter((d) => d.id !== id));
+      try {
+        await apiRemoveDownload(id, deleteFile);
+      } catch (err: any) {
+        console.error('Erreur lors de la suppression du téléchargement:', err);
+        // Revert if error
+        setDownloads(previous);
+        alert(`Erreur de suppression: ${typeof err === 'string' ? err : err.message || err}`);
+        await refreshDownloads();
+      }
+    },
+    [refreshDownloads]
+  );
 
-  const pauseAll = async () => {
+  const pauseAll = useCallback(async () => {
     await apiPauseAllDownloads();
     setDownloads((prev) =>
       prev.map((d) =>
@@ -151,9 +163,9 @@ export function useDownloads() {
       )
     );
     await refreshDownloads();
-  };
+  }, [refreshDownloads]);
 
-  const cancelAll = async () => {
+  const cancelAll = useCallback(async () => {
     await apiCancelAllDownloads();
     setDownloads((prev) =>
       prev.map((d) =>
@@ -163,27 +175,27 @@ export function useDownloads() {
       )
     );
     await refreshDownloads();
-  };
+  }, [refreshDownloads]);
 
-  const resumeAll = async () => {
+  const resumeAll = useCallback(async () => {
     await apiResumeAllDownloads();
     await refreshDownloads();
-  };
+  }, [refreshDownloads]);
 
-  const clearCompleted = async () => {
+  const clearCompleted = useCallback(async () => {
     await apiClearCompletedDownloads();
     await refreshDownloads();
-  };
+  }, [refreshDownloads]);
 
-  const openFolder = async (path: string) => {
+  const openFolder = useCallback(async (path: string) => {
     try {
       await apiOpenFolder(path);
     } catch (err) {
       console.error('Erreur ouverture dossier :', err);
     }
-  };
+  }, []);
 
-  const updateComputedHash = (id: string, hash: string) => {
+  const updateComputedHash = useCallback((id: string, hash: string) => {
     setDownloads((prev) =>
       prev.map((d) => {
         if (d.id === id) {
@@ -203,7 +215,7 @@ export function useDownloads() {
         return d;
       })
     );
-  };
+  }, []);
 
   return {
     downloads,

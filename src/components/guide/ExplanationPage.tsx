@@ -259,7 +259,8 @@ export const ExplanationPage: React.FC = () => {
                 }`}
               >
                 {tab.icon}
-                <span>{tab.label}</span>
+                <span className="font-mono text-[10px] text-slate-500">{tab.num}.</span>
+                <span>{tab.label.replace(/^\d+\.\s*/, '')}</span>
               </button>
             ))}
         </div>

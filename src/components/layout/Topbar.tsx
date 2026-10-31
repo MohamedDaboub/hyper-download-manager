@@ -40,7 +40,7 @@ interface TopbarProps {
   onOpenSupplyChain?: () => void;
 }
 
-export const Topbar: React.FC<TopbarProps> = ({
+const TopbarComponent: React.FC<TopbarProps> = ({
   searchQuery,
   onSearchChange,
   onOpenAddModal,
@@ -304,3 +304,5 @@ export const Topbar: React.FC<TopbarProps> = ({
     </header>
   );
 };
+
+export const Topbar = React.memo(TopbarComponent);

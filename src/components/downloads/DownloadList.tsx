@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { DownloadItem } from '../../types/download';
 import { DownloadCard } from './DownloadCard';
 import { CategoryFilter } from '../layout/Sidebar';
@@ -27,7 +27,7 @@ interface DownloadListProps {
   onOpenBatchModal?: () => void;
 }
 
-export const DownloadList: React.FC<DownloadListProps> = ({
+const DownloadListComponent: React.FC<DownloadListProps> = ({
   downloads,
   currentFilter,
   searchQuery,
@@ -49,42 +49,59 @@ export const DownloadList: React.FC<DownloadListProps> = ({
 }) => {
   const { t } = useI18n();
 
-  // Filter by category
-  const categoryFiltered = downloads.filter((d) => {
-    switch (currentFilter) {
-      case 'downloading':
-        return d.status === 'downloading' || d.status === 'queued' || d.status === 'verifying_sha256';
-      case 'paused':
-        return d.status === 'paused' || d.status === 'idle';
-      case 'completed':
-        return d.status === 'completed';
-      case 'failed':
-        return typeof d.status === 'object' && 'failed' in d.status;
-      case 'all':
-      default:
-        return true;
-    }
-  });
+  // Filter by category with useMemo
+  const categoryFiltered = useMemo(() => {
+    return downloads.filter((d) => {
+      switch (currentFilter) {
+        case 'downloading':
+          return d.status === 'downloading' || d.status === 'queued' || d.status === 'verifying_sha256';
+        case 'paused':
+          return d.status === 'paused' || d.status === 'idle';
+        case 'completed':
+          return d.status === 'completed';
+        case 'failed':
+          return typeof d.status === 'object' && 'failed' in d.status;
+        case 'all':
+        default:
+          return true;
+      }
+    });
+  }, [downloads, currentFilter]);
 
-  // Filter by search query
+  // Filter by search query with useMemo
   const query = searchQuery.trim().toLowerCase();
-  const searchFiltered = query
-    ? categoryFiltered.filter(
-        (d) =>
-          d.file_name.toLowerCase().includes(query) ||
-          d.url.toLowerCase().includes(query)
-      )
-    : categoryFiltered;
+  const searchFiltered = useMemo(() => {
+    if (!query) return categoryFiltered;
+    return categoryFiltered.filter(
+      (d) =>
+        d.file_name.toLowerCase().includes(query) ||
+        d.url.toLowerCase().includes(query)
+    );
+  }, [categoryFiltered, query]);
 
-  const downloadingCount = downloads.filter((d) => d.status === 'downloading').length;
-  const pausedCount = downloads.filter((d) => d.status === 'paused' || d.status === 'idle').length;
-  const completedCount = downloads.filter((d) => d.status === 'completed').length;
-  const totalDownloadedBytes = downloads.reduce((acc, d) => acc + d.downloaded_bytes, 0);
+  const { downloadingCount, pausedCount, completedCount, totalDownloadedBytes } = useMemo(() => {
+    let dl = 0;
+    let pz = 0;
+    let cp = 0;
+    let bytes = 0;
+    for (const d of downloads) {
+      if (d.status === 'downloading') dl++;
+      else if (d.status === 'paused' || d.status === 'idle') pz++;
+      else if (d.status === 'completed') cp++;
+      bytes += d.downloaded_bytes;
+    }
+    return {
+      downloadingCount: dl,
+      pausedCount: pz,
+      completedCount: cp,
+      totalDownloadedBytes: bytes,
+    };
+  }, [downloads]);
 
   // Virtualized window buffer for high-performance with 10,000+ items (v1.23)
-  const [visibleCount, setVisibleCount] = React.useState(50);
+  const [visibleCount, setVisibleCount] = useState(50);
 
-  React.useEffect(() => {
+  useEffect(() => {
     setVisibleCount(50);
   }, [currentFilter, searchQuery]);
 
@@ -245,3 +262,5 @@ export const DownloadList: React.FC<DownloadListProps> = ({
     </div>
   );
 };
+
+export const DownloadList = React.memo(DownloadListComponent);

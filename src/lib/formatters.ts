@@ -70,6 +70,32 @@ export function formatPercentage(downloaded: number, total: number | null | unde
 }
 
 export function getStatusText(status: DownloadStatus, lang: Language = 'fr'): string {
+  if (lang === 'ar') {
+    if (typeof status === 'string') {
+      switch (status) {
+        case 'idle':
+          return 'خامل';
+        case 'analyzing':
+          return 'جار التحليل';
+        case 'queued':
+          return 'في قائمة الانتظار';
+        case 'downloading':
+          return 'جار التحميل';
+        case 'paused':
+          return 'متوقف مؤقتاً';
+        case 'completed':
+          return 'مكتمل';
+        case 'verifying_sha256':
+          return 'التحقق من SHA-256';
+        case 'cancelled':
+          return 'ملغى';
+      }
+    } else if ('failed' in status) {
+      return `فشل: ${status.failed.reason}`;
+    }
+    return 'غير معروف';
+  }
+
   if (lang === 'es') {
     if (typeof status === 'string') {
       switch (status) {

@@ -44,7 +44,7 @@ import {
 import { SegmentGrid } from './SegmentGrid';
 import { useI18n } from '../../lib/i18n';
 
-interface DownloadCardProps {
+export interface DownloadCardProps {
   item: DownloadItem;
   onPause: (id: string) => void;
   onResume: (id: string) => void;
@@ -57,7 +57,7 @@ interface DownloadCardProps {
   onOpenUpdateUrlModal?: (item: DownloadItem) => void;
 }
 
-export const DownloadCard: React.FC<DownloadCardProps> = ({
+const DownloadCardComponent: React.FC<DownloadCardProps> = ({
   item,
   onPause,
   onResume,
@@ -657,3 +657,5 @@ export const DownloadCard: React.FC<DownloadCardProps> = ({
     </div>
   );
 };
+
+export const DownloadCard = React.memo(DownloadCardComponent);

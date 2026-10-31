@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Download,
   ArrowDownCircle,
@@ -34,7 +34,7 @@ interface SidebarProps {
   clipboardEnabled: boolean;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({
+const SidebarComponent: React.FC<SidebarProps> = ({
   activeView,
   onSelectView,
   currentFilter,
@@ -45,15 +45,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
   clipboardEnabled,
 }) => {
   const { t } = useI18n();
-  const counts = {
-    all: downloads.length,
-    downloading: downloads.filter((d) => d.status === 'downloading' || d.status === 'queued' || d.status === 'verifying_sha256').length,
-    paused: downloads.filter((d) => d.status === 'paused' || d.status === 'idle').length,
-    completed: downloads.filter((d) => d.status === 'completed').length,
-    failed: downloads.filter((d) => typeof d.status === 'object' && 'failed' in d.status).length,
-  };
 
-  const totalSpeed = downloads.reduce((acc, d) => (d.status === 'downloading' ? acc + (d.speed || 0) : acc), 0);
+  const { counts, totalSpeed } = useMemo(() => {
+    let dl = 0;
+    let pz = 0;
+    let cp = 0;
+    let fl = 0;
+    let speed = 0;
+    for (const d of downloads) {
+      if (d.status === 'downloading' || d.status === 'queued' || d.status === 'verifying_sha256') {
+        dl++;
+        if (d.status === 'downloading') speed += d.speed || 0;
+      } else if (d.status === 'paused' || d.status === 'idle') {
+        pz++;
+      } else if (d.status === 'completed') {
+        cp++;
+      } else if (typeof d.status === 'object' && 'failed' in d.status) {
+        fl++;
+      }
+    }
+    return {
+      counts: {
+        all: downloads.length,
+        downloading: dl,
+        paused: pz,
+        completed: cp,
+        failed: fl,
+      },
+      totalSpeed: speed,
+    };
+  }, [downloads]);
 
   const navItems: { id: CategoryFilter; label: string; icon: React.ReactNode; count: number; colorClass: string }[] = [
     { id: 'all', label: t('nav.all'), icon: <Download className="w-4 h-4" />, count: counts.all, colorClass: 'text-slate-300' },
@@ -262,3 +283,5 @@ export const Sidebar: React.FC<SidebarProps> = ({
     </aside>
   );
 };
+
+export const Sidebar = React.memo(SidebarComponent);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from 'react';
 import { Sidebar, CategoryFilter, ActiveView } from './components/layout/Sidebar';
 import { Topbar } from './components/layout/Topbar';
 import { DownloadList } from './components/downloads/DownloadList';
@@ -8,24 +8,53 @@ import { Sha256Modal } from './components/downloads/Sha256Modal';
 import { ServerDiagnosticModal } from './components/settings/ServerDiagnosticModal';
 import { DownloadDetailModal } from './components/downloads/DownloadDetailModal';
 import { UpdateUrlModal } from './components/downloads/UpdateUrlModal';
-import { BatchImportExportModal } from './components/downloads/BatchImportExportModal';
-import { ExplanationPage } from './components/guide/ExplanationPage';
-import { RoadmapPage } from './components/roadmap/RoadmapPage';
-import { AutomationPage } from './components/automation/AutomationPage';
-import { GroupsView } from './components/groups/GroupsView';
-import { NetworkBenchmarkPage } from './components/benchmark/NetworkBenchmarkPage';
 import { CommandPaletteModal } from './components/navigation/CommandPaletteModal';
 import { FloatingSpeedWidget } from './components/widgets/FloatingSpeedWidget';
-import { OnboardingWizardModal } from './components/settings/OnboardingWizardModal';
-import { SecurityModal } from './components/security/SecurityModal';
-import { ObservabilityModal } from './components/diagnostics/ObservabilityModal';
-import { SupplyChainModal } from './components/trust/SupplyChainModal';
 import { useDownloads } from './hooks/useDownloads';
 import { useClipboardMonitor } from './hooks/useClipboardMonitor';
 import { AppSettings, DownloadItem } from './types/download';
 import { apiGetSettings, apiUpdateSettings, apiTriggerSystemAction } from './lib/tauri';
 import { playDownloadCompleteChime } from './lib/audio';
 import { I18nProvider, Language } from './lib/i18n';
+
+// Code-split heavy views and on-demand modals for ultra-fast startup and lower RAM usage
+const ExplanationPage = lazy(() =>
+  import('./components/guide/ExplanationPage').then((m) => ({ default: m.ExplanationPage }))
+);
+const RoadmapPage = lazy(() =>
+  import('./components/roadmap/RoadmapPage').then((m) => ({ default: m.RoadmapPage }))
+);
+const AutomationPage = lazy(() =>
+  import('./components/automation/AutomationPage').then((m) => ({ default: m.AutomationPage }))
+);
+const GroupsView = lazy(() =>
+  import('./components/groups/GroupsView').then((m) => ({ default: m.GroupsView }))
+);
+const NetworkBenchmarkPage = lazy(() =>
+  import('./components/benchmark/NetworkBenchmarkPage').then((m) => ({ default: m.NetworkBenchmarkPage }))
+);
+const BatchImportExportModal = lazy(() =>
+  import('./components/downloads/BatchImportExportModal').then((m) => ({ default: m.BatchImportExportModal }))
+);
+const OnboardingWizardModal = lazy(() =>
+  import('./components/settings/OnboardingWizardModal').then((m) => ({ default: m.OnboardingWizardModal }))
+);
+const SecurityModal = lazy(() =>
+  import('./components/security/SecurityModal').then((m) => ({ default: m.SecurityModal }))
+);
+const ObservabilityModal = lazy(() =>
+  import('./components/diagnostics/ObservabilityModal').then((m) => ({ default: m.ObservabilityModal }))
+);
+const SupplyChainModal = lazy(() =>
+  import('./components/trust/SupplyChainModal').then((m) => ({ default: m.SupplyChainModal }))
+);
+
+const ViewLoadingFallback = () => (
+  <div className="flex-1 flex flex-col items-center justify-center p-8 select-none">
+    <div className="w-8 h-8 rounded-full border-2 border-cyan-500/30 border-t-cyan-400 animate-spin mb-3 shadow-glow-cyan/20" />
+    <span className="text-xs text-slate-400 font-mono">Chargement du module...</span>
+  </div>
+);
 
 export const App: React.FC = () => {
   const [activeView, setActiveView] = useState<ActiveView>('downloads');
@@ -97,19 +126,22 @@ export const App: React.FC = () => {
   }, []);
 
   // Save settings handler
-  const handleSaveSettings = async (newSettings: AppSettings) => {
+  const handleSaveSettings = useCallback(async (newSettings: AppSettings) => {
     await apiUpdateSettings(newSettings);
     setSettings(newSettings);
-  };
+  }, []);
 
   // Toggle clipboard monitor
-  const handleToggleClipboard = async () => {
-    const updated = {
-      ...settings,
-      clipboard_watch_enabled: !settings.clipboard_watch_enabled,
-    };
-    await handleSaveSettings(updated);
-  };
+  const handleToggleClipboard = useCallback(async () => {
+    setSettings((prev) => {
+      const updated = {
+        ...prev,
+        clipboard_watch_enabled: !prev.clipboard_watch_enabled,
+      };
+      apiUpdateSettings(updated).catch(console.error);
+      return updated;
+    });
+  }, []);
 
   // Clipboard URL detected callback
   useClipboardMonitor({
@@ -132,23 +164,32 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, []);
 
-  // Calculate live aggregate speed
-  const totalSpeed = downloads.reduce(
-    (acc, d) => (d.status === 'downloading' ? acc + (d.speed || 0) : acc),
-    0
-  );
-  const totalUploadSpeed = downloads.reduce(
-    (acc, d) => (d.status === 'downloading' || d.status === 'completed' ? acc + (d.upload_speed || 0) : acc),
-    0
-  );
-  const activeCount = downloads.filter((d) => d.status === 'downloading').length;
+  // Calculate live aggregate speed in a single optimized pass
+  const { totalSpeed, totalUploadSpeed, activeCount } = useMemo(() => {
+    let speed = 0;
+    let upSpeed = 0;
+    let active = 0;
+    for (const d of downloads) {
+      if (d.status === 'downloading') {
+        speed += d.speed || 0;
+        active++;
+      }
+      if (d.status === 'downloading' || d.status === 'completed') {
+        upSpeed += d.upload_speed || 0;
+      }
+    }
+    return { totalSpeed: speed, totalUploadSpeed: upSpeed, activeCount: active };
+  }, [downloads]);
 
   // Batch add handler
-  const handleBatchAdd = async (urls: string[], batchStreams: number, autoStart: boolean) => {
-    for (const url of urls) {
-      await addDownload(url, settings.download_dir, batchStreams, undefined, autoStart);
-    }
-  };
+  const handleBatchAdd = useCallback(
+    async (urls: string[], batchStreams: number, autoStart: boolean) => {
+      for (const url of urls) {
+        await addDownload(url, settings.download_dir, batchStreams, undefined, autoStart);
+      }
+    },
+    [addDownload, settings.download_dir]
+  );
 
   // Play chime and trigger post-download action on completion
   const prevCompletedCountRef = React.useRef(0);
@@ -216,58 +257,60 @@ export const App: React.FC = () => {
           onOpenSupplyChain={() => setIsSupplyChainModalOpen(true)}
         />
 
-        {/* Dynamic Views */}
-        {activeView === 'downloads' && (
-          <DownloadList
-            downloads={downloads}
-            currentFilter={currentFilter}
-            searchQuery={searchQuery}
-            onPause={pauseDownload}
-            onResume={resumeDownload}
-            onCancel={cancelDownload}
-            onRemove={removeDownload}
-            onOpenFolder={openFolder}
-            onOpenSha256Modal={(item) => setSha256Item(item)}
-            onOpenAddModal={() => setIsAddModalOpen(true)}
-            onInspect={(item) => setInspectItem(item)}
-            onRetrySingleStream={retrySingleStream}
-            onOpenUpdateUrlModal={(item) => setUpdateUrlItem(item)}
-            onPauseAll={pauseAll}
-            onCancelAll={cancelAll}
-            onResumeAll={resumeAll}
-            onClearCompleted={clearCompleted}
-            onOpenBatchModal={() => setIsBatchModalOpen(true)}
-          />
-        )}
+        {/* Dynamic Views with Suspense code-splitting */}
+        <Suspense fallback={<ViewLoadingFallback />}>
+          {activeView === 'downloads' && (
+            <DownloadList
+              downloads={downloads}
+              currentFilter={currentFilter}
+              searchQuery={searchQuery}
+              onPause={pauseDownload}
+              onResume={resumeDownload}
+              onCancel={cancelDownload}
+              onRemove={removeDownload}
+              onOpenFolder={openFolder}
+              onOpenSha256Modal={(item) => setSha256Item(item)}
+              onOpenAddModal={() => setIsAddModalOpen(true)}
+              onInspect={(item) => setInspectItem(item)}
+              onRetrySingleStream={retrySingleStream}
+              onOpenUpdateUrlModal={(item) => setUpdateUrlItem(item)}
+              onPauseAll={pauseAll}
+              onCancelAll={cancelAll}
+              onResumeAll={resumeAll}
+              onClearCompleted={clearCompleted}
+              onOpenBatchModal={() => setIsBatchModalOpen(true)}
+            />
+          )}
 
-        {activeView === 'guide' && <ExplanationPage />}
+          {activeView === 'guide' && <ExplanationPage />}
 
-        {activeView === 'roadmap' && <RoadmapPage />}
+          {activeView === 'roadmap' && <RoadmapPage />}
 
-        {activeView === 'automation' && (
-          <AutomationPage
-            settings={settings}
-            onSaveSettings={handleSaveSettings}
-            onAddDownload={addDownload}
-          />
-        )}
+          {activeView === 'automation' && (
+            <AutomationPage
+              settings={settings}
+              onSaveSettings={handleSaveSettings}
+              onAddDownload={addDownload}
+            />
+          )}
 
-        {activeView === 'groups' && (
-          <GroupsView
-            downloads={downloads}
-            onStartDownload={resumeDownload}
-            onRemoveDownload={removeDownload}
-            onOpenFolder={openFolder}
-            onRefreshDownloads={refreshDownloads}
-          />
-        )}
+          {activeView === 'groups' && (
+            <GroupsView
+              downloads={downloads}
+              onStartDownload={resumeDownload}
+              onRemoveDownload={removeDownload}
+              onOpenFolder={openFolder}
+              onRefreshDownloads={refreshDownloads}
+            />
+          )}
 
-        {activeView === 'benchmark' && (
-          <NetworkBenchmarkPage
-            settings={settings}
-            onUpdateSettings={handleSaveSettings}
-          />
-        )}
+          {activeView === 'benchmark' && (
+            <NetworkBenchmarkPage
+              settings={settings}
+              onUpdateSettings={handleSaveSettings}
+            />
+          )}
+        </Suspense>
       </div>
 
       {/* Add Download Modal */}

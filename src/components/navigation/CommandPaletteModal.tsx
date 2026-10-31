@@ -369,12 +369,28 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         id: 'toggle-lang',
-        title: language === 'fr' ? 'Passer en English / Español' : language === 'en' ? 'Switch to Español / Français' : 'Cambiar a Français / English',
-        subtitle: t('commandPalette.currentLang', { lang: language === 'fr' ? 'Français 🇫🇷' : language === 'en' ? 'English 🇬🇧' : 'Español 🇪🇸' }),
+        title:
+          language === 'fr'
+            ? 'Passer en English / العربية'
+            : language === 'en'
+            ? 'Switch to العربية / Français'
+            : language === 'ar'
+            ? 'تغيير اللغة إلى Français / English'
+            : 'Cambiar idioma',
+        subtitle: t('commandPalette.currentLang', {
+          lang:
+            language === 'fr'
+              ? 'Français 🇫🇷'
+              : language === 'en'
+              ? 'English 🇬🇧'
+              : language === 'ar'
+              ? 'العربية 🇸🇦'
+              : 'Español 🇪🇸',
+        }),
         category: 'tools',
         icon: <Languages className="w-4 h-4 text-cyan-400" />,
         onSelect: () => {
-          setLanguage(language === 'fr' ? 'en' : language === 'en' ? 'es' : 'fr');
+          setLanguage(language === 'fr' ? 'en' : language === 'en' ? 'ar' : language === 'ar' ? 'es' : 'fr');
           onClose();
         },
       },

@@ -3,16 +3,19 @@ import { Language, Translations, SUPPORTED_LANGUAGES } from './types';
 import { fr } from './fr';
 import { en } from './en';
 import { es } from './es';
+import { ar } from './ar';
 
 export * from './types';
 export { fr } from './fr';
 export { en } from './en';
 export { es } from './es';
+export { ar } from './ar';
 
 export const translations: Record<string, Translations> = {
   fr,
   en,
   es,
+  ar,
 };
 
 export function getNestedTranslation(obj: any, path: string): string | undefined {
@@ -85,6 +88,15 @@ export const I18nProvider: React.FC<{
       setLanguageState(initialLanguage);
     }
   }, [initialLanguage]);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      // Maintain stable, high-tech desktop frame layout (sidebar on left, topbar controls aligned)
+      // while setting the proper document language
+      document.documentElement.lang = language;
+      document.documentElement.dir = 'ltr';
+    }
+  }, [language]);
 
   const setLanguage = (newLang: Language) => {
     setLanguageState(newLang);

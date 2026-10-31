@@ -67,4 +67,17 @@ describe('i18n internationalization module', () => {
     expect(translate('es', 'groups.wait')).toBe('En espera');
     expect(translate('es', 'topbar.newDownload')).toBe('Nueva Descarga');
   });
+
+  it('supports complete Arabic (ar) translations', () => {
+    expect(translate('ar', 'nav.sectionDownloads')).toBe('التنزيلات');
+    expect(translate('ar', 'common.save')).toBe('حفظ الإعدادات');
+    expect(translate('ar', 'topbar.newDownload')).toBe('تنزيل جديد');
+    expect(translate('ar', 'groups.nameYoutube')).toBe('يوتيوب');
+    expect(translate('ar', 'groups.wait')).toBe('في الانتظار');
+    expect(translate('ar', 'benchmark.btnStart')).toBe('بدء اختبار الشبكة');
+    expect(translate('ar', 'guide.header.title')).toBe('بنية المحرك وآليات العمل الداخلية');
+    expect(translate('ar', 'guide.pipeline.title')).toBe('دورة حياة التنزيل الكاملة');
+    expect(translate('ar', 'guide.tabs.pipeline')).toBe('مسار التنزيل المتعدد');
+    expect(translate('ar', 'roadmap.headerTitle')).toBe('خارطة طريق المنتج');
+  });
 });
