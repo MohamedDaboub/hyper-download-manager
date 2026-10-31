@@ -18,6 +18,7 @@ import { FloatingSpeedWidget } from './components/widgets/FloatingSpeedWidget';
 import { OnboardingWizardModal } from './components/settings/OnboardingWizardModal';
 import { SecurityModal } from './components/security/SecurityModal';
 import { ObservabilityModal } from './components/diagnostics/ObservabilityModal';
+import { SupplyChainModal } from './components/trust/SupplyChainModal';
 import { useDownloads } from './hooks/useDownloads';
 import { useClipboardMonitor } from './hooks/useClipboardMonitor';
 import { AppSettings, DownloadItem } from './types/download';
@@ -42,6 +43,7 @@ export const App: React.FC = () => {
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [isObservabilityModalOpen, setIsObservabilityModalOpen] = useState(false);
+  const [isSupplyChainModalOpen, setIsSupplyChainModalOpen] = useState(false);
 
   const [settings, setSettings] = useState<AppSettings>({
     download_dir: '',
@@ -210,6 +212,7 @@ export const App: React.FC = () => {
           onToggleFloatingWidget={() => setIsFloatingWidgetVisible((prev) => !prev)}
           onOpenSecurity={() => setIsSecurityModalOpen(true)}
           onOpenObservability={() => setIsObservabilityModalOpen(true)}
+          onOpenSupplyChain={() => setIsSupplyChainModalOpen(true)}
         />
 
         {/* Dynamic Views */}
@@ -345,6 +348,7 @@ export const App: React.FC = () => {
         onOpenOnboarding={() => setIsOnboardingOpen(true)}
         onOpenSecurityModal={() => setIsSecurityModalOpen(true)}
         onOpenObservabilityModal={() => setIsObservabilityModalOpen(true)}
+        onOpenSupplyChainModal={() => setIsSupplyChainModalOpen(true)}
         onNavigateView={(view) => setActiveView(view as any)}
         onNavigateFilter={(filter) => {
           setActiveView('downloads');
@@ -393,6 +397,12 @@ export const App: React.FC = () => {
         isOpen={isObservabilityModalOpen}
         onClose={() => setIsObservabilityModalOpen(false)}
         downloads={downloads}
+      />
+
+      {/* Software Supply Chain, SBOM & Attestation Modal (v1.26) */}
+      <SupplyChainModal
+        isOpen={isSupplyChainModalOpen}
+        onClose={() => setIsSupplyChainModalOpen(false)}
       />
     </div>
   </I18nProvider>

@@ -22,17 +22,50 @@ import {
   Sparkles,
   Key,
   Share2,
+  Wifi,
+  Server,
+  Play,
+  SlidersHorizontal,
+  Smartphone,
+  BarChart3,
+  Package,
 } from 'lucide-react';
 import { formatBytes } from '../../lib/formatters';
 import { apiAnalyzeUrl } from '../../lib/tauri';
 import { useI18n } from '../../lib/i18n';
+import { AdvancedNetworkTab } from './AdvancedNetworkTab';
+import { ProtocolsTab } from './ProtocolsTab';
+import { StreamingTab } from './StreamingTab';
+import { AutomationRulesTab } from './AutomationRulesTab';
+import { MobileSecurityTab } from './MobileSecurityTab';
+import { ObservabilityTab } from './ObservabilityTab';
+import { SupplyChainTab } from './SupplyChainTab';
 
 export const ExplanationPage: React.FC = () => {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const isFr = language === 'fr';
 
   const [activeTab, setActiveTab] = useState<
-    'pipeline' | 'segmentation' | 'disk' | 'resumption' | 'sha256' | 'security' | 'browser_guide' | 'cloud_guide' | 'p2p_guide' | 'metalink_debrid'
+    | 'pipeline'
+    | 'segmentation'
+    | 'disk'
+    | 'resumption'
+    | 'sha256'
+    | 'security'
+    | 'browser_guide'
+    | 'cloud_guide'
+    | 'p2p_guide'
+    | 'metalink_debrid'
+    | 'advanced_network'
+    | 'protocols'
+    | 'streaming'
+    | 'automation_rules'
+    | 'mobile_security'
+    | 'observability'
+    | 'supply_chain'
   >('pipeline');
+
+  const [tabCategory, setTabCategory] = useState<'all' | 'core' | 'network' | 'media' | 'security'>('all');
 
   const [selectedBrowser, setSelectedBrowser] = useState<'chrome' | 'edge' | 'firefox'>('chrome');
   const [pathCopied, setPathCopied] = useState(false);
@@ -169,33 +202,68 @@ export const ExplanationPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-800/80 pb-3 mb-6 overflow-x-auto">
-        {[
-          { id: 'pipeline', label: t('guide.tabs.pipeline'), icon: <Activity className="w-4 h-4" /> },
-          { id: 'segmentation', label: t('guide.tabs.segmentation'), icon: <Layers className="w-4 h-4" /> },
-          { id: 'disk', label: t('guide.tabs.disk'), icon: <HardDrive className="w-4 h-4" /> },
-          { id: 'resumption', label: t('guide.tabs.resumption'), icon: <Database className="w-4 h-4" /> },
-          { id: 'sha256', label: t('guide.tabs.sha256'), icon: <ShieldCheck className="w-4 h-4" /> },
-          { id: 'security', label: t('guide.tabs.security'), icon: <Radio className="w-4 h-4" /> },
-          { id: 'browser_guide', label: t('guide.tabs.browserGuide'), icon: <Globe className="w-4 h-4 text-cyan-400" /> },
-          { id: 'cloud_guide', label: t('guide.tabs.cloudGuide'), icon: <CloudDownload className="w-4 h-4 text-purple-400" /> },
-          { id: 'p2p_guide', label: t('guide.tabs.p2pGuide'), icon: <Share2 className="w-4 h-4 text-emerald-400" /> },
-          { id: 'metalink_debrid', label: t('guide.tabs.metalinkDebrid'), icon: <Zap className="w-4 h-4 text-amber-400" /> },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id as any)}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
-              activeTab === tab.id
-                ? 'bg-slate-800 text-cyan-300 border border-cyan-500/40 shadow-glow-cyan/20'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
-            }`}
-          >
-            {tab.icon}
-            <span>{tab.label}</span>
-          </button>
-        ))}
+      {/* Category Filter Pills & Navigation Tabs */}
+      <div className="space-y-3 mb-6">
+        {/* Category Pills */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {[
+            { id: 'all', label: isFr ? 'Toutes les catégories (17)' : 'All Categories (17)' },
+            { id: 'core', label: isFr ? '⚡ Cœur & Disque (5)' : '⚡ Core & Disk (5)' },
+            { id: 'network', label: isFr ? '🌐 Réseau & Protocoles (7)' : '🌐 Network & Protocols (7)' },
+            { id: 'media', label: isFr ? '🎬 Média & Règles (2)' : '🎬 Media & Rules (2)' },
+            { id: 'security', label: isFr ? '🛡️ Supervision & Sécurité (3)' : '🛡️ Security & Observability (3)' },
+          ].map((cat) => (
+            <button
+              key={cat.id}
+              onClick={() => setTabCategory(cat.id as any)}
+              className={`px-3 py-1 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                tabCategory === cat.id
+                  ? 'bg-slate-800 text-cyan-300 border border-cyan-500/40 shadow-glow-cyan/20'
+                  : 'bg-slate-900/60 border border-slate-800 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Tab Buttons */}
+        <div className="flex items-center gap-2 border-b border-slate-800/80 pb-3 overflow-x-auto no-scrollbar">
+          {[
+            { id: 'pipeline', num: '01', category: 'core', label: t('guide.tabs.pipeline') || 'Pipeline de Téléchargement', icon: <Activity className="w-4 h-4 text-cyan-400" /> },
+            { id: 'segmentation', num: '02', category: 'core', label: t('guide.tabs.segmentation') || 'Segmentation & Simulateur', icon: <Layers className="w-4 h-4 text-purple-400" /> },
+            { id: 'disk', num: '03', category: 'core', label: t('guide.tabs.disk') || 'Écriture Directe Disque', icon: <HardDrive className="w-4 h-4 text-blue-400" /> },
+            { id: 'resumption', num: '04', category: 'core', label: t('guide.tabs.resumption') || 'Reprise SQLite WAL', icon: <Database className="w-4 h-4 text-emerald-400" /> },
+            { id: 'sha256', num: '05', category: 'core', label: t('guide.tabs.sha256') || 'Intégrité SHA-256', icon: <ShieldCheck className="w-4 h-4 text-amber-400" /> },
+            { id: 'security', num: '06', category: 'network', label: t('guide.tabs.security') || 'Capture Locale & Sécurité', icon: <Radio className="w-4 h-4 text-rose-400" /> },
+            { id: 'browser_guide', num: '07', category: 'network', label: t('guide.tabs.browserGuide') || 'Extensions Navigateur', icon: <Globe className="w-4 h-4 text-cyan-400" /> },
+            { id: 'cloud_guide', num: '08', category: 'network', label: t('guide.tabs.cloudGuide') || 'Hébergeurs & Anti-50 Ko', icon: <CloudDownload className="w-4 h-4 text-purple-400" /> },
+            { id: 'p2p_guide', num: '09', category: 'network', label: t('guide.tabs.p2pGuide') || 'Moteur BitTorrent P2P', icon: <Share2 className="w-4 h-4 text-emerald-400" /> },
+            { id: 'metalink_debrid', num: '10', category: 'network', label: t('guide.tabs.metalinkDebrid') || 'Multi-Miroirs & Débrideurs', icon: <Zap className="w-4 h-4 text-amber-400" /> },
+            { id: 'advanced_network', num: '11', category: 'network', label: t('guide.tabs.advancedNetwork') || 'Réseau Avancé : AIMD & LEDBAT', icon: <Wifi className="w-4 h-4 text-indigo-400" /> },
+            { id: 'protocols', num: '12', category: 'network', label: t('guide.tabs.protocols') || 'SFTP, FTP/FTPS, S3 & WebDAV', icon: <Server className="w-4 h-4 text-teal-400" /> },
+            { id: 'streaming', num: '13', category: 'media', label: t('guide.tabs.streaming') || 'Streaming HLS/DASH (AES-128)', icon: <Play className="w-4 h-4 text-rose-400" /> },
+            { id: 'automation_rules', num: '14', category: 'media', label: t('guide.tabs.automationRules') || 'Règles « Si... Alors... » & RSS', icon: <SlidersHorizontal className="w-4 h-4 text-amber-400" /> },
+            { id: 'mobile_security', num: '15', category: 'security', label: t('guide.tabs.mobileSecurity') || 'Mobile, PWA & 2FA TOTP', icon: <Smartphone className="w-4 h-4 text-pink-400" /> },
+            { id: 'observability', num: '16', category: 'security', label: t('guide.tabs.observability') || 'Observabilité & Prometheus', icon: <BarChart3 className="w-4 h-4 text-blue-400" /> },
+            { id: 'supply_chain', num: '17', category: 'security', label: t('guide.tabs.supplyChain') || 'Chaîne de Confiance & SBOM', icon: <Package className="w-4 h-4 text-emerald-400" /> },
+          ]
+            .filter((tab) => tabCategory === 'all' || tab.category === tabCategory)
+            .map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as any)}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                  activeTab === tab.id
+                    ? 'bg-slate-800 text-cyan-300 border border-cyan-500/40 shadow-glow-cyan/20'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40 border border-transparent'
+                }`}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+              </button>
+            ))}
+        </div>
       </div>
 
       {/* TAB 1: PIPELINE */}
@@ -1322,6 +1390,27 @@ loop {
           </div>
         </div>
       )}
+
+      {/* TAB 11: ADVANCED NETWORK & LEDBAT */}
+      {activeTab === 'advanced_network' && <AdvancedNetworkTab />}
+
+      {/* TAB 12: PROTOCOLS (SFTP, FTP/FTPS, S3, WebDAV) */}
+      {activeTab === 'protocols' && <ProtocolsTab />}
+
+      {/* TAB 13: STREAMING HLS/DASH & AES-128 */}
+      {activeTab === 'streaming' && <StreamingTab />}
+
+      {/* TAB 14: AUTOMATION RULES & RSS */}
+      {activeTab === 'automation_rules' && <AutomationRulesTab />}
+
+      {/* TAB 15: MOBILE PWA & 2FA TOTP */}
+      {activeTab === 'mobile_security' && <MobileSecurityTab />}
+
+      {/* TAB 16: OBSERVABILITY & PROMETHEUS */}
+      {activeTab === 'observability' && <ObservabilityTab />}
+
+      {/* TAB 17: SOFTWARE SUPPLY CHAIN & SBOM */}
+      {activeTab === 'supply_chain' && <SupplyChainTab />}
     </div>
   );
 };

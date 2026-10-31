@@ -20,6 +20,7 @@ import {
   Sparkles,
   Sliders,
   Radio,
+  ShieldCheck,
 } from 'lucide-react';
 import { DownloadItem } from '../../types/download';
 import { useI18n } from '../../lib/i18n';
@@ -47,6 +48,7 @@ interface CommandPaletteModalProps {
   onOpenOnboarding: () => void;
   onOpenSecurityModal?: () => void;
   onOpenObservabilityModal?: () => void;
+  onOpenSupplyChainModal?: () => void;
   onNavigateView: (view: 'downloads' | 'groups' | 'automation' | 'guide' | 'roadmap') => void;
   onNavigateFilter: (filter: 'all' | 'downloading' | 'completed') => void;
   onResumeAll: () => void;
@@ -71,6 +73,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   onOpenOnboarding,
   onOpenSecurityModal,
   onOpenObservabilityModal,
+  onOpenSupplyChainModal,
   onNavigateView,
   onNavigateFilter,
   onResumeAll,
@@ -230,6 +233,18 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         onSelect: () => {
           onClose();
           onOpenObservabilityModal?.();
+        },
+      },
+      {
+        id: 'supply-chain-sbom',
+        title: language === 'fr' ? 'Chaîne de Confiance Logicielle & SBOM' : 'Software Supply Chain & SBOM',
+        subtitle: language === 'fr' ? 'CycloneDX 1.5, Audit CVE cargo-deny, SLSA v1.0 et Authenticode' : 'CycloneDX 1.5, cargo-deny CVE audit, SLSA v1.0 and Authenticode',
+        category: 'tools',
+        badge: 'v1.26',
+        icon: <ShieldCheck className="w-4 h-4 text-emerald-400" />,
+        onSelect: () => {
+          onClose();
+          onOpenSupplyChainModal?.();
         },
       },
 

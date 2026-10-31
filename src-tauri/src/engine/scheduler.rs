@@ -1029,6 +1029,23 @@ impl DownloadEngine {
     pub async fn get_hosters_health(&self) -> Vec<super::observability::HosterHealthStatus> {
         super::observability::probe_hosters_health().await
     }
+
+    // --- Chaîne de Confiance Logicielle (v1.26) ---
+    pub fn get_cyclonedx_sbom(&self) -> super::supply_chain::CycloneDxBom {
+        super::supply_chain::generate_cyclonedx_sbom()
+    }
+
+    pub fn run_dependency_security_audit(&self) -> super::supply_chain::DependencySecurityAuditReport {
+        super::supply_chain::run_security_audit()
+    }
+
+    pub fn get_slsa_provenance(&self, binary_name: Option<String>) -> super::supply_chain::SlsaProvenanceStatement {
+        super::supply_chain::generate_slsa_provenance(binary_name)
+    }
+
+    pub fn get_binary_authenticity(&self) -> super::supply_chain::BinaryAuthenticityReport {
+        super::supply_chain::verify_binary_authenticity()
+    }
 }
 
 async fn run_ytdlp_download_task(

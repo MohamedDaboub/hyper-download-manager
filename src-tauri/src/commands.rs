@@ -1213,3 +1213,37 @@ pub async fn export_har_trace(
 ) -> Result<String, String> {
     state.engine.get_har_trace(&download_id)
 }
+
+// ==========================================
+// v1.26 — Chaîne de Confiance Logicielle
+// ==========================================
+
+#[tauri::command]
+pub async fn get_cyclonedx_sbom(
+    state: State<'_, AppState>,
+) -> Result<crate::engine::supply_chain::CycloneDxBom, String> {
+    Ok(state.engine.get_cyclonedx_sbom())
+}
+
+#[tauri::command]
+pub async fn run_dependency_security_audit(
+    state: State<'_, AppState>,
+) -> Result<crate::engine::supply_chain::DependencySecurityAuditReport, String> {
+    Ok(state.engine.run_dependency_security_audit())
+}
+
+#[tauri::command]
+pub async fn get_slsa_provenance(
+    state: State<'_, AppState>,
+    binary_name: Option<String>,
+) -> Result<crate::engine::supply_chain::SlsaProvenanceStatement, String> {
+    Ok(state.engine.get_slsa_provenance(binary_name))
+}
+
+#[tauri::command]
+pub async fn verify_binary_authenticity(
+    state: State<'_, AppState>,
+) -> Result<crate::engine::supply_chain::BinaryAuthenticityReport, String> {
+    let _ = state;
+    Ok(crate::engine::supply_chain::verify_binary_authenticity())
+}

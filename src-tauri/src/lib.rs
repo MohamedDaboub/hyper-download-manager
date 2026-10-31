@@ -165,6 +165,10 @@ pub fn run() {
             commands::export_diagnostic_bundle,
             commands::export_prometheus_metrics,
             commands::export_har_trace,
+            commands::get_cyclonedx_sbom,
+            commands::run_dependency_security_audit,
+            commands::get_slsa_provenance,
+            commands::verify_binary_authenticity,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

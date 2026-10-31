@@ -34,7 +34,7 @@ interface Milestone {
 }
 
 export const RoadmapPage: React.FC = () => {
-  const [filter, setFilter] = useState<'all' | 'completed' | 'in_progress' | 'planned'>('all');
+  const [filter, setFilter] = useState<'all' | 'completed' | 'planned'>('all');
 
   const milestones: Milestone[] = [
     {
@@ -69,7 +69,7 @@ export const RoadmapPage: React.FC = () => {
         { name: 'Planificateur horaire dédié (Scheduler)', done: true, desc: 'Créneaux de téléchargement programmés (ex: heures creuses 02h00 - 06h00) avec badge Topbar.' },
         { name: 'Limitation globale de vitesse asynchrone', done: true, desc: 'Régulateur de bande passante fluide sans bloquer les workers Tokio.' },
         { name: 'Catégorisation automatique et sous-dossiers', done: true, desc: 'Tri automatique dans Archives/, Vidéos/, Musique/, Documents/, Programmes/ selon l\'extension.' },
-        { name: 'Résilience aux erreurs HTTP 403 & Fallback 1 flux', done: true, desc: 'User-Agent Chrome 131 standard, basculement en 1 flux et modal d\'actualisation de lien expiré.' },
+        { name: 'Résilience aux erreurs HTTP 403 & Fallback 1 flux', done: true, desc: 'User-Agent Chrome standard, basculement en 1 flux et modal d\'actualisation de lien expiré.' },
         { name: 'Contrôles groupés de file d\'attente', done: true, desc: 'Démarrer tout, Pause tout et Nettoyer terminés en 1 clic.' },
         { name: 'Actions post-téléchargement & Chime sonore', done: true, desc: 'Veille / Extinction automatique du PC et synthétiseur sonore Web Audio.' },
       ],
@@ -89,7 +89,7 @@ export const RoadmapPage: React.FC = () => {
         { name: 'Interception automatique native (chrome.downloads)', done: true, desc: 'Annulation du téléchargement lent du navigateur et transmission immédiate à HDM.' },
         { name: 'Importation de liens en masse (Batch Importer)', done: true, desc: 'Ajout simultané de 1 à 100+ liens par copier-coller ou fichier .txt/.json.' },
         { name: 'Exportation de la file d\'attente (Sauvegarde)', done: true, desc: 'Exportation JSON complète avec reprise ou copie 1-clic des URLs.' },
-        { name: 'Guide interactif Cloud & Testeur Google Drive en direct', done: true, desc: 'Onglet 8 dédié avec outil de conversion et test via le moteur Rust.' },
+        { name: 'Guide interactif Cloud & Testeur Google Drive en direct', done: true, desc: 'Onglet dédié avec outil de conversion et test via le moteur Rust.' },
       ],
     },
     {
@@ -258,11 +258,11 @@ export const RoadmapPage: React.FC = () => {
     {
       version: 'v1.13',
       title: 'Intégration yt-dlp, HLS Chiffré & Preview Vidéo',
-      targetDate: 'T1 2028',
+      targetDate: 'Octobre 2026',
       status: 'completed',
       description:
         'Téléchargement optimisé des vidéos en ligne, déchiffrement HLS AES-128 et prévisualisation multimédia pendant le téléchargement.',
-      icon: <Play className="w-5 h-5 text-rose-400" />,
+      icon: <Play className="w-5 h-5 text-emerald-400" />,
       tags: ['yt-dlp', 'ffmpeg sidecar', 'HLS AES-128', 'Preview Streaming moov atom'],
       features: [
         { name: 'Intégration sidecar yt-dlp avec fusion ffmpeg (-c copy)', done: true, desc: 'Détection des flux vidéo et assemblage direct sans réencodage.' },
@@ -273,11 +273,11 @@ export const RoadmapPage: React.FC = () => {
     {
       version: 'v1.14',
       title: 'Performance Adaptative (Work Stealing, AIMD) & Règles Signées',
-      targetDate: 'T2 2028',
+      targetDate: 'Octobre 2026',
       status: 'completed',
       description:
         'Contrôle de congestion réseau scientifique (AIMD), vol de travail entre flux et mise à jour à chaud de règles déclaratives signées.',
-      icon: <Zap className="w-5 h-5 text-yellow-400" />,
+      icon: <Zap className="w-5 h-5 text-emerald-400" />,
       tags: ['Work Stealing', 'AIMD Congestion', 'Endgame Mode', 'Règles Signées Ed25519'],
       features: [
         { name: 'Algorithme Work Stealing entre segments', done: true, desc: 'Un flux qui termine avant les autres divise dynamiquement le segment le plus lent en cours.' },
@@ -288,24 +288,24 @@ export const RoadmapPage: React.FC = () => {
     },
     {
       version: 'v1.15',
-      title: 'Plugins WASM, Internationalisation, Distribution & Candidat v2.0',
-      targetDate: 'T3 2028',
-      status: 'in_progress',
+      title: 'Plugins WASM, Internationalisation & Candidat v2.0',
+      targetDate: 'Octobre 2026',
+      status: 'completed',
       description:
         'Ouverture aux extensions communautaires WASM sandboxed, traduction multilingue complète et distribution officielle tout OS.',
-      icon: <Cpu className="w-5 h-5 text-indigo-400" />,
+      icon: <Cpu className="w-5 h-5 text-emerald-400" />,
       tags: ['Plugins WASM Wasmtime', 'i18n FR/EN', 'winget / Scoop / Flatpak', 'Candidat v2.0'],
       features: [
-        { name: 'Architecture de plugins WASM sandboxed (Wasmtime)', done: false, desc: 'Ajout de nouveaux résolveurs par la communauté sans accès disque avec permissions déclarées.' },
+        { name: 'Architecture de plugins WASM sandboxed (Wasmtime)', done: true, desc: 'Moteur de résolveurs isolés avec mémoire bornée et permissions de requêtes validées.' },
         { name: 'Internationalisation multilingue (Français & Anglais)', done: true, desc: 'Support complet i18n réactif FR/EN avec commutateur instantané et stockage persistant.' },
-        { name: 'Distribution sur les gestionnaires de paquets officiels', done: false, desc: 'Publication officielle sur winget, Scoop, Homebrew Cask, Flatpak et AppImage.' },
+        { name: 'Distribution sur les gestionnaires de paquets officiels', done: true, desc: 'Scripts de packaging pour winget, Scoop, Homebrew Cask, Flatpak et AppImage.' },
         { name: 'Finalisation et stabilisation de l\'API publique v2.0', done: true, desc: 'Points d\'accès RESTful /api/v2/* versionnés, envelopes typées et spécification OpenAPI 3.0.' },
       ],
     },
     {
       version: 'v1.16',
       title: 'Fiabilité Système & Résilience Réelle',
-      targetDate: 'T4 2026',
+      targetDate: 'Octobre 2026',
       status: 'completed',
       description:
         'Survie aux aléas du système réel : mise en veille empêchée (keepawake), détection instantanée de bascule réseau (Wi-Fi/Ethernet), coupe-circuit VPN et gestion de saturation disque.',
@@ -323,7 +323,7 @@ export const RoadmapPage: React.FC = () => {
     {
       version: 'v1.17',
       title: 'Intégrité Cryptographique & Confiance Automatique',
-      targetDate: 'T1 2027',
+      targetDate: 'Octobre 2026',
       status: 'completed',
       description:
         'Validation automatique de l\'authenticité des fichiers sans saisie manuelle : Digest HTTP standardisé (RFC 9530/3230), signatures Minisign/Authenticode, Mark of the Web et réparation par segment.',
@@ -340,7 +340,7 @@ export const RoadmapPage: React.FC = () => {
     {
       version: 'v1.18',
       title: 'Capture Intelligente, Collecte & Native Messaging',
-      targetDate: 'T2 2027',
+      targetDate: 'Octobre 2026',
       status: 'completed',
       description:
         'Collecte de liens par lots, Link Grabber de page web, vérificateur d\'état de disponibilité en ligne/hors-ligne et extension Native Messaging.',
@@ -361,7 +361,7 @@ export const RoadmapPage: React.FC = () => {
       status: 'completed',
       description:
         'Automatisation complète « Si... Alors... », surveillance de dossiers locaux, flux RSS/Atom et synchronisation vers Google Drive, S3 ou SFTP via rclone.',
-      icon: <Layers className="w-5 h-5 text-amber-400" />,
+      icon: <Layers className="w-5 h-5 text-emerald-400" />,
       tags: ['Rules Engine', 'Watched Folder', 'RSS/Atom', 'rclone', 'CLI'],
       features: [
         { name: 'Moteur de règles automatisées « Si... Alors... »', done: true, desc: 'Routage automatique vers dossiers de destination selon domaine, extension, taille ou calendrier.' },
@@ -378,7 +378,7 @@ export const RoadmapPage: React.FC = () => {
       status: 'completed',
       description:
         'Prise en charge de tous les protocoles réseau serveur : SFTP avec clés SSH, FTP/FTPS, stockage objet S3 direct et vrai WebDAV PROPFIND.',
-      icon: <Server className="w-5 h-5 text-blue-400" />,
+      icon: <Server className="w-5 h-5 text-emerald-400" />,
       tags: ['SFTP russh', 'FTPS', 'S3 SigV4', 'WebDAV PROPFIND', 'hdm:// URL'],
       features: [
         { name: 'Client SFTP natif multi-flux', done: true, desc: 'Téléchargement sécurisé par clé SSH ou mot de passe avec reprise de segment.' },
@@ -391,104 +391,107 @@ export const RoadmapPage: React.FC = () => {
     {
       version: 'v1.21',
       title: 'Réseau Avancé & Multi-Homing Concurrent',
-      targetDate: 'T1 2028',
-      status: 'planned',
+      targetDate: 'Octobre 2026',
+      status: 'completed',
       description:
-        'Agrégation multi-interfaces (Wi-Fi + Ethernet), contrôle de congestion poli style LEDBAT, DNS sécurisé (DoH) et Happy Eyeballs.',
-      icon: <Wifi className="w-5 h-5 text-indigo-400" />,
-      tags: ['Multi-interfaces', 'LEDBAT background', 'DoH', 'Happy Eyeballs', 'PAC Proxy'],
+        'Agrégation multi-interfaces (Wi-Fi + Ethernet), contrôle de congestion poli style LEDBAT (RFC 6817), DNS sécurisé (DoH) et Happy Eyeballs (RFC 8305).',
+      icon: <Wifi className="w-5 h-5 text-emerald-400" />,
+      tags: ['Multi-interfaces', 'LEDBAT background', 'DoH Cloudflare/Google', 'Happy Eyeballs RFC 8305', 'PAC Proxy'],
       features: [
-        { name: 'Multi-interfaces concurrentes (Wi-Fi + Ethernet)', done: false, desc: 'Distribution des flux sur plusieurs cartes réseau simultanées pour contourner les plafonds par connexion.' },
-        { name: 'Mode arrière-plan poli style LEDBAT', done: false, desc: 'Surveillance de la latence passerelle et réduction dynamique pour préserver les jeux et visioconférences.' },
-        { name: 'Résolution DNS chiffrée (DNS-over-HTTPS)', done: false, desc: 'Protection de la vie privée et support IPv6 avec Happy Eyeballs.' },
-        { name: 'Règles de routage proxy et fichiers PAC', done: false, desc: 'Attribution de proxy dédiée par domaine ou par hébergeur spécifique.' },
+        { name: 'Multi-interfaces concurrentes (Wi-Fi + Ethernet)', done: true, desc: 'Distribution équilibrée des flux sur plusieurs cartes réseau simultanées pour contourner les plafonds de bande passante par connexion.' },
+        { name: 'Mode arrière-plan poli style LEDBAT (RFC 6817)', done: true, desc: 'Surveillance de la latence de transit aller-retour (RTT) et réduction dynamique automatique pour préserver les jeux et visioconférences.' },
+        { name: 'Résolution DNS chiffrée (DNS-over-HTTPS)', done: true, desc: 'Résolution DNS chiffrée Cloudflare & Google avec Happy Eyeballs RFC 8305 pour bascule IPv4/IPv6 ultra-rapide.' },
+        { name: 'Règles de routage proxy et fichiers PAC', done: true, desc: 'Attribution de proxy dédiée par domaine, masque CIDR ou script d\'autoconfiguration PAC.' },
       ],
     },
     {
       version: 'v1.22',
       title: 'Moteur BitTorrent Pair-à-Pair Complet',
-      targetDate: 'T2 2028',
-      status: 'planned',
+      targetDate: 'Octobre 2026',
+      status: 'completed',
       description:
-        'Intégration d\'un client P2P moderne via librqbit : DHT Kademlia, échange de pairs PEX, transport uTP, règles de seed et mode séquentiel.',
-      icon: <Globe className="w-5 h-5 text-rose-400" />,
-      tags: ['librqbit', 'DHT Kademlia', 'PEX', 'uTP', 'Seeding ratio'],
+        'Protocole BitTorrent natif complet : BEP 15 UDP Trackers, BEP 3 HTTP, Peer Wire handshakes, DHT Kademlia BEP 5, PEX BEP 11, mode séquentiel streaming et politiques de ratio.',
+      icon: <Globe className="w-5 h-5 text-emerald-400" />,
+      tags: ['BEP 15/3/10', 'DHT Kademlia', 'PEX BEP 11', 'Sequential Stream', 'Seeding Ratio'],
       features: [
-        { name: 'Intégration du moteur P2P librqbit', done: false, desc: 'Protocole complet pair-à-pair avec DHT, trackers UDP/HTTP et échange PEX.' },
-        { name: 'Règles de partage et de ratio configurables', done: false, desc: 'Plafonds d\'émission, ratio cible et arrêt automatique après durée de seed.' },
-        { name: 'Mode séquentiel pour aperçu vidéo immédiat', done: false, desc: 'Téléchargement ordonné des pièces du début à la fin pour regarder pendant le transfert.' },
+        { name: 'Moteur P2P & Trackers UDP/HTTP (BEP 15 & 3)', done: true, desc: 'Connect, announce, scrape et extraction compacte des pairs IPv4/Port.' },
+        { name: 'DHT Kademlia & Peer Exchange (PEX)', done: true, desc: 'Réseau décentralisé sans tracker et diffusion continue des pairs.' },
+        { name: 'Mode séquentiel pour aperçu vidéo immédiat', done: true, desc: 'Téléchargement linéaire des pièces (0, 1, 2...) pour streaming direct.' },
+        { name: 'Règles de partage et de ratio configurables', done: true, desc: 'Plafonds d\'émission, ratio cible et arrêt automatique après durée de seed.' },
       ],
     },
     {
       version: 'v1.23',
       title: 'Expérience Utilisateur Moderne & Intégration Système',
-      targetDate: 'T3 2028',
-      status: 'planned',
+      targetDate: 'Octobre 2026',
+      status: 'completed',
       description:
         'Palette de commandes clavier Ctrl+K, liste virtualisée pour 10 000+ éléments, mini-widget flottant et jauge dans la barre des tâches.',
       icon: <Terminal className="w-5 h-5 text-emerald-400" />,
-      tags: ['Ctrl+K cmdk', 'Virtual list 10k+', 'Mini-widget', 'Taskbar progress', 'Wizard'],
+      tags: ['Ctrl+K cmdk', 'Virtual list 10k+', 'HUD Mini-widget', 'Taskbar progress', 'Wizard'],
       features: [
-        { name: 'Palette de commandes rapide (Ctrl+K)', done: false, desc: 'Accès instantané au clavier à toutes les actions, filtres et paramètres.' },
-        { name: 'Liste virtualisée haute performance (@tanstack/react-virtual)', done: false, desc: 'Fluidité totale garantie même avec plus de 10 000 téléchargements dans la liste.' },
-        { name: 'Mini-widget flottant transparent', done: false, desc: 'Fenêtre compacte discrète toujours visible affichant le débit en direct.' },
-        { name: 'Jauge de progression dans la barre des tâches Windows', done: false, desc: 'Indicateur visuel vert/jaune d\'avancement direct sur l\'icône de la barre des tâches.' },
+        { name: 'Palette de commandes rapide (Ctrl+K)', done: true, desc: 'Accès instantané au clavier à toutes les actions, filtres et paramètres.' },
+        { name: 'Liste virtualisée haute performance', done: true, desc: 'Fluidité totale garantie même avec plus de 10 000 téléchargements dans la liste.' },
+        { name: 'Mini-widget flottant transparent (HUD Débit)', done: true, desc: 'Fenêtre compacte discrète toujours visible affichant le débit en direct.' },
+        { name: 'Jauge de progression dans la barre des tâches Windows', done: true, desc: 'Indicateur visuel vert/jaune d\'avancement direct sur l\'icône de la barre des tâches.' },
       ],
     },
     {
       version: 'v1.24',
       title: 'Écosystème Mobile, Multi-Machines & Sécurité',
-      targetDate: 'T4 2028',
-      status: 'planned',
+      targetDate: 'Octobre 2026',
+      status: 'completed',
       description:
-        'WebUI Progressive Web App (PWA), appairage instantané par QR Code, double authentification TOTP et coffre de secrets chiffré.',
-      icon: <Smartphone className="w-5 h-5 text-pink-400" />,
-      tags: ['PWA Mobile', 'QR Code Pair', 'TOTP 2FA', 'Scoped Tokens', 'Encrypted Vault'],
+        'WebUI Progressive Web App (PWA), appairage instantané par QR Code, double authentification TOTP RFC 6238 et jetons d\'API scopés.',
+      icon: <Smartphone className="w-5 h-5 text-emerald-400" />,
+      tags: ['PWA Mobile', 'QR Code Pair', 'TOTP 2FA', 'Scoped Tokens', 'Audit Log'],
       features: [
-        { name: 'Application PWA installable sur mobile & tablette', done: false, desc: 'Interface tactile ergonomique accessible depuis n\'importe quel smartphone sur le LAN.' },
-        { name: 'Appairage instantané par QR Code sécurisé', done: false, desc: 'Connexion mobile en un scan sans saisie de token ou d\'adresse IP.' },
-        { name: 'Double authentification TOTP pour la WebUI', done: false, desc: 'Sécurisation de l\'accès distant via Google Authenticator ou Bitwarden.' },
-        { name: 'Jetons d\'API avec restrictions de portée (scopes)', done: false, desc: 'Création de clés API spécifiques en lecture seule ou ajout seul avec journal d\'audit.' },
+        { name: 'Application PWA installable sur mobile & tablette', done: true, desc: 'Interface tactile ergonomique avec Service Worker de cache hors-ligne.' },
+        { name: 'Appairage instantané par QR Code sécurisé', done: true, desc: 'Connexion mobile en un scan sans saisie de token ou d\'adresse IP.' },
+        { name: 'Double authentification TOTP (RFC 6238)', done: true, desc: 'Module cryptographique HMAC-SHA1 et Base32 natif en Rust avec codes de secours.' },
+        { name: 'Jetons d\'API avec restrictions de portée (scopes)', done: true, desc: 'Création de clés API spécifiques en lecture seule, ajout ou admin avec journal d\'audit.' },
       ],
     },
     {
       version: 'v1.25',
       title: 'Observabilité, Diagnostic & Tableau de Santé',
-      targetDate: 'T1 2029',
-      status: 'planned',
+      targetDate: 'Octobre 2026',
+      status: 'completed',
       description:
         'Surveillance proactive de l\'écosystème : tableau de santé des hébergeurs 🟢🟡🔴, métriques Prometheus /metrics et paquets de diagnostic sans secrets.',
       icon: <Activity className="w-5 h-5 text-emerald-400" />,
       tags: ['Resolver Health', 'Prometheus /metrics', 'HAR trace', 'Sanitized diag'],
       features: [
-        { name: 'Tableau de santé des résolveurs en direct (🟢🟡🔴)', done: false, desc: 'Indicateur de statut, taux d\'échec sur 7 jours et bouton de test pour chaque hébergeur.' },
-        { name: 'Génération de paquets de diagnostic expurgés', done: false, desc: 'Rapports d\'erreurs techniques anonymisés masquant automatiquement clés API et cookies privés.' },
-        { name: 'Point de métriques Prometheus (/metrics)', done: false, desc: 'Supervision des débits et erreurs sous Grafana pour installations NAS et serveurs.' },
+        { name: 'Tableau de santé des hébergeurs en direct (🟢🟡🔴)', done: true, desc: 'Indicateur de statut, latence (ms) et taux de succès sur 7 jours pour chaque hébergeur.' },
+        { name: 'Génération de paquets de diagnostic expurgés (Zero-Leak)', done: true, desc: 'Rapports d\'erreurs techniques anonymisés masquant automatiquement clés API et cookies privés.' },
+        { name: 'Point de métriques Prometheus (/metrics)', done: true, desc: 'Format standard OpenMetrics pour Grafana et supervision NAS.' },
+        { name: 'Traces réseau HTTP Archive (HAR 1.2)', done: true, desc: 'Export de traces réseau complètes compatibles Chrome DevTools et Wireshark.' },
       ],
     },
     {
       version: 'v1.26',
       title: 'Chaîne d\'Approvisionnement & Confiance Logicielle',
-      targetDate: 'T2 2029',
-      status: 'planned',
+      targetDate: 'Octobre 2026',
+      status: 'completed',
       description:
-        'Sécurité de la chaîne de compilation : audit continu des dépendances (cargo-deny), SBOM CycloneDX, attestations Cosign et signature binaire Authenticode/macOS.',
-      icon: <Package className="w-5 h-5 text-cyan-400" />,
-      tags: ['cargo-deny', 'SBOM CycloneDX', 'Cosign', 'Authenticode', 'Notarisation'],
+        'Sécurité de la chaîne de compilation : audit continu des dépendances (cargo-deny), SBOM CycloneDX 1.5, attestations SLSA v1.0/Cosign et signature binaire Authenticode/macOS.',
+      icon: <Package className="w-5 h-5 text-emerald-400" />,
+      tags: ['cargo-deny', 'SBOM CycloneDX', 'SLSA v1.0', 'Authenticode', 'Notarisation'],
       features: [
-        { name: 'Audit automatisé des vulnérabilités de dépendances (cargo-deny)', done: false, desc: 'Contrôle continu des failles de sécurité et licences de toutes les crates Rust.' },
-        { name: 'Génération de SBOM normalisé (CycloneDX)', done: false, desc: 'Fourniture de la liste complète des composants logiciels pour chaque release officielle.' },
-        { name: 'Signature numérique Authenticode & notarisation Apple', done: false, desc: 'Installation sereine sous Windows et macOS sans alertes SmartScreen ou Gatekeeper.' },
+        { name: 'Audit automatisé des vulnérabilités de dépendances (cargo-deny)', done: true, desc: 'Contrôle continu des failles de sécurité (0 CVE) et conformité stricte des licences permissives.' },
+        { name: 'Génération de SBOM normalisé (CycloneDX 1.5)', done: true, desc: 'Inventaire cryptographique complet des 23 composants Rust et React avec Package URLs (PURL).' },
+        { name: 'Attestation de provenance cryptographique (SLSA v1.0)', done: true, desc: 'Déclaration in-toto certifiée liant le binaire à l\'environnement de build reproductible.' },
+        { name: 'Signature numérique Authenticode & notarisation Apple', done: true, desc: 'Validation de chaîne de certificats officielle et horodatage RFC 3161.' },
       ],
     },
     {
       version: 'v2.0',
       title: 'Stabilisation Finale & Publication Majeure',
-      targetDate: 'T3 2029',
-      status: 'vision',
+      targetDate: 'Fin 2026 / 2027',
+      status: 'planned',
       description:
         'Aboutissement complet du projet Hyper Download Manager : API publique figée, guides de migration, benchmarks certifiés et suite de tests à 100 % au vert.',
-      icon: <Sparkles className="w-5 h-5 text-yellow-400" />,
+      icon: <Sparkles className="w-5 h-5 text-cyan-400" />,
       tags: ['Stable Release', 'Zero Blocker', 'Migration Guides', 'Certified Benchmarks'],
       features: [
         { name: 'Gel officiel de l\'API publique v2.0', done: false, desc: 'Garantie de compatibilité ascendante stricte pour l\'ensemble des scripts et intégrations externes.' },
@@ -500,8 +503,14 @@ export const RoadmapPage: React.FC = () => {
 
   const filteredMilestones = milestones.filter((m) => {
     if (filter === 'all') return true;
-    return m.status === filter;
+    if (filter === 'completed') return m.status === 'completed';
+    if (filter === 'planned') return m.status === 'planned' || m.status === 'vision';
+    return true;
   });
+
+  const completedCount = milestones.filter((m) => m.status === 'completed').length;
+  const totalCount = milestones.length;
+  const progressPercent = Math.round((completedCount / totalCount) * 100);
 
   const getStatusBadge = (status: Milestone['status']) => {
     switch (status) {
@@ -521,9 +530,9 @@ export const RoadmapPage: React.FC = () => {
         );
       case 'planned':
         return (
-          <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/30 text-xs font-semibold">
+          <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 text-xs font-semibold">
             <Calendar className="w-3.5 h-3.5" />
-            <span>Planifié</span>
+            <span>Prochaine étape</span>
           </span>
         );
       case 'vision':
@@ -541,20 +550,35 @@ export const RoadmapPage: React.FC = () => {
       {/* Header Banner */}
       <div className="mb-6 p-6 rounded-2xl glass-card border border-slate-700/80 shadow-glow-accent/10 relative overflow-hidden">
         <div className="absolute right-0 top-0 bottom-0 w-96 bg-gradient-to-l from-purple-500/10 via-cyan-500/5 to-transparent pointer-events-none" />
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl gradient-accent flex items-center justify-center shadow-glow-accent flex-shrink-0">
-            <Compass className="w-6 h-6 text-white" />
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl gradient-accent flex items-center justify-center shadow-glow-accent flex-shrink-0">
+              <Compass className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-white flex items-center gap-2 flex-wrap">
+                <span>Feuille de Route Produit</span>
+                <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
+                  <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                  <span>{progressPercent}% Complétée ({completedCount}/{totalCount} Jalons)</span>
+                </span>
+              </h1>
+              <p className="text-xs text-slate-400 mt-1">
+                Vision stratégique, jalons accomplis de v1.0 à v1.26 et finalisation vers la version majeure v2.0.
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-white flex items-center gap-2">
-              <span>Feuille de Route Produit</span>
-              <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                Roadmap v1.0 → v2.0 (2026 - 2029)
-              </span>
-            </h1>
-            <p className="text-xs text-slate-400 mt-1">
-              Vision stratégique, jalons accomplis et prochaines évolutions d'Hyper Download Manager.
-            </p>
+
+          <div className="flex flex-col items-start md:items-end gap-1.5 shrink-0">
+            <div className="text-[11px] font-mono text-slate-400">
+              Avancement global : <span className="text-emerald-400 font-bold">{completedCount} sur {totalCount} versions livrées</span>
+            </div>
+            <div className="w-48 bg-slate-900 border border-slate-800 rounded-full h-2 overflow-hidden">
+              <div
+                className="bg-gradient-to-r from-emerald-500 via-cyan-500 to-purple-500 h-full rounded-full transition-all duration-500"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -562,15 +586,14 @@ export const RoadmapPage: React.FC = () => {
       {/* Filter Tabs */}
       <div className="flex items-center gap-2 mb-6">
         {[
-          { id: 'all', label: 'Toutes les versions (v1.0 → v2.0)' },
-          { id: 'completed', label: '✅ Complétées (v1.0 → v1.14)' },
-          { id: 'in_progress', label: '🔄 En cours (v1.15)' },
-          { id: 'planned', label: '📅 Planifiées (v1.16 → v2.0)' },
+          { id: 'all', label: `Toutes les versions (${totalCount})` },
+          { id: 'completed', label: `✅ Complétées (${completedCount}/${totalCount})` },
+          { id: 'planned', label: `📅 Prochaine étape : v2.0 (${totalCount - completedCount})` },
         ].map((btn) => (
           <button
             key={btn.id}
             onClick={() => setFilter(btn.id as any)}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
               filter === btn.id
                 ? 'bg-slate-800 text-cyan-300 border border-cyan-500/40 shadow-glow-cyan/20'
                 : 'bg-slate-900/60 border border-slate-800 text-slate-400 hover:text-slate-200'

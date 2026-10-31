@@ -472,6 +472,13 @@ export const fr: Translations = {
       cloudGuide: '8. Google Drive & Hébergeurs (Anti-50 Ko)',
       p2pGuide: '9. Moteur Hybride BitTorrent & P2P',
       metalinkDebrid: '10. Multi-Miroirs (Metalink) & Débrideurs Cloud',
+      advancedNetwork: '11. Réseau Avancé : AIMD, LEDBAT & Multi-Homing',
+      protocols: '12. SFTP, FTP/FTPS, S3, WebDAV & hdm://',
+      streaming: '13. Streaming Vidéo HLS & DASH (AES-128)',
+      automationRules: '14. Règles « Si... Alors... », Dossier & RSS',
+      mobileSecurity: '15. Mobile, PWA & Sécurité 2FA TOTP',
+      observability: '16. Observabilité, Prometheus & Traces HAR',
+      supplyChain: '17. Chaîne de Confiance & SBOM CycloneDX',
     },
     pipeline: {
       title: 'Cycle de Vie Complet d\'un Téléchargement',

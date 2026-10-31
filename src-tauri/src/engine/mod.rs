@@ -30,6 +30,7 @@ pub mod scheduler;
 pub mod segment;
 pub mod sftp;
 pub mod storage;
+pub mod supply_chain;
 pub mod system_resilience;
 pub mod torrent;
 pub mod torrent_p2p;

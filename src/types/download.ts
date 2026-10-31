@@ -671,4 +671,89 @@ export interface DiagnosticBundle {
   recent_errors_sanitized: string[];
 }
 
+// ==========================================
+// v1.26 — Chaîne de Confiance Logicielle & SBOM
+// ==========================================
+
+export interface CycloneDxComponent {
+  type: string;
+  name: string;
+  version: string;
+  purl: string;
+  description?: string | null;
+  scope: string;
+  licenses: { license: { id?: string | null; name?: string | null } }[];
+  hashes: { alg: string; content: string }[];
+  cpe?: string | null;
+}
+
+export interface CycloneDxBom {
+  bomFormat: string;
+  specVersion: string;
+  serialNumber: string;
+  version: number;
+  metadata: {
+    timestamp: string;
+    tools: unknown[];
+    component: CycloneDxComponent;
+  };
+  components: CycloneDxComponent[];
+}
+
+export interface DependencyVulnerability {
+  id: string;
+  package: string;
+  affected_version: string;
+  patched_version: string;
+  title: string;
+  severity: 'low' | 'medium' | 'high' | 'critical' | string;
+  url: string;
+}
+
+export interface DependencySecurityAuditReport {
+  timestamp: string;
+  total_dependencies: number;
+  total_crates: number;
+  total_npm_packages: number;
+  vulnerabilities_found: number;
+  vulnerabilities: DependencyVulnerability[];
+  license_compliance_passed: boolean;
+  allowed_licenses: string[];
+  audit_status: 'passed' | 'warning' | 'failed' | string;
+  message: string;
+}
+
+export interface SlsaProvenanceStatement {
+  _type: string;
+  subject: { name: string; digest: Record<string, string> }[];
+  predicateType: string;
+  predicate: {
+    buildDefinition: {
+      buildType: string;
+      externalParameters: Record<string, unknown>;
+      internalParameters: Record<string, unknown>;
+    };
+    runDetails: {
+      builder: { id: string; version: string };
+      metadata: { invocationId: string; startedOn: string; finishedOn: string };
+    };
+  };
+}
+
+export interface BinaryAuthenticityReport {
+  binary_path: string;
+  is_signed: bool_or_boolean;
+  signature_format: string;
+  certificate_issuer?: string | null;
+  certificate_subject?: string | null;
+  timestamp_rfc3161?: string | null;
+  sha256_digest: string;
+  cosign_bundle_present: boolean;
+  status: 'verified' | 'untrusted' | 'self_signed' | string;
+  message: string;
+}
+
+type bool_or_boolean = boolean;
+
+
 

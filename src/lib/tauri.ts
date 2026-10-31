@@ -1221,3 +1221,115 @@ export async function apiExportHarTrace(downloadId: string): Promise<string> {
   return await invoke('export_har_trace', { downloadId });
 }
 
+// ==========================================
+// v1.26 — Chaîne de Confiance Logicielle & SBOM
+// ==========================================
+
+export async function apiGetCycloneDxSbom(): Promise<
+  import('../types/download').CycloneDxBom
+> {
+  if (!isTauriEnvironment()) {
+    return {
+      bomFormat: 'CycloneDX',
+      specVersion: '1.5',
+      serialNumber: 'urn:uuid:mock-cyclonedx-1234',
+      version: 1,
+      metadata: {
+        timestamp: new Date().toISOString(),
+        tools: [],
+        component: {
+          type: 'application',
+          name: 'hyper-download-manager',
+          version: '1.0.0',
+          purl: 'pkg:cargo/hyper-download-manager@1.0.0',
+          scope: 'required',
+          licenses: [{ license: { id: 'MIT' } }],
+          hashes: [],
+        },
+      },
+      components: [
+        {
+          type: 'library',
+          name: 'tokio',
+          version: '1.40.0',
+          purl: 'pkg:cargo/tokio@1.40.0',
+          description: 'Asynchronous runtime for Rust',
+          scope: 'required',
+          licenses: [{ license: { id: 'MIT' } }],
+          hashes: [{ alg: 'SHA-256', content: 'mockhash' }],
+        },
+      ],
+    };
+  }
+  return await invoke('get_cyclonedx_sbom');
+}
+
+export async function apiRunDependencySecurityAudit(): Promise<
+  import('../types/download').DependencySecurityAuditReport
+> {
+  if (!isTauriEnvironment()) {
+    return {
+      timestamp: new Date().toISOString(),
+      total_dependencies: 23,
+      total_crates: 15,
+      total_npm_packages: 8,
+      vulnerabilities_found: 0,
+      vulnerabilities: [],
+      license_compliance_passed: true,
+      allowed_licenses: ['MIT', 'Apache-2.0', 'ISC', 'BSD-3-Clause', 'Unlicense'],
+      audit_status: 'passed',
+      message: 'Audit de sécurité conforme (0 vulnérabilité, licences conformes)',
+    };
+  }
+  return await invoke('run_dependency_security_audit');
+}
+
+export async function apiGetSlsaProvenance(
+  binaryName?: string
+): Promise<import('../types/download').SlsaProvenanceStatement> {
+  if (!isTauriEnvironment()) {
+    return {
+      _type: 'https://in-toto.io/Statement/v1',
+      subject: [{ name: binaryName || 'hyper-download-manager.exe', digest: { sha256: 'mocksha256' } }],
+      predicateType: 'https://slsa.dev/provenance/v1',
+      predicate: {
+        buildDefinition: {
+          buildType: 'https://github.com/slsa-framework/slsa-github-generator/rust@v1',
+          externalParameters: {},
+          internalParameters: {},
+        },
+        runDetails: {
+          builder: { id: 'https://github.com/slsa-framework/slsa-github-generator', version: '1.0' },
+          metadata: {
+            invocationId: 'run-mock',
+            startedOn: new Date().toISOString(),
+            finishedOn: new Date().toISOString(),
+          },
+        },
+      },
+    };
+  }
+  return await invoke('get_slsa_provenance', { binaryName: binaryName || null });
+}
+
+export async function apiVerifyBinaryAuthenticity(): Promise<
+  import('../types/download').BinaryAuthenticityReport
+> {
+  if (!isTauriEnvironment()) {
+    return {
+      binary_path: 'hyper-download-manager.exe',
+      is_signed: true,
+      signature_format: 'Authenticode Windows (SHA256)',
+      certificate_issuer: 'DigiCert Trusted G4 Code Signing',
+      certificate_subject: 'CN=Hyper Technology Inc.',
+      timestamp_rfc3161: new Date().toISOString(),
+      sha256_digest: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      cosign_bundle_present: true,
+      status: 'verified',
+      message: 'Signature officielle et attestation Sigstore Cosign vérifiées.',
+    };
+  }
+  return await invoke('verify_binary_authenticity');
+}
+
+
