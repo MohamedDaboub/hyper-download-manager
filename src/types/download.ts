@@ -350,6 +350,35 @@ export interface AppSettings {
   rclone_delete_after_upload?: boolean;
   rss_auto_check_enabled?: boolean;
   rss_check_interval_mins?: number;
+  update_channel?: 'stable' | 'nightly' | string;
+  auto_check_updates?: boolean;
+  github_update_repo?: string;
+  installed_release_tag?: string;
+}
+
+export interface GitHubReleaseAsset {
+  name: string;
+  download_url: string;
+  size: number;
+}
+
+export interface GitHubUpdateCheckResult {
+  current_version: string;
+  latest_version: string;
+  tag_name: string;
+  release_name: string;
+  channel: string;
+  is_prerelease: boolean;
+  update_available: boolean;
+  published_at: string;
+  changelog: string;
+  html_url: string;
+  assets: GitHubReleaseAsset[];
+}
+
+export interface AppVersionInfo {
+  current_version: string;
+  default_repo: string;
 }
 
 export type ConditionField = 'domain' | 'extension' | 'size_min' | 'size_max' | 'url_regex' | 'filename_regex' | 'time_range';
@@ -795,6 +824,17 @@ export interface ConcurrencyBenchmarkLevel {
   saturation_reached: boolean;
 }
 
+export interface BenchmarkProgressEvent {
+  phase: 'ping' | 'selecting_server' | 'multi_stream' | 'concurrency' | 'completed' | string;
+  streams?: number | null;
+  concurrent_downloads?: number | null;
+  live_speed_mb_s: number;
+  live_speed_mbps: number;
+  step_progress_pct: number;
+  server_name?: string | null;
+  message: string;
+}
+
 export interface BenchmarkReport {
   id: string;
   timestamp: string;
@@ -810,6 +850,9 @@ export interface BenchmarkReport {
   optimal_concurrent_downloads: number;
   connection_tier: string;
   recommendations: string[];
+  server_used?: string;
+  is_live_internet?: boolean;
+  isp_info?: string | null;
 }
 
 export interface BenchmarkRunOptions {

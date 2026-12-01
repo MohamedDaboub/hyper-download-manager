@@ -19,6 +19,27 @@ pub fn run_cli(args: &[String]) -> Result<bool, String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Log unexpected panics to local app data crash.log instead of silent exit
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if let Some(dir) = dirs::data_local_dir() {
+            let log_dir = dir.join("HyperDownloadManager");
+            let _ = std::fs::create_dir_all(&log_dir);
+            let log_path = log_dir.join("crash.log");
+            let entry = format!(
+                "[{}] PANIC: {}\n",
+                chrono::Utc::now().to_rfc3339(),
+                info
+            );
+            let _ = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&log_path)
+                .and_then(|mut f| std::io::Write::write_all(&mut f, entry.as_bytes()));
+        }
+        default_hook(info);
+    }));
+
     tauri::Builder::default()
         .setup(|app| {
             // Determine storage path
@@ -53,10 +74,19 @@ pub fn run() {
             let app_handle = app.handle().clone();
             let mut event_rx = engine.subscribe_events();
 
-            // Forward engine events to Tauri frontend
+            // Forward engine events to Tauri frontend (resilient against broadcast lag)
             tauri::async_runtime::spawn(async move {
-                while let Ok(event) = event_rx.recv().await {
-                    let _ = app_handle.emit("download-progress", event);
+                loop {
+                    match event_rx.recv().await {
+                        Ok(event) => {
+                            let _ = app_handle.emit("download-progress", event);
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                            eprintln!("[EventForwarder] Ignoré {} événement(s) en retard pour éviter le blocage", skipped);
+                            continue;
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                    }
                 }
             });
 
@@ -96,6 +126,9 @@ pub fn run() {
             commands::resolve_debrid_link,
             commands::test_proxy_connection,
             commands::check_app_update,
+            commands::get_app_version_info,
+            commands::check_github_updates,
+            commands::download_and_install_update,
             commands::test_webhook,
             commands::scan_file_antivirus,
             commands::extract_archive,

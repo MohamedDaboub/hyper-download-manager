@@ -317,6 +317,28 @@ pub async fn check_app_update(current_version: String) -> Result<crate::engine::
 }
 
 #[tauri::command]
+pub fn get_app_version_info() -> crate::engine::updater::AppVersionInfo {
+    crate::engine::updater::get_app_version_info()
+}
+
+#[tauri::command]
+pub async fn check_github_updates(
+    repo: Option<String>,
+    channel: String,
+    installed_tag: Option<String>,
+) -> Result<crate::engine::updater::GitHubUpdateCheckResult, String> {
+    crate::engine::updater::check_github_updates(repo, channel, installed_tag).await
+}
+
+#[tauri::command]
+pub async fn download_and_install_update(
+    download_url: String,
+    asset_name: String,
+) -> Result<String, String> {
+    crate::engine::updater::download_and_install_update(download_url, asset_name).await
+}
+
+#[tauri::command]
 pub async fn test_debrid_account(provider: String, api_key: String) -> Result<String, String> {
     let clean_key = api_key.trim();
     if clean_key.is_empty() {
@@ -1262,9 +1284,14 @@ pub async fn run_network_ping(
 
 #[tauri::command]
 pub async fn run_multi_stream_benchmark(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     options: crate::engine::benchmark::BenchmarkRunOptions,
 ) -> Result<crate::engine::benchmark::BenchmarkReport, String> {
     let _ = state;
-    Ok(crate::engine::benchmark::run_multi_stream_benchmark(options).await)
+    use tauri::Emitter;
+    crate::engine::benchmark::run_multi_stream_benchmark_with_progress(options, move |evt| {
+        let _ = app.emit("benchmark-progress", evt);
+    })
+    .await
 }

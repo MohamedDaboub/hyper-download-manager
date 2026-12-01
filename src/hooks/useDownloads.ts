@@ -41,9 +41,14 @@ export function useDownloads() {
     refreshDownloads();
 
     let unlisten: (() => void) | null = null;
+    let mounted = true;
+    let pendingRefresh = false;
 
     const setupListener = async () => {
       unlisten = await onDownloadProgress((event: DownloadProgressEvent) => {
+        if (!mounted) return;
+        let missedItem = false;
+
         setDownloads((prev) => {
           let found = false;
           const next = prev.map((item) => {
@@ -66,19 +71,27 @@ export function useDownloads() {
             return item;
           });
 
-          // If item is new and not found yet, reload all downloads
           if (!found) {
-            refreshDownloads();
+            missedItem = true;
           }
 
           return next;
         });
+
+        // Trigger async refresh outside React state updater to avoid StrictMode side-effect loops
+        if (missedItem && !pendingRefresh) {
+          pendingRefresh = true;
+          refreshDownloads().finally(() => {
+            pendingRefresh = false;
+          });
+        }
       });
     };
 
     setupListener();
 
     return () => {
+      mounted = false;
       if (unlisten) unlisten();
     };
   }, [refreshDownloads]);

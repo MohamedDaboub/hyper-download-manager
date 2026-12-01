@@ -3,10 +3,12 @@ import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import {
   AntivirusScanResult,
   AppSettings,
+  AppVersionInfo,
   ArchiveInspection,
   DownloadItem,
   DownloadProgressEvent,
   ExtractionResult,
+  GitHubUpdateCheckResult,
   MetalinkMetadata,
   PreviewInfo,
   ResourceMetadata,
@@ -140,6 +142,10 @@ export async function apiGetSettings(): Promise<AppSettings> {
       turbobit_api_key: '',
       nitroflare_user: '',
       nitroflare_key: '',
+      update_channel: 'nightly',
+      auto_check_updates: true,
+      github_update_repo: 'MohamedDaboub/hyper-download-manager',
+      installed_release_tag: 'v0.2.0',
     };
   }
   return await invoke<AppSettings>('get_settings');
@@ -271,6 +277,58 @@ export async function apiCheckAppUpdate(currentVersion: string): Promise<UpdateC
     };
   }
   return await invoke<UpdateCheckResult>('check_app_update', { currentVersion });
+}
+
+export async function apiGetAppVersionInfo(): Promise<AppVersionInfo> {
+  if (!isTauriEnvironment()) {
+    return {
+      current_version: '0.2.0',
+      default_repo: 'MohamedDaboub/hyper-download-manager',
+    };
+  }
+  return await invoke<AppVersionInfo>('get_app_version_info');
+}
+
+export async function apiCheckGitHubUpdates(
+  repo?: string,
+  channel = 'nightly',
+  installedTag?: string,
+): Promise<GitHubUpdateCheckResult> {
+  if (!isTauriEnvironment()) {
+    await new Promise((r) => setTimeout(r, 400));
+    return {
+      current_version: '0.2.0',
+      latest_version: '0.2.0',
+      tag_name: 'v0.2.0',
+      release_name: 'Hyper Download Manager v0.2.0',
+      channel,
+      is_prerelease: channel === 'nightly',
+      update_available: false,
+      published_at: new Date().toISOString(),
+      changelog: 'v0.2.0 — Adaptive weak & fiber connection engine, real CDN speed benchmark & Nightly auto-updater.',
+      html_url: `https://github.com/${repo || 'MohamedDaboub/hyper-download-manager'}/releases/tag/v0.2.0`,
+      assets: [],
+    };
+  }
+  return await invoke<GitHubUpdateCheckResult>('check_github_updates', {
+    repo: repo?.trim() || null,
+    channel,
+    installedTag: installedTag?.trim() || null,
+  });
+}
+
+export async function apiDownloadAndInstallUpdate(
+  downloadUrl: string,
+  assetName: string,
+): Promise<string> {
+  if (!isTauriEnvironment()) {
+    await new Promise((r) => setTimeout(r, 700));
+    return `C:\\Users\\User\\Downloads\\${assetName}`;
+  }
+  return await invoke<string>('download_and_install_update', {
+    downloadUrl,
+    assetName,
+  });
 }
 
 export async function apiTestWebhook(webhookUrl: string, webhookType: string): Promise<string> {
@@ -1194,7 +1252,7 @@ export async function apiExportDiagnosticBundle(): Promise<
   if (!isTauriEnvironment()) {
     return {
       timestamp: new Date().toISOString(),
-      app_version: '1.0.0 (v1.25)',
+      app_version: '0.2.0 (HyperDM)',
       os_info: 'Windows x86_64',
       total_downloads: 12,
       active_downloads: 2,
@@ -1209,7 +1267,7 @@ export async function apiExportDiagnosticBundle(): Promise<
 
 export async function apiExportPrometheusMetrics(): Promise<string> {
   if (!isTauriEnvironment()) {
-    return `# HELP hyperdm_info Static metadata\nhyperdm_info{version="1.0.0"} 1\n`;
+    return `# HELP hyperdm_info Static metadata\nhyperdm_info{version="0.2.0"} 1\n`;
   }
   return await invoke('export_prometheus_metrics');
 }
@@ -1240,8 +1298,8 @@ export async function apiGetCycloneDxSbom(): Promise<
         component: {
           type: 'application',
           name: 'hyper-download-manager',
-          version: '1.0.0',
-          purl: 'pkg:cargo/hyper-download-manager@1.0.0',
+          version: '0.2.0',
+          purl: 'pkg:cargo/hyper-download-manager@0.2.0',
           scope: 'required',
           licenses: [{ license: { id: 'MIT' } }],
           hashes: [],
@@ -1356,6 +1414,17 @@ export async function apiRunNetworkPing(): Promise<
     };
   }
   return await invoke('run_network_ping');
+}
+
+export async function onBenchmarkProgress(
+  callback: (event: import('../types/download').BenchmarkProgressEvent) => void
+): Promise<UnlistenFn> {
+  if (!isTauriEnvironment()) {
+    return () => {};
+  }
+  return await listen<import('../types/download').BenchmarkProgressEvent>('benchmark-progress', (event) => {
+    callback(event.payload);
+  });
 }
 
 export async function apiRunMultiStreamBenchmark(

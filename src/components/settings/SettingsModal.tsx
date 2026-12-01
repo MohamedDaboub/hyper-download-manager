@@ -35,8 +35,10 @@ import {
 import { useI18n } from '../../lib/i18n';
 import {
   AppSettings,
+  AppVersionInfo,
+  GitHubReleaseAsset,
+  GitHubUpdateCheckResult,
   SignedDeclarativeRulesManifest,
-  UpdateCheckResult,
   YtdlpStatus,
   FileSystemReport,
   VpnStatusReport,
@@ -46,9 +48,11 @@ import {
 import { ExtensionSnippetModal } from './ExtensionSnippetModal';
 import { playDownloadCompleteChime } from '../../lib/audio';
 import {
-  apiCheckAppUpdate,
+  apiCheckGitHubUpdates,
   apiCheckYtdlpStatus,
+  apiDownloadAndInstallUpdate,
   apiGetActiveDeclarativeRules,
+  apiGetAppVersionInfo,
   apiInstallYtdlp,
   apiReloadSignedDeclarativeRules,
   apiTestDebridAccount,
@@ -95,7 +99,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [testingProxy, setTestingProxy] = useState(false);
   const [proxyTestResult, setProxyTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
-  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [installSuccessMsg, setInstallSuccessMsg] = useState<string | null>(null);
+  const [versionInfo, setVersionInfo] = useState<AppVersionInfo>({
+    current_version: '0.2.0',
+    default_repo: 'MohamedDaboub/hyper-download-manager',
+  });
+  const [updateResult, setUpdateResult] = useState<GitHubUpdateCheckResult | null>(null);
   const [aria2Copied, setAria2Copied] = useState(false);
   const [webuiCopied, setWebuiCopied] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
@@ -121,6 +132,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   React.useEffect(() => {
     apiCheckYtdlpStatus().then(setYtdlpStatus).catch(() => {});
     apiGetActiveDeclarativeRules().then(setRulesManifest).catch(() => {});
+    apiGetAppVersionInfo().then(setVersionInfo).catch(() => {});
     if (isOpen) {
       apiGetFilesystemInfo(settings.download_dir || '').then(setFsInfo).catch(() => {});
       apiCheckVpnStatus().then(setVpnStatus).catch(() => {});
@@ -201,20 +213,73 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const handleCheckUpdate = async () => {
     setCheckingUpdate(true);
-    setUpdateResult(null);
+    setUpdateError(null);
+    setInstallSuccessMsg(null);
     try {
-      const res = await apiCheckAppUpdate('1.10.0');
+      const res = await apiCheckGitHubUpdates(
+        form.github_update_repo || versionInfo.default_repo,
+        form.update_channel || 'nightly',
+        form.installed_release_tag,
+      );
       setUpdateResult(res);
     } catch (err: any) {
-      setUpdateResult({
-        update_available: false,
-        current_version: '1.10.0',
-        latest_version: '1.10.0',
-        signature_verified: false,
-        message: typeof err === 'string' ? err : err.message || 'Erreur lors de la vérification de mise à jour.',
-      });
+      setUpdateError(typeof err === 'string' ? err : err?.message || t('updates.checkError'));
     } finally {
       setCheckingUpdate(false);
+    }
+  };
+
+  const pickPreferredAsset = (assets: GitHubReleaseAsset[]): GitHubReleaseAsset | undefined => {
+    if (!assets.length) return undefined;
+    const isWin = navigator.userAgent.toLowerCase().includes('win');
+    const isMac = navigator.userAgent.toLowerCase().includes('mac');
+    if (isWin) {
+      return (
+        assets.find((a) => a.name.toLowerCase().endsWith('-setup.exe')) ||
+        assets.find((a) => a.name.toLowerCase().endsWith('.exe')) ||
+        assets.find((a) => a.name.toLowerCase().endsWith('.msi')) ||
+        assets[0]
+      );
+    }
+    if (isMac) {
+      return (
+        assets.find((a) => a.name.toLowerCase().endsWith('.dmg')) ||
+        assets[0]
+      );
+    }
+    return (
+      assets.find((a) => a.name.toLowerCase().endsWith('.appimage')) ||
+      assets.find((a) => a.name.toLowerCase().endsWith('.deb')) ||
+      assets[0]
+    );
+  };
+
+  const handleInstallGitHubUpdate = async () => {
+    if (!updateResult) return;
+    const asset = pickPreferredAsset(updateResult.assets || []);
+    if (!asset) {
+      if (updateResult.html_url) {
+        window.open(updateResult.html_url, '_blank', 'noreferrer');
+      }
+      return;
+    }
+    setInstallingUpdate(true);
+    setUpdateError(null);
+    setInstallSuccessMsg(null);
+    try {
+      const savedPath = await apiDownloadAndInstallUpdate(asset.download_url, asset.name);
+      const updatedForm: AppSettings = {
+        ...form,
+        installed_release_tag: updateResult.tag_name,
+      };
+      setForm(updatedForm);
+      await onSave(updatedForm);
+      setUpdateResult({ ...updateResult, update_available: false });
+      setInstallSuccessMsg(t('updates.installStarted', { path: savedPath }));
+    } catch (err: any) {
+      setUpdateError(typeof err === 'string' ? err : err?.message || t('updates.installError'));
+    } finally {
+      setInstallingUpdate(false);
     }
   };
 
@@ -1663,35 +1728,93 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
 
-            {/* Section: Mises à jour signées cryptographiquement (v1.10) */}
-            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-3">
-              <div className="flex items-center justify-between">
+            {/* Section: Nightly & Release Auto-Updater (v0.2.0) */}
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <div className="p-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/30 text-emerald-400">
                     <ShieldCheck className="w-4 h-4" />
                   </div>
                   <div>
                     <h3 className="text-xs font-bold text-slate-200">
-                      Mises à jour signées cryptographiquement (Ed25519)
+                      {t('updates.sectionTitle')}
                     </h3>
                     <p className="text-[11px] text-slate-400">
-                      Vérification mathématique de l'autorité binaire avant application
+                      {t('updates.sectionSubtitle')}
                     </p>
                   </div>
                 </div>
-                <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] border border-emerald-500/30">
-                  v1.10 Ed25519
+                <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] border border-emerald-500/30 shrink-0">
+                  v{versionInfo.current_version} • {(form.update_channel || 'nightly').toUpperCase()}
                 </span>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800/80 text-[10px] font-mono text-slate-400 break-all">
-                <span className="text-slate-500 select-none">Clé publique certifiée : </span>
-                <span className="text-emerald-400 font-semibold">a8e4f16b2512d7f879ab3016489bb2df63b469448834d8ef58c234a946b2e312</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                    {t('updates.channelLabel')}
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-slate-950/80 border border-slate-800">
+                    {(['nightly', 'stable'] as const).map((channel) => {
+                      const active = (form.update_channel || 'nightly') === channel;
+                      return (
+                        <button
+                          key={channel}
+                          type="button"
+                          onClick={() => setForm({ ...form, update_channel: channel })}
+                          className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                            active
+                              ? channel === 'nightly'
+                                ? 'bg-violet-600/30 text-violet-200 border border-violet-500/40'
+                                : 'bg-emerald-600/30 text-emerald-200 border border-emerald-500/40'
+                              : 'text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          {channel === 'nightly' ? t('updates.channelNightly') : t('updates.channelStable')}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                    {t('updates.repoLabel')}
+                  </label>
+                  <input
+                    type="text"
+                    value={form.github_update_repo ?? versionInfo.default_repo}
+                    onChange={(e) => setForm({ ...form, github_update_repo: e.target.value })}
+                    placeholder={versionInfo.default_repo}
+                    className="w-full px-3 py-1.5 rounded-lg bg-slate-950/80 border border-slate-800 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyan-500/50"
+                  />
+                </div>
               </div>
 
-              <div className="flex items-center justify-between pt-1">
+              <label className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-slate-950/60 border border-slate-800/80 cursor-pointer">
+                <div>
+                  <div className="text-xs font-medium text-slate-200">{t('updates.autoCheckLabel')}</div>
+                  <div className="text-[11px] text-slate-400">{t('updates.autoCheckDesc')}</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={form.auto_check_updates !== false}
+                  onChange={(e) => setForm({ ...form, auto_check_updates: e.target.checked })}
+                  className="w-4 h-4 accent-cyan-400 rounded cursor-pointer"
+                />
+              </label>
+
+              <div className="flex items-center justify-between pt-1 flex-wrap gap-2">
                 <div className="text-[11px] text-slate-400">
-                  Version actuelle : <span className="font-mono text-cyan-300 font-semibold">v1.10.0</span>
+                  {t('updates.currentVersion')}{' '}
+                  <span className="font-mono text-cyan-300 font-semibold">
+                    v{versionInfo.current_version}
+                  </span>
+                  {form.installed_release_tag ? (
+                    <span className="ml-2 text-slate-500 font-mono">
+                      ({form.installed_release_tag})
+                    </span>
+                  ) : null}
                 </div>
 
                 <button
@@ -1703,49 +1826,87 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {checkingUpdate ? (
                     <>
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Contrôle signature...</span>
+                      <span>{t('updates.checkingBtn')}</span>
                     </>
                   ) : (
                     <>
                       <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Vérifier les mises à jour</span>
+                      <span>{t('updates.checkBtn')}</span>
                     </>
                   )}
                 </button>
               </div>
 
+              {updateError && (
+                <div className="p-3 rounded-lg bg-rose-950/50 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                  <span>{updateError}</span>
+                </div>
+              )}
+
+              {installSuccessMsg && (
+                <div className="p-3 rounded-lg bg-emerald-950/50 border border-emerald-500/30 text-emerald-200 text-xs flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+                  <span>{installSuccessMsg}</span>
+                </div>
+              )}
+
               {updateResult && (
                 <div
-                  className={`p-3 rounded-lg text-xs space-y-1.5 ${
-                    updateResult.signature_verified
-                      ? 'bg-emerald-950/50 border border-emerald-500/30 text-emerald-200'
-                      : 'bg-rose-950/50 border border-rose-500/30 text-rose-300'
+                  className={`p-3 rounded-lg text-xs space-y-2 ${
+                    updateResult.update_available
+                      ? 'bg-cyan-950/50 border border-cyan-500/40 text-cyan-100'
+                      : 'bg-emerald-950/50 border border-emerald-500/30 text-emerald-200'
                   }`}
                 >
-                  <div className="flex items-center gap-2 font-medium">
-                    {updateResult.signature_verified ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-semibold">
                       <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
-                    ) : (
-                      <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                      <span>
+                        {updateResult.update_available
+                          ? t('updates.newAvailable', { tag: updateResult.tag_name })
+                          : t('updates.upToDate', { version: updateResult.current_version })}
+                      </span>
+                    </div>
+                    {updateResult.is_prerelease && (
+                      <span className="px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 font-mono text-[10px] border border-violet-500/30">
+                        NIGHTLY
+                      </span>
                     )}
-                    <span>{updateResult.message}</span>
                   </div>
 
-                  {updateResult.update_available && updateResult.release && (
-                    <div className="pt-2 border-t border-emerald-500/20 flex items-center justify-between">
-                      <div>
-                        <div className="font-semibold text-white">Nouvelle version disponible : {updateResult.release.version}</div>
-                        <div className="text-[10px] text-slate-400">SHA-256 : {updateResult.release.sha256_checksum.substring(0, 16)}...</div>
-                      </div>
+                  {updateResult.changelog && (
+                    <p className="text-[11px] text-slate-300 whitespace-pre-line line-clamp-4">
+                      {updateResult.changelog}
+                    </p>
+                  )}
+
+                  {updateResult.update_available && (
+                    <div className="pt-2 border-t border-cyan-500/20 flex items-center justify-between gap-2 flex-wrap">
                       <a
-                        href={updateResult.release.download_url}
+                        href={updateResult.html_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center gap-1"
+                        className="text-[11px] text-cyan-300 hover:text-cyan-200 flex items-center gap-1"
                       >
-                        <Download className="w-3 h-3" />
-                        <span>Télécharger la màj</span>
+                        <ExternalLink className="w-3 h-3" />
+                        <span>{t('updates.viewOnGitHub')}</span>
                       </a>
+                      <button
+                        type="button"
+                        onClick={handleInstallGitHubUpdate}
+                        disabled={installingUpdate}
+                        className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                      >
+                        {installingUpdate ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Download className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          {installingUpdate ? t('updates.installingBtn') : t('updates.installNowBtn')}
+                        </span>
+                      </button>
                     </div>
                   )}
                 </div>

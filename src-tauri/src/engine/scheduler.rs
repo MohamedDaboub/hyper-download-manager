@@ -39,7 +39,7 @@ pub struct DownloadController {
 
 impl DownloadEngine {
     pub fn new(storage: Arc<Storage>, settings: AppSettings) -> Self {
-        let (event_tx, _) = broadcast::channel(100);
+        let (event_tx, _) = broadcast::channel(1024);
         let settings_arc = Arc::new(RwLock::new(settings));
 
         let engine = Self {
@@ -50,6 +50,23 @@ impl DownloadEngine {
         };
 
         engine.restore_persisted();
+
+        // Start background queue & night-window pump when inside a Tokio runtime
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            let s = Arc::clone(&engine.storage);
+            let st = Arc::clone(&engine.settings);
+            let dl = Arc::clone(&engine.downloads);
+            let tx = engine.event_tx.clone();
+            handle.spawn(async move {
+                let mut ticker = tokio::time::interval(Duration::from_secs(15));
+                ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                loop {
+                    ticker.tick().await;
+                    pump_queued_downloads(&s, &st, &dl, &tx);
+                }
+            });
+        }
+
         engine
     }
 
@@ -64,6 +81,7 @@ impl DownloadEngine {
     pub fn update_settings(&self, new_settings: AppSettings) -> Result<(), String> {
         self.storage.save_settings(&new_settings).map_err(|e| e.to_string())?;
         *self.settings.write() = new_settings;
+        pump_queued_downloads(&self.storage, &self.settings, &self.downloads, &self.event_tx);
         Ok(())
     }
 
@@ -288,10 +306,23 @@ impl DownloadEngine {
             total_downloaded: Arc::new(AtomicU64::new(0)),
         });
 
-        self.downloads.write().insert(id.clone(), controller);
+        self.downloads.write().insert(id.clone(), controller.clone());
 
         if auto_start {
-            self.start_download(&id).await?;
+            let settings_now = self.get_settings();
+            let active_now = self
+                .downloads
+                .read()
+                .values()
+                .filter(|c| c.item.read().status == DownloadStatus::Downloading)
+                .count();
+            let schedule_ok = !settings_now.schedule_enabled || is_within_current_schedule(&settings_now);
+            if schedule_ok && active_now < settings_now.max_active_downloads.max(1) {
+                self.start_download(&id).await?;
+            } else {
+                let item_snap = controller.item.read().clone();
+                let _ = self.event_tx.send(DownloadProgressEvent::from_item(&item_snap, 0, None));
+            }
         }
 
         Ok(id)
@@ -375,6 +406,7 @@ impl DownloadEngine {
 
         let storage_clone = Arc::clone(&self.storage);
         let settings_clone = Arc::clone(&self.settings);
+        let downloads_clone = Arc::clone(&self.downloads);
         let event_tx_clone = self.event_tx.clone();
         let controller_clone = Arc::clone(&controller);
         let download_id = id.to_string();
@@ -385,6 +417,7 @@ impl DownloadEngine {
                 controller_clone,
                 storage_clone,
                 settings_clone,
+                downloads_clone,
                 event_tx_clone,
             ).await;
         };
@@ -412,7 +445,9 @@ impl DownloadEngine {
         let _ = self.storage.save_download(&item);
 
         let _ = self.event_tx.send(DownloadProgressEvent::from_item(&item, 0, None));
+        drop(item);
         self.update_keepawake_status();
+        pump_queued_downloads(&self.storage, &self.settings, &self.downloads, &self.event_tx);
 
         Ok(())
     }
@@ -431,7 +466,9 @@ impl DownloadEngine {
         let _ = self.storage.save_download(&item);
 
         let _ = self.event_tx.send(DownloadProgressEvent::from_item(&item, 0, None));
+        drop(item);
         self.update_keepawake_status();
+        pump_queued_downloads(&self.storage, &self.settings, &self.downloads, &self.event_tx);
 
         Ok(())
     }
@@ -1048,11 +1085,143 @@ impl DownloadEngine {
     }
 }
 
+fn parse_hhmm_minutes(hhmm: &str) -> Option<u32> {
+    let mut parts = hhmm.trim().split(':');
+    let h: u32 = parts.next()?.parse().ok()?;
+    let m: u32 = parts.next()?.parse().ok()?;
+    if h < 24 && m < 60 {
+        Some(h * 60 + m)
+    } else {
+        None
+    }
+}
+
+pub fn is_within_schedule_window(start_hhmm: &str, end_hhmm: &str, now_mins: u32) -> bool {
+    let start = match parse_hhmm_minutes(start_hhmm) {
+        Some(v) => v,
+        None => return true,
+    };
+    let end = match parse_hhmm_minutes(end_hhmm) {
+        Some(v) => v,
+        None => return true,
+    };
+    if start == end {
+        return true;
+    }
+    if start < end {
+        now_mins >= start && now_mins < end
+    } else {
+        // Overnight schedule wrapping midnight (e.g. 23:00 -> 06:00)
+        now_mins >= start || now_mins < end
+    }
+}
+
+fn is_within_current_schedule(settings: &AppSettings) -> bool {
+    use chrono::Timelike;
+    let now = chrono::Local::now();
+    let now_mins = now.hour() * 60 + now.minute();
+    is_within_schedule_window(&settings.schedule_start_time, &settings.schedule_end_time, now_mins)
+}
+
+fn pump_queued_downloads(
+    storage: &Arc<Storage>,
+    settings: &Arc<RwLock<AppSettings>>,
+    downloads: &Arc<RwLock<HashMap<String, Arc<DownloadController>>>>,
+    event_tx: &broadcast::Sender<DownloadProgressEvent>,
+) {
+    let cfg = settings.read().clone();
+    if cfg.schedule_enabled && !is_within_current_schedule(&cfg) {
+        return;
+    }
+    let max_active = cfg.max_active_downloads.max(1);
+
+    let (active_count, mut queued_candidates): (usize, Vec<(String, String, Arc<DownloadController>)>) = {
+        let map = downloads.read();
+        let active = map
+            .values()
+            .filter(|c| c.item.read().status == DownloadStatus::Downloading)
+            .count();
+        let queued: Vec<(String, String, Arc<DownloadController>)> = map
+            .iter()
+            .filter_map(|(id, ctrl)| {
+                let item = ctrl.item.read();
+                if item.status == DownloadStatus::Queued {
+                    Some((id.clone(), item.created_at.clone(), Arc::clone(ctrl)))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        (active, queued)
+    };
+
+    if active_count >= max_active || queued_candidates.is_empty() {
+        return;
+    }
+
+    // Oldest queued first (FIFO)
+    queued_candidates.sort_by(|a, b| a.1.cmp(&b.1));
+    let slots = max_active.saturating_sub(active_count);
+
+    for (dl_id, _, ctrl) in queued_candidates.into_iter().take(slots) {
+        if cfg.vpn_killswitch_enabled {
+            let custom_iface = if cfg.vpn_interface_name.trim().is_empty() {
+                None
+            } else {
+                Some(cfg.vpn_interface_name.as_str())
+            };
+            if !super::system_resilience::check_vpn_status(true, custom_iface).is_vpn_active {
+                continue;
+            }
+        }
+        {
+            let mut item = ctrl.item.write();
+            if item.status != DownloadStatus::Queued {
+                continue;
+            }
+            item.status = DownloadStatus::Downloading;
+            item.error_message = None;
+            let _ = storage.save_download(&item);
+            let _ = event_tx.send(DownloadProgressEvent::from_item(&item, 0, None));
+        }
+        ctrl.cancel_flag.store(false, Ordering::SeqCst);
+        ctrl.pause_flag.store(false, Ordering::SeqCst);
+
+        let st_c = Arc::clone(storage);
+        let cfg_c = Arc::clone(settings);
+        let dl_c = Arc::clone(downloads);
+        let tx_c = event_tx.clone();
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            handle.spawn(run_download_task(dl_id, ctrl, st_c, cfg_c, dl_c, tx_c));
+        } else {
+            tauri::async_runtime::spawn(run_download_task(dl_id, ctrl, st_c, cfg_c, dl_c, tx_c));
+        }
+    }
+    refresh_engine_keepawake(downloads, settings);
+}
+
+fn refresh_engine_keepawake(
+    downloads: &Arc<RwLock<HashMap<String, Arc<DownloadController>>>>,
+    settings: &Arc<RwLock<AppSettings>>,
+) {
+    let keep_awake_enabled = settings.read().keep_awake_during_download;
+    if !keep_awake_enabled {
+        super::system_resilience::set_system_keepawake(false);
+        return;
+    }
+    let has_active = downloads
+        .read()
+        .values()
+        .any(|c| c.item.read().status == DownloadStatus::Downloading);
+    super::system_resilience::set_system_keepawake(has_active);
+}
+
 async fn run_ytdlp_download_task(
     id: String,
     controller: Arc<DownloadController>,
     storage: Arc<Storage>,
-    _settings: Arc<RwLock<AppSettings>>,
+    settings: Arc<RwLock<AppSettings>>,
+    downloads: Arc<RwLock<HashMap<String, Arc<DownloadController>>>>,
     event_tx: broadcast::Sender<DownloadProgressEvent>,
 ) {
     let (url, dest_path_buf) = {
@@ -1268,15 +1437,18 @@ async fn run_ytdlp_download_task(
         let _ = storage.save_download(&item);
     }
 
-    let item = controller.item.read();
-    let _ = event_tx.send(DownloadProgressEvent::from_item(&item, 0, None));
+    let (file_name, avg_spd) = {
+        let item = controller.item.read();
+        let _ = event_tx.send(DownloadProgressEvent::from_item(&item, 0, None));
+        (item.file_name.clone(), item.avg_speed)
+    };
+    refresh_engine_keepawake(&downloads, &settings);
+    pump_queued_downloads(&storage, &settings, &downloads, &event_tx);
 
-    if let Ok(settings) = storage.load_settings() {
-        if settings.webhook_enabled && settings.webhook_on_complete && !settings.webhook_url.is_empty() {
-            let webhook_url = settings.webhook_url.clone();
-            let webhook_type = settings.webhook_type.clone();
-            let file_name = item.file_name.clone();
-            let avg_spd = item.avg_speed;
+    if let Ok(disk_settings) = storage.load_settings() {
+        if disk_settings.webhook_enabled && disk_settings.webhook_on_complete && !disk_settings.webhook_url.is_empty() {
+            let webhook_url = disk_settings.webhook_url.clone();
+            let webhook_type = disk_settings.webhook_type.clone();
             tokio::spawn(async move {
                 let _ = super::webhook::send_download_notification(
                     &webhook_url,
@@ -1298,6 +1470,7 @@ async fn run_download_task(
     controller: Arc<DownloadController>,
     storage: Arc<Storage>,
     settings: Arc<RwLock<AppSettings>>,
+    downloads: Arc<RwLock<HashMap<String, Arc<DownloadController>>>>,
     event_tx: broadcast::Sender<DownloadProgressEvent>,
 ) {
     let (url, resolved_by) = {
@@ -1306,7 +1479,7 @@ async fn run_download_task(
     };
 
     if resolved_by.as_deref() == Some("YT-DLP") || super::ytdlp::is_video_streaming_url(&url) {
-        run_ytdlp_download_task(id, controller, storage, settings, event_tx).await;
+        run_ytdlp_download_task(id, controller, storage, settings, downloads, event_tx).await;
         return;
     }
 
@@ -1366,7 +1539,11 @@ async fn run_download_task(
     let speed_limit = settings.read().global_speed_limit_bytes;
     let active_count = segments
         .iter()
-        .filter(|s| !s.completed && (total_size.is_none() || s.downloaded_bytes < (s.end - s.start + 1)))
+        .filter(|s| {
+            !s.completed
+                && (total_size.is_none()
+                    || s.downloaded_bytes < s.end.saturating_sub(s.start).saturating_add(1))
+        })
         .count()
         .max(1) as u64;
     let speed_limit_per_stream = if speed_limit > 0 {
@@ -1380,7 +1557,10 @@ async fn run_download_task(
     let is_magnet = url.starts_with("magnet:");
 
     for seg in segments.iter() {
-        if seg.completed || (total_size.is_some() && seg.downloaded_bytes >= (seg.end - seg.start + 1)) {
+        if seg.completed
+            || (total_size.is_some()
+                && seg.downloaded_bytes >= seg.end.saturating_sub(seg.start).saturating_add(1))
+        {
             continue;
         }
 
@@ -1395,7 +1575,18 @@ async fn run_download_task(
         } else {
             url.clone()
         };
-        let url_c = effective_url;
+        let mut alternate_urls = Vec::new();
+        alternate_urls.push(effective_url.clone());
+        if effective_url != url {
+            alternate_urls.push(url.clone());
+        }
+        if let Some(ref m_list) = mirrors {
+            for m in m_list {
+                if !alternate_urls.contains(m) {
+                    alternate_urls.push(m.clone());
+                }
+            }
+        }
         let writer_c = writer.clone();
         let chunk_tx_c = chunk_tx.clone();
         let cancel_c = Arc::clone(&cancel_flag);
@@ -1405,6 +1596,7 @@ async fn run_download_task(
 
         let cookie_c = cookie_header.clone();
         let segment_states_c = Arc::clone(&segment_states);
+        let total_segments_count = segments.len();
 
         let handle = tokio::spawn(async move {
             if is_magnet {
@@ -1420,12 +1612,16 @@ async fn run_download_task(
                     stream_limit,
                 ).await
             } else {
+                // Slight connection stagger (35ms per stream) avoids overwhelming weak home routers on burst
+                if total_segments_count > 2 && seg_idx > 0 {
+                    tokio::time::sleep(Duration::from_millis(((seg_idx as u64) % 16) * 35)).await;
+                }
                 download_segment_worker(
                     seg_idx,
                     seg_start,
                     seg_end,
                     current_offset,
-                    url_c,
+                    alternate_urls,
                     client_c,
                     writer_c,
                     chunk_tx_c,
@@ -1571,14 +1767,24 @@ async fn run_download_task(
 
             maybe_chunk = chunk_rx.recv() => {
                 if let Some((seg_idx, bytes_written)) = maybe_chunk {
-                    controller.total_downloaded.fetch_add(bytes_written, Ordering::Relaxed);
                     let mut segs = segment_states.write();
-                    if let Some(s) = segs.get_mut(seg_idx) {
-                        s.downloaded_bytes += bytes_written;
-                        if total_size.is_some() && s.downloaded_bytes >= (s.end - s.start + 1) {
-                            s.completed = true;
+                    if let Some(s) = segs.iter_mut().find(|seg| seg.index == seg_idx) {
+                        if let Some(_) = total_size {
+                            let seg_cap = s.end.saturating_sub(s.start).saturating_add(1);
+                            s.downloaded_bytes = s.downloaded_bytes.saturating_add(bytes_written).min(seg_cap);
+                            if s.downloaded_bytes >= seg_cap {
+                                s.completed = true;
+                            }
+                        } else {
+                            s.downloaded_bytes = s.downloaded_bytes.saturating_add(bytes_written);
                         }
                     }
+                    let new_total: u64 = if let Some(tot) = total_size {
+                        segs.iter().map(|seg| seg.downloaded_bytes).sum::<u64>().min(tot)
+                    } else {
+                        segs.iter().map(|seg| seg.downloaded_bytes).sum()
+                    };
+                    controller.total_downloaded.store(new_total, Ordering::Relaxed);
                 } else {
                     // All segment senders closed
                     break;
@@ -1602,6 +1808,8 @@ async fn run_download_task(
     }
 
     if cancel_flag.load(Ordering::SeqCst) {
+        refresh_engine_keepawake(&downloads, &settings);
+        pump_queued_downloads(&storage, &settings, &downloads, &event_tx);
         return;
     }
 
@@ -1609,6 +1817,8 @@ async fn run_download_task(
         let final_bytes = controller.total_downloaded.load(Ordering::Relaxed);
         let segs = segment_states.read().clone();
         let _ = storage.save_segments_checkpoint(&id, &segs, final_bytes);
+        refresh_engine_keepawake(&downloads, &settings);
+        pump_queued_downloads(&storage, &settings, &downloads, &event_tx);
         return;
     }
 
@@ -1620,14 +1830,50 @@ async fn run_download_task(
             err
         };
         fail_download(&id, &controller, &storage, &event_tx, user_friendly_err);
+        refresh_engine_keepawake(&downloads, &settings);
+        pump_queued_downloads(&storage, &settings, &downloads, &event_tx);
         return;
     }
 
-    // Flush to disk
+    // Strict 100% completion guard: ensure no segment stopped short before claiming Completed
+    if resumable && !is_magnet {
+        if let Some(tot) = total_size {
+            let final_snapshot = segment_states.read().clone();
+            let incomplete: Vec<usize> = final_snapshot
+                .iter()
+                .filter(|s| {
+                    let cap = s.end.saturating_sub(s.start).saturating_add(1);
+                    !s.completed && s.downloaded_bytes < cap
+                })
+                .map(|s| s.index + 1)
+                .collect();
+            let summed_bytes: u64 = final_snapshot.iter().map(|s| s.downloaded_bytes).sum();
+            if !incomplete.is_empty() && summed_bytes < tot {
+                fail_download(
+                    &id,
+                    &controller,
+                    &storage,
+                    &event_tx,
+                    format!(
+                        "Téléchargement incomplet ({} / {} octets, segments {:?} interrompus). Cliquez sur Réessayer pour compléter les octets manquants.",
+                        summed_bytes, tot, incomplete
+                    ),
+                );
+                refresh_engine_keepawake(&downloads, &settings);
+                pump_queued_downloads(&storage, &settings, &downloads, &event_tx);
+                return;
+            }
+        }
+    }
+
+    // Flush to disk and explicitly close writer handle before post-processing / AV / extraction
     if let Err(e) = writer.sync() {
         fail_download(&id, &controller, &storage, &event_tx, format!("Erreur d'écriture disque : {}", e));
+        refresh_engine_keepawake(&downloads, &settings);
+        pump_queued_downloads(&storage, &settings, &downloads, &event_tx);
         return;
     }
+    drop(writer);
 
     let final_bytes = controller.total_downloaded.load(Ordering::Relaxed);
     let mut final_segs = segment_states.read().clone();
@@ -1797,6 +2043,8 @@ async fn run_download_task(
         detected_checksum: controller.item.read().detected_checksum.clone(),
         checksum_source: controller.item.read().checksum_source.clone(),
     });
+    refresh_engine_keepawake(&downloads, &settings);
+    pump_queued_downloads(&storage, &settings, &downloads, &event_tx);
 
     // v1.12 Post-download: Automatic antivirus scan & archive extraction
     if let Ok(settings) = storage.load_settings() {
@@ -1883,6 +2131,16 @@ async fn run_download_task(
     }
 }
 
+#[inline]
+fn get_live_seg_end(segment_states: &Arc<RwLock<Vec<Segment>>>, seg_idx: usize, fallback_end: u64) -> u64 {
+    segment_states
+        .read()
+        .iter()
+        .find(|s| s.index == seg_idx)
+        .map(|s| s.end)
+        .unwrap_or(fallback_end)
+}
+
 async fn download_single_range(
     seg_idx: usize,
     seg_end: u64,
@@ -1896,21 +2154,67 @@ async fn download_single_range(
     range_supported: bool,
     speed_limit_per_stream: u64,
     cookie_header: &Option<String>,
+    segment_states: &Arc<RwLock<Vec<Segment>>>,
+    total_size: Option<u64>,
 ) -> Result<(), String> {
-    let mut attempts = 0;
-    let max_attempts = 5;
+    let urls = vec![url.to_string()];
+    download_single_range_resilient(
+        seg_idx,
+        seg_end,
+        current_offset,
+        &urls,
+        client,
+        writer,
+        chunk_tx,
+        cancel_flag,
+        pause_flag,
+        range_supported,
+        speed_limit_per_stream,
+        cookie_header,
+        segment_states,
+        total_size,
+    )
+    .await
+}
 
-    while attempts < max_attempts {
+async fn download_single_range_resilient(
+    seg_idx: usize,
+    seg_end: u64,
+    current_offset: &mut u64,
+    candidate_urls: &[String],
+    client: &reqwest::Client,
+    writer: &PositionalFileWriter,
+    chunk_tx: &mpsc::Sender<(usize, u64)>,
+    cancel_flag: &Arc<AtomicBool>,
+    pause_flag: &Arc<AtomicBool>,
+    range_supported: bool,
+    speed_limit_per_stream: u64,
+    cookie_header: &Option<String>,
+    segment_states: &Arc<RwLock<Vec<Segment>>>,
+    total_size: Option<u64>,
+) -> Result<(), String> {
+    let mut attempts: usize = 0;
+    let max_consecutive_failures: usize = 30;
+    let mut non_range_restarts: usize = 0;
+    let mut url_idx: usize = 0;
+
+    while attempts < max_consecutive_failures {
         if cancel_flag.load(Ordering::SeqCst) || pause_flag.load(Ordering::SeqCst) {
             return Ok(());
         }
 
-        if range_supported && *current_offset > seg_end {
+        let active_url = candidate_urls
+            .get(url_idx % candidate_urls.len().max(1))
+            .map(|s| s.as_str())
+            .unwrap_or("");
+
+        let live_seg_end = get_live_seg_end(segment_states, seg_idx, seg_end);
+        if range_supported && *current_offset > live_seg_end {
             return Ok(());
         }
 
-        let mut req = client.get(url);
-        if let Some(ref_val) = get_default_referer(url) {
+        let mut req = client.get(active_url);
+        if let Some(ref_val) = get_default_referer(active_url) {
             req = req.header(REFERER, ref_val);
         }
         if let Some(ref c) = cookie_header {
@@ -1919,83 +2223,249 @@ async fn download_single_range(
             }
         }
         if range_supported {
-            req = req.header(RANGE, format!("bytes={}-{}", *current_offset, seg_end));
+            req = req.header(RANGE, format!("bytes={}-{}", *current_offset, live_seg_end));
         }
 
         let res = match req.send().await {
             Ok(r) => r,
-            Err(_e) => {
+            Err(e) => {
                 attempts += 1;
-                let backoff_ms = 500 * (1 << attempts) + (rand::random::<u64>() % 200);
+                if candidate_urls.len() > 1 && attempts % 2 == 0 {
+                    url_idx = (url_idx + 1) % candidate_urls.len();
+                }
+                eprintln!(
+                    "[Scheduler] Segment #{} échec connexion (tentative {}/{}): {}",
+                    seg_idx + 1,
+                    attempts,
+                    max_consecutive_failures,
+                    e
+                );
+                let backoff_ms = (1000u64 * (1u64 << attempts.min(4))).min(15_000) + (rand::random::<u64>() % 750);
                 tokio::time::sleep(Duration::from_millis(backoff_ms)).await;
                 continue;
             }
         };
 
-        if range_supported && res.status() != reqwest::StatusCode::PARTIAL_CONTENT {
-            if res.status() == reqwest::StatusCode::FORBIDDEN {
-                return Err("Le serveur a refusé la requête (HTTP 403 Forbidden). Le lien est peut-être expiré ou le serveur interdit les téléchargements segmentés.".to_string());
-            } else if attempts == 0 && res.status().is_success() && *current_offset == 0 {
-                // Accept 200 if starting from byte 0
-            } else {
-                return Err(format!("Le serveur n'a pas répondu avec HTTP 206 Partial Content (Statut: {})", res.status()));
+        let status = res.status();
+
+        // Retry transient server errors (408, 429, 500, 502, 503, 504) with backoff & optional mirror switch
+        if status.is_server_error()
+            || status == reqwest::StatusCode::TOO_MANY_REQUESTS
+            || status == reqwest::StatusCode::REQUEST_TIMEOUT
+        {
+            attempts += 1;
+            if candidate_urls.len() > 1 {
+                url_idx = (url_idx + 1) % candidate_urls.len();
             }
-        } else if !range_supported && !res.status().is_success() {
-            if res.status() == reqwest::StatusCode::FORBIDDEN {
-                return Err("Le serveur a refusé la requête (HTTP 403 Forbidden). Le lien est peut-être expiré ou nécessite une authentification.".to_string());
+            eprintln!(
+                "[Scheduler] Segment #{} statut transitoire {} (tentative {}/{})",
+                seg_idx + 1,
+                status,
+                attempts,
+                max_consecutive_failures
+            );
+            let backoff_ms = (1500u64 * (1u64 << attempts.min(4))).min(16_000) + (rand::random::<u64>() % 1000);
+            tokio::time::sleep(Duration::from_millis(backoff_ms)).await;
+            continue;
+        }
+
+        if range_supported && status != reqwest::StatusCode::PARTIAL_CONTENT {
+            if candidate_urls.len() > 1 && url_idx + 1 < candidate_urls.len() {
+                url_idx += 1;
+                attempts += 1;
+                continue;
+            }
+            if status == reqwest::StatusCode::FORBIDDEN || status == reqwest::StatusCode::UNAUTHORIZED {
+                return Err(format!(
+                    "Accès refusé par le serveur (HTTP {}). Le lien temporaire a peut-être expiré ou le serveur interdit le multi-flux.",
+                    status.as_u16()
+                ));
+            } else if status == reqwest::StatusCode::GONE {
+                return Err("Le lien de téléchargement a expiré (HTTP 410 Gone). Veuillez actualiser l'URL du lien.".to_string());
+            } else if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
+                let current_end = get_live_seg_end(segment_states, seg_idx, seg_end);
+                if *current_offset >= current_end {
+                    return Ok(());
+                }
+                return Err(format!("Plage Range non satisfiable par le serveur (HTTP 416, offset: {}, end: {})", *current_offset, current_end));
+            } else if status.is_success() && *current_offset == 0 {
+                // Accept 200 OK if starting from byte 0
             } else {
-                return Err(format!("Échec HTTP du serveur (Statut: {})", res.status()));
+                return Err(format!("Le serveur n'a pas répondu avec HTTP 206 Partial Content (Statut: {})", status));
+            }
+        } else if !range_supported && !status.is_success() {
+            if candidate_urls.len() > 1 && url_idx + 1 < candidate_urls.len() {
+                url_idx += 1;
+                attempts += 1;
+                continue;
+            }
+            if status == reqwest::StatusCode::FORBIDDEN || status == reqwest::StatusCode::UNAUTHORIZED {
+                return Err(format!(
+                    "Accès refusé par le serveur (HTTP {}). Le lien a peut-être expiré ou nécessite une authentification.",
+                    status.as_u16()
+                ));
+            } else if status == reqwest::StatusCode::GONE {
+                return Err("Le lien de téléchargement a expiré (HTTP 410 Gone). Veuillez actualiser l'URL du lien.".to_string());
+            } else {
+                return Err(format!("Échec HTTP du serveur (Statut: {})", status));
             }
         }
 
         let mut stream = res.bytes_stream();
         let mut stream_error = false;
+        let mut premature_eof = false;
+        let mut bytes_received_in_stream: u64 = 0;
 
-        while let Some(chunk_res) = stream.next().await {
+        // Adaptive idle stall timeout: 45s base, stretching up to 90s for slow/weak connections
+        let adaptive_stall_secs = 45 + ((attempts as u64) * 5).min(45);
+
+        loop {
             if cancel_flag.load(Ordering::SeqCst) || pause_flag.load(Ordering::SeqCst) {
                 return Ok(());
             }
 
-            match chunk_res {
-                Ok(chunk) => {
+            let current_live_end = get_live_seg_end(segment_states, seg_idx, seg_end);
+            if range_supported && *current_offset > current_live_end {
+                return Ok(());
+            }
+
+            let chunk_opt = tokio::time::timeout(Duration::from_secs(adaptive_stall_secs), stream.next()).await;
+
+            match chunk_opt {
+                Ok(Some(Ok(chunk))) => {
                     let len = chunk.len();
                     if len == 0 {
                         continue;
                     }
 
-                    if let Err(e) = writer.write_at(*current_offset, &chunk) {
+                    let bound_end = get_live_seg_end(segment_states, seg_idx, seg_end);
+                    let write_slice = if range_supported {
+                        if *current_offset > bound_end {
+                            return Ok(());
+                        }
+                        let remaining_for_seg = (bound_end - *current_offset + 1) as usize;
+                        if len > remaining_for_seg {
+                            &chunk[..remaining_for_seg]
+                        } else {
+                            &chunk[..]
+                        }
+                    } else {
+                        &chunk[..]
+                    };
+
+                    if write_slice.is_empty() {
+                        return Ok(());
+                    }
+
+                    if let Err(e) = writer.write_at(*current_offset, write_slice) {
                         return Err(format!("Erreur d'écriture sur disque : {}", e));
                     }
 
-                    *current_offset += len as u64;
-                    if let Err(_) = chunk_tx.send((seg_idx, len as u64)).await {
+                    let written_len = write_slice.len() as u64;
+                    *current_offset += written_len;
+                    bytes_received_in_stream += written_len;
+
+                    if let Err(_) = chunk_tx.send((seg_idx, written_len)).await {
+                        return Ok(());
+                    }
+
+                    if range_supported && *current_offset > bound_end {
                         return Ok(());
                     }
 
                     if speed_limit_per_stream > 0 {
-                        let expected_micros = (len as u64 * 1_000_000) / speed_limit_per_stream;
+                        let expected_micros = (written_len * 1_000_000) / speed_limit_per_stream;
                         if expected_micros > 0 {
                             tokio::time::sleep(Duration::from_micros(expected_micros)).await;
                         }
                     }
                 }
-                Err(_e) => {
+                Ok(Some(Err(e))) => {
+                    eprintln!(
+                        "[Scheduler] Segment #{} coupure réseau après {} octets : {}",
+                        seg_idx + 1,
+                        bytes_received_in_stream,
+                        e
+                    );
+                    stream_error = true;
+                    break;
+                }
+                Ok(None) => {
+                    let bound_end = get_live_seg_end(segment_states, seg_idx, seg_end);
+                    if range_supported && *current_offset <= bound_end {
+                        eprintln!(
+                            "[Scheduler] Segment #{} fin de flux prématurée (EOF à {}/{}), reprise automatique...",
+                            seg_idx + 1,
+                            *current_offset,
+                            bound_end
+                        );
+                        stream_error = true;
+                        premature_eof = true;
+                    } else if !range_supported {
+                        if let Some(tot) = total_size {
+                            if *current_offset < tot {
+                                if non_range_restarts < 4 {
+                                    non_range_restarts += 1;
+                                    eprintln!(
+                                        "[Scheduler] Flux non-Range coupé à {}/{}, redémarrage propre ({}/4)...",
+                                        *current_offset, tot, non_range_restarts
+                                    );
+                                    // Reset progress cleanly before restarting from offset 0
+                                    *current_offset = 0;
+                                    {
+                                        let mut segs = segment_states.write();
+                                        if let Some(s) = segs.iter_mut().find(|seg| seg.index == seg_idx) {
+                                            s.downloaded_bytes = 0;
+                                            s.completed = false;
+                                        }
+                                    }
+                                    stream_error = true;
+                                } else {
+                                    return Err(format!(
+                                        "Connexion interrompue par le serveur à {} / {} octets (le serveur ne supporte pas la reprise HTTP Range 206).",
+                                        *current_offset, tot
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                    break;
+                }
+                Err(_) => {
+                    eprintln!(
+                        "[Scheduler] Segment #{} inactivité réseau (timeout {}s sans octet reçu)",
+                        seg_idx + 1,
+                        adaptive_stall_secs
+                    );
                     stream_error = true;
                     break;
                 }
             }
         }
 
+        if bytes_received_in_stream > 0 && range_supported {
+            attempts = 0;
+        }
+
         if !stream_error {
             return Ok(());
         }
 
+        if premature_eof && bytes_received_in_stream > 0 {
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            continue;
+        }
+
         attempts += 1;
-        let backoff_ms = 500 * (1 << attempts) + (rand::random::<u64>() % 200);
+        let backoff_ms = (1000u64 * (1u64 << attempts.min(4))).min(15_000) + (rand::random::<u64>() % 750);
         tokio::time::sleep(Duration::from_millis(backoff_ms)).await;
     }
 
-    Err(format!("Échec du segment #{} après {} tentatives", seg_idx + 1, max_attempts))
+    Err(format!(
+        "Échec du segment #{} après {} tentatives consécutives sans progression",
+        seg_idx + 1,
+        max_consecutive_failures
+    ))
 }
 
 async fn download_segment_worker(
@@ -2003,7 +2473,7 @@ async fn download_segment_worker(
     _seg_start: u64,
     mut seg_end: u64,
     mut current_offset: u64,
-    url: String,
+    candidate_urls: Vec<String>,
     client: reqwest::Client,
     writer: PositionalFileWriter,
     chunk_tx: mpsc::Sender<(usize, u64)>,
@@ -2020,11 +2490,11 @@ async fn download_segment_worker(
             return Ok(());
         }
 
-        let res = download_single_range(
+        let res = download_single_range_resilient(
             seg_idx,
             seg_end,
             &mut current_offset,
-            &url,
+            &candidate_urls,
             &client,
             &writer,
             &chunk_tx,
@@ -2033,6 +2503,8 @@ async fn download_segment_worker(
             range_supported,
             speed_limit_per_stream,
             &cookie_header,
+            &segment_states,
+            total_size,
         ).await;
 
         if let Err(e) = res {
@@ -2043,11 +2515,13 @@ async fn download_segment_worker(
             return Ok(());
         }
 
-        // Mark segment as completed
+        // Mark segment as completed cleanly using live segment end
         {
             let mut segs = segment_states.write();
             if let Some(s) = segs.iter_mut().find(|s| s.index == seg_idx) {
-                s.completed = true;
+                if !range_supported || current_offset > s.end {
+                    s.completed = true;
+                }
             }
         }
 
@@ -2055,10 +2529,10 @@ async fn download_segment_worker(
             break;
         }
 
-        // 1. Work Stealing (v1.14): dynamically split and steal the largest unfinished segment
+        // Work Stealing: dynamically split and steal half of the largest remaining unfinished segment (>= 1 MB)
         let steal_candidate = {
             let mut segs = segment_states.write();
-            super::work_stealing::WorkStealer::try_steal_work(&mut segs, None)
+            super::work_stealing::WorkStealer::try_steal_work(&mut segs, Some(512 * 1024))
         };
 
         if let Some(candidate) = steal_candidate {
@@ -2080,39 +2554,6 @@ async fn download_segment_worker(
             seg_end = candidate.stolen_end;
             current_offset = candidate.stolen_start;
             continue;
-        }
-
-        // 2. Endgame Mode (v1.14): duplicate lagging tail bytes to eliminate straggler tail latency
-        if let Some(tot) = total_size {
-            let lagging = {
-                let segs = segment_states.read();
-                let downloaded_approx: u64 = segs.iter().map(|s| s.downloaded_bytes).sum();
-                if super::endgame::EndgameCoordinator::is_endgame_active(Some(tot), downloaded_approx, &segs) {
-                    super::endgame::EndgameCoordinator::get_lagging_ranges(&segs)
-                } else {
-                    Vec::new()
-                }
-            };
-
-            if let Some((_lag_idx, lag_start, lag_end)) = lagging.first() {
-                if *lag_start < *lag_end && (lag_end - lag_start + 1) >= 8192 {
-                    let mut race_offset = *lag_start;
-                    let _ = download_single_range(
-                        seg_idx,
-                        *lag_end,
-                        &mut race_offset,
-                        &url,
-                        &client,
-                        &writer,
-                        &chunk_tx,
-                        &cancel_flag,
-                        &pause_flag,
-                        range_supported,
-                        speed_limit_per_stream,
-                        &cookie_header,
-                    ).await;
-                }
-            }
         }
 
         break;
@@ -2198,4 +2639,124 @@ fn fail_download(
     }
 
     let _ = event_tx.send(DownloadProgressEvent::from_item(&item, 0, None));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    #[tokio::test]
+    async fn test_download_single_range_recovers_from_premature_eof() {
+        let total_size = 64 * 1024usize;
+        let payload: Vec<u8> = (0..total_size).map(|i| ((i * 31 + 7) % 256) as u8).collect();
+        let payload_arc = Arc::new(payload.clone());
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = listener.accept().await {
+                let data = Arc::clone(&payload_arc);
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 2048];
+                    let n = match sock.read(&mut buf).await {
+                        Ok(n) if n > 0 => n,
+                        _ => return,
+                    };
+                    let req = String::from_utf8_lossy(&buf[..n]);
+                    let mut start = 0usize;
+                    let mut end = data.len() - 1;
+                    for line in req.lines() {
+                        if let Some(val) = line.to_lowercase().strip_prefix("range: bytes=") {
+                            let parts: Vec<&str> = val.split('-').collect();
+                            if parts.len() == 2 {
+                                start = parts[0].trim().parse::<usize>().unwrap_or(0);
+                                end = parts[1].trim().parse::<usize>().unwrap_or(data.len() - 1);
+                            }
+                        }
+                    }
+
+                    // Advertise full range length, then cut off after 16 KB (premature clean EOF!)
+                    let advertised_len = end - start + 1;
+                    let send_len = advertised_len.min(16 * 1024);
+                    let headers = format!(
+                        "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {}-{}/{}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        start, end, data.len(), send_len
+                    );
+                    let _ = sock.write_all(headers.as_bytes()).await;
+                    let _ = sock.write_all(&data[start..start + send_len]).await;
+                    let _ = sock.shutdown().await;
+                });
+            }
+        });
+
+        let temp_file = std::env::temp_dir().join(format!("hdm_eof_test_{}.bin", uuid::Uuid::new_v4()));
+        let writer = PositionalFileWriter::open_or_create(&temp_file, Some(total_size as u64)).unwrap();
+        let client = reqwest::Client::new();
+        let (chunk_tx, mut chunk_rx) = mpsc::channel(128);
+        let cancel_flag = Arc::new(AtomicBool::new(false));
+        let pause_flag = Arc::new(AtomicBool::new(false));
+        let segment_states = Arc::new(RwLock::new(vec![Segment {
+            index: 0,
+            start: 0,
+            end: (total_size - 1) as u64,
+            downloaded_bytes: 0,
+            completed: false,
+            speed: 0,
+        }]));
+
+        let mut offset = 0u64;
+        let url = format!("http://{}/truncated.bin", addr);
+
+        let rx_drain = tokio::spawn(async move {
+            let mut sum = 0u64;
+            while let Some((_, bytes)) = chunk_rx.recv().await {
+                sum += bytes;
+            }
+            sum
+        });
+
+        let res = download_single_range(
+            0,
+            (total_size - 1) as u64,
+            &mut offset,
+            &url,
+            &client,
+            &writer,
+            &chunk_tx,
+            &cancel_flag,
+            &pause_flag,
+            true,
+            0,
+            &None,
+            &segment_states,
+            Some(total_size as u64),
+        )
+        .await;
+
+        drop(chunk_tx);
+        let reported_bytes = rx_drain.await.unwrap();
+        assert!(res.is_ok(), "Premature EOF recovery must succeed cleanly: {:?}", res);
+        assert_eq!(offset, total_size as u64);
+        assert_eq!(reported_bytes, total_size as u64);
+
+        writer.sync().unwrap();
+        drop(writer);
+        let written = std::fs::read(&temp_file).unwrap();
+        assert_eq!(written, payload);
+        let _ = std::fs::remove_file(&temp_file);
+    }
+
+    #[test]
+    fn test_night_schedule_window_handling() {
+        // Overnight schedule 23:00 (1380) to 06:00 (360)
+        assert!(is_within_schedule_window("23:00", "06:00", 23 * 60 + 30));
+        assert!(is_within_schedule_window("23:00", "06:00", 2 * 60));
+        assert!(!is_within_schedule_window("23:00", "06:00", 14 * 60));
+        // Standard window 02:00 (120) to 06:00 (360)
+        assert!(is_within_schedule_window("02:00", "06:00", 3 * 60));
+        assert!(!is_within_schedule_window("02:00", "06:00", 1 * 60));
+    }
 }

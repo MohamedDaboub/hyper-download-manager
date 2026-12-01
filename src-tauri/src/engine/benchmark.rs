@@ -1,6 +1,9 @@
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+
+use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
@@ -10,7 +13,7 @@ pub struct NetworkPingTarget {
     pub name: String,
     pub host: String,
     pub latency_ms: f64,
-    pub status: String,
+    pub status: String, // "ok" | "unreachable"
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -44,6 +47,18 @@ pub struct ConcurrencyBenchmarkLevel {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BenchmarkProgressEvent {
+    pub phase: String, // "ping" | "selecting_server" | "multi_stream" | "concurrency" | "completed"
+    pub streams: Option<usize>,
+    pub concurrent_downloads: Option<usize>,
+    pub live_speed_mb_s: f64,
+    pub live_speed_mbps: f64,
+    pub step_progress_pct: f64,
+    pub server_name: Option<String>,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BenchmarkReport {
     pub id: String,
     pub timestamp: String,
@@ -59,6 +74,12 @@ pub struct BenchmarkReport {
     pub optimal_concurrent_downloads: usize,
     pub connection_tier: String,
     pub recommendations: Vec<String>,
+    #[serde(default)]
+    pub server_used: String,
+    #[serde(default)]
+    pub is_live_internet: bool,
+    #[serde(default)]
+    pub isp_info: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -67,6 +88,16 @@ pub struct BenchmarkRunOptions {
     pub custom_url: Option<String>,
     pub max_streams: Option<usize>,
     pub test_bytes: Option<u64>,
+}
+
+#[derive(Debug, Clone)]
+enum TargetSource {
+    /// Standard HTTP server supporting Range: bytes=start-end over a large static binary
+    RangeUrl { url: String, total_size: u64 },
+    /// Cloudflare dynamic payload endpoint (?bytes=N)
+    CloudflareEdge,
+    /// Ephemeral local loopback test server
+    LocalServer { url: String, total_size: u64 },
 }
 
 /// Start an ephemeral in-memory Range server to test local/hardware multi-stream scaling without internet variance
@@ -151,73 +182,100 @@ pub async fn start_ephemeral_benchmark_server(data_size: usize) -> (SocketAddr, 
     (addr, shutdown_tx)
 }
 
-/// Measures latency and jitter against distributed public DNS / CDN endpoints
+/// Measures genuine RTT latency and jitter against distributed Anycast / CDN endpoints.
+/// Uses a connection warmup followed by keep-alive probes so TLS handshakes don't skew RTT.
 pub async fn measure_ping_and_jitter() -> NetworkPingReport {
     let endpoints = vec![
-        ("Cloudflare CDN", "https://1.1.1.1/cdn-cgi/trace"),
-        ("Google Public DNS", "https://dns.google"),
-        ("Quad9 Global DNS", "https://dns.quad9.net"),
-        ("Fastly CDN Edge", "https://fastly.com"),
+        ("Cloudflare Anycast", "https://1.1.1.1/cdn-cgi/trace"),
+        ("Google Edge", "https://www.google.com/generate_204"),
+        ("Quad9 Global DNS", "https://dns.quad9.net/"),
+        ("OVH Proof Backbone", "https://proof.ovh.net/"),
     ];
 
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_millis(2500))
-        .danger_accept_invalid_certs(true)
+        .connect_timeout(Duration::from_millis(2500))
+        .timeout(Duration::from_millis(3000))
+        .pool_max_idle_per_host(4)
+        .tcp_nodelay(true)
         .build()
         .unwrap_or_else(|_| reqwest::Client::new());
 
     let mut targets = Vec::new();
-    let mut latencies: Vec<f64> = Vec::new();
-    let mut failures = 0;
+    let mut all_samples: Vec<f64> = Vec::new();
+    let mut total_probes = 0usize;
+    let mut failed_probes = 0usize;
 
     for (name, url) in endpoints {
-        let t0 = Instant::now();
-        let res = client.get(url).send().await;
-        let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+        // Warmup request to establish DNS + TCP + TLS session
+        let warmup_ok = client.head(url).send().await.is_ok();
+        let mut target_samples = Vec::new();
 
-        match res {
-            Ok(resp) if resp.status().is_success() || resp.status().is_redirection() => {
-                latencies.push(elapsed_ms);
-                targets.push(NetworkPingTarget {
-                    name: name.to_string(),
-                    host: url.to_string(),
-                    latency_ms: (elapsed_ms * 10.0).round() / 10.0,
-                    status: "ok".to_string(),
-                });
+        for _ in 0..3 {
+            total_probes += 1;
+            let t0 = Instant::now();
+            let res = if warmup_ok {
+                client.head(url).send().await
+            } else {
+                client.get(url).send().await
+            };
+            let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+
+            match res {
+                Ok(resp) if resp.status().as_u16() < 500 => {
+                    target_samples.push(elapsed_ms);
+                    all_samples.push(elapsed_ms);
+                }
+                _ => {
+                    failed_probes += 1;
+                }
             }
-            _ => {
-                failures += 1;
-                // Add fallback simulated ping if offline/sandboxed
-                let simulated = 18.5 + (targets.len() as f64 * 4.2);
-                latencies.push(simulated);
-                targets.push(NetworkPingTarget {
-                    name: name.to_string(),
-                    host: url.to_string(),
-                    latency_ms: simulated,
-                    status: "fallback".to_string(),
-                });
-            }
+        }
+
+        if target_samples.is_empty() {
+            targets.push(NetworkPingTarget {
+                name: name.to_string(),
+                host: url.to_string(),
+                latency_ms: 0.0,
+                status: "unreachable".to_string(),
+            });
+        } else {
+            // Take median/average of warm probes for clean reading
+            target_samples.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            let avg_target = target_samples.iter().sum::<f64>() / (target_samples.len() as f64);
+            targets.push(NetworkPingTarget {
+                name: name.to_string(),
+                host: url.to_string(),
+                latency_ms: (avg_target * 10.0).round() / 10.0,
+                status: "ok".to_string(),
+            });
         }
     }
 
-    let min = latencies.iter().cloned().fold(f64::INFINITY, f64::min);
-    let max = latencies.iter().cloned().fold(0.0, f64::max);
-    let avg = if !latencies.is_empty() {
-        latencies.iter().sum::<f64>() / (latencies.len() as f64)
-    } else {
-        20.0
-    };
+    if all_samples.is_empty() {
+        return NetworkPingReport {
+            avg_latency_ms: 0.0,
+            min_latency_ms: 0.0,
+            max_latency_ms: 0.0,
+            jitter_ms: 0.0,
+            packet_loss_pct: 100.0,
+            targets,
+        };
+    }
 
-    // Calculate jitter: average difference between consecutive pairs
+    let min = all_samples.iter().cloned().fold(f64::INFINITY, f64::min);
+    let max = all_samples.iter().cloned().fold(0.0, f64::max);
+    let avg = all_samples.iter().sum::<f64>() / (all_samples.len() as f64);
+
+    // Real consecutive RTT jitter (RFC 3550 style mean delta)
     let mut diff_sum = 0.0;
     let mut diff_count = 0;
-    for i in 1..latencies.len() {
-        diff_sum += (latencies[i] - latencies[i - 1]).abs();
+    for i in 1..all_samples.len() {
+        diff_sum += (all_samples[i] - all_samples[i - 1]).abs();
         diff_count += 1;
     }
-    let jitter = if diff_count > 0 { diff_sum / (diff_count as f64) } else { 2.1 };
-    let loss_pct = if !targets.is_empty() {
-        (failures as f64 / targets.len() as f64) * 100.0
+    let jitter = if diff_count > 0 { diff_sum / (diff_count as f64) } else { 0.0 };
+    let loss_pct = if total_probes > 0 {
+        (failed_probes as f64 / total_probes as f64) * 100.0
     } else {
         0.0
     };
@@ -232,69 +290,400 @@ pub async fn measure_ping_and_jitter() -> NetworkPingReport {
     }
 }
 
-/// Runs progressive multi-stream and concurrent download benchmark
-pub async fn run_multi_stream_benchmark(opts: BenchmarkRunOptions) -> BenchmarkReport {
+/// Probes Cloudflare edge metadata headers to identify the nearest CDN PoP & user city/ASN
+async fn detect_cloudflare_edge_info() -> Option<String> {
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_millis(2000))
+        .timeout(Duration::from_millis(2500))
+        .build()
+        .ok()?;
+
+    let resp = client.get("https://speed.cloudflare.com/__down?bytes=1024").send().await.ok()?;
+    let headers = resp.headers();
+    let colo = headers.get("cf-meta-colo").and_then(|v| v.to_str().ok()).unwrap_or("");
+    let city = headers.get("cf-meta-city").and_then(|v| v.to_str().ok()).unwrap_or("");
+    let asn = headers.get("cf-meta-asn").and_then(|v| v.to_str().ok()).unwrap_or("");
+    let decoded_city = city.replace("%20", " ");
+
+    if !colo.is_empty() || !asn.is_empty() {
+        let mut parts = Vec::new();
+        if !colo.is_empty() {
+            parts.push(format!("Edge {}", colo));
+        }
+        if !decoded_city.is_empty() {
+            parts.push(decoded_city);
+        }
+        if !asn.is_empty() {
+            parts.push(format!("AS{}", asn));
+        }
+        return Some(parts.join(" • "));
+    }
+    None
+}
+
+/// Selects the best real internet CDN target (or user's custom URL)
+async fn select_real_target(
+    custom_url: Option<&str>,
+    http1_client: &reqwest::Client,
+) -> Result<(String, TargetSource), String> {
+    if let Some(raw) = custom_url {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() {
+            let probe = http1_client
+                .get(trimmed)
+                .header("Range", "bytes=0-1023")
+                .timeout(Duration::from_secs(5))
+                .send()
+                .await
+                .map_err(|e| format!("URL personnalisée inaccessible : {}", e))?;
+
+            if !probe.status().is_success() {
+                return Err(format!("L'URL personnalisée a répondu HTTP {}", probe.status()));
+            }
+
+            let mut total_size = 100 * 1024 * 1024u64;
+            if probe.status() == reqwest::StatusCode::PARTIAL_CONTENT {
+                if let Some(cr) = probe.headers().get("content-range").and_then(|v| v.to_str().ok()) {
+                    if let Some(slash) = cr.rfind('/') {
+                        if let Ok(parsed) = cr[slash + 1..].trim().parse::<u64>() {
+                            total_size = parsed;
+                        }
+                    }
+                }
+            } else if let Some(cl) = probe.headers().get("content-length").and_then(|v| v.to_str().ok()) {
+                if let Ok(parsed) = cl.trim().parse::<u64>() {
+                    total_size = parsed;
+                }
+            }
+
+            let domain = url::Url::parse(trimmed)
+                .ok()
+                .and_then(|u| u.host_str().map(|s| s.to_string()))
+                .unwrap_or_else(|| "Serveur personnalisé".to_string());
+
+            return Ok((
+                format!("URL personnalisée ({})", domain),
+                TargetSource::RangeUrl {
+                    url: trimmed.to_string(),
+                    total_size: total_size.max(1024 * 1024),
+                },
+            ));
+        }
+    }
+
+    // Priority 1: OVH Proof 100MB (true HTTP 206 Range across multi-socket TCP connections)
+    let ovh_candidates = [
+        ("OVH Backbone EU (proof.ovh.net)", "https://proof.ovh.net/files/100Mb.dat", 104_857_600u64),
+        ("OVH Backbone NA (proof.ovh.ca)", "https://proof.ovh.ca/files/100Mb.dat", 104_857_600u64),
+        ("CacheFly Global CDN (100MB)", "https://cachefly.cachefly.net/100mb.test", 104_857_600u64),
+    ];
+
+    for (label, url, default_sz) in ovh_candidates {
+        if let Ok(resp) = http1_client
+            .get(url)
+            .header("Range", "bytes=0-1023")
+            .timeout(Duration::from_secs(3))
+            .send()
+            .await
+        {
+            if resp.status() == reqwest::StatusCode::PARTIAL_CONTENT {
+                let mut total_size = default_sz;
+                if let Some(cr) = resp.headers().get("content-range").and_then(|v| v.to_str().ok()) {
+                    if let Some(slash) = cr.rfind('/') {
+                        if let Ok(parsed) = cr[slash + 1..].trim().parse::<u64>() {
+                            total_size = parsed;
+                        }
+                    }
+                }
+                return Ok((
+                    label.to_string(),
+                    TargetSource::RangeUrl {
+                        url: url.to_string(),
+                        total_size,
+                    },
+                ));
+            }
+        }
+    }
+
+    // Priority 2: Cloudflare Anycast Speed Edge
+    if let Ok(resp) = http1_client
+        .get("https://speed.cloudflare.com/__down?bytes=1024")
+        .timeout(Duration::from_secs(3))
+        .send()
+        .await
+    {
+        if resp.status().is_success() {
+            return Ok(("Cloudflare Global Speed Edge".to_string(), TargetSource::CloudflareEdge));
+        }
+    }
+
+    Err("Aucun serveur de test Internet accessible (vérifiez votre connexion Internet, ou sélectionnez le mode « Moteur Loopback » pour tester le moteur en local).".to_string())
+}
+
+/// Runs a time-boxed multi-socket HTTP download wave and streams genuine measured speed in real time
+async fn run_timed_transfer_wave<F>(
+    client: &reqwest::Client,
+    target: &TargetSource,
+    connections: usize,
+    duration_window: Duration,
+    max_bytes_for_local: Option<u64>,
+    phase: &str,
+    streams_label: Option<usize>,
+    concurrency_label: Option<usize>,
+    server_name: &str,
+    progress_cb: &F,
+) -> (u64, u64, f64, f64)
+where
+    F: Fn(BenchmarkProgressEvent) + Send + Sync,
+{
+    let total_bytes = Arc::new(AtomicU64::new(0));
+    let stop_flag = Arc::new(AtomicBool::new(false));
+    let t_start = Instant::now();
+
+    let mut handles = Vec::with_capacity(connections);
+
+    for i in 0..connections {
+        let c = client.clone();
+        let src = target.clone();
+        let bytes_counter = Arc::clone(&total_bytes);
+        let stop = Arc::clone(&stop_flag);
+
+        handles.push(tokio::spawn(async move {
+            while !stop.load(Ordering::Relaxed) {
+                let req = match &src {
+                    TargetSource::RangeUrl { url, total_size } => {
+                        let span = (*total_size / (connections.max(1) as u64)).max(1024 * 1024);
+                        let start = ((i as u64) * span) % (*total_size);
+                        let end = (start + span - 1).min(total_size.saturating_sub(1));
+                        c.get(url).header("Range", format!("bytes={}-{}", start, end))
+                    }
+                    TargetSource::CloudflareEdge => {
+                        // 25 MB slice per request over independent HTTP/1.1 TCP connections
+                        c.get("https://speed.cloudflare.com/__down?bytes=26214400")
+                    }
+                    TargetSource::LocalServer { url, total_size } => {
+                        let effective = max_bytes_for_local.unwrap_or(*total_size);
+                        let chunk = effective / (connections.max(1) as u64);
+                        let start = (i as u64) * chunk;
+                        let end = if i == connections - 1 {
+                            effective.saturating_sub(1)
+                        } else {
+                            ((i as u64) + 1) * chunk - 1
+                        };
+                        c.get(url).header("Range", format!("bytes={}-{}", start, end))
+                    }
+                };
+
+                match req.send().await {
+                    Ok(resp) if resp.status().is_success() => {
+                        let mut stream = resp.bytes_stream();
+                        while let Some(chunk_res) = stream.next().await {
+                            if stop.load(Ordering::Relaxed) {
+                                break;
+                            }
+                            if let Ok(chunk) = chunk_res {
+                                bytes_counter.fetch_add(chunk.len() as u64, Ordering::Relaxed);
+                            } else {
+                                break;
+                            }
+                        }
+                    }
+                    _ => break,
+                }
+
+                // Loopback test completes after 1 pass of its exact test_size buffer
+                if matches!(src, TargetSource::LocalServer { .. }) {
+                    break;
+                }
+            }
+        }));
+    }
+
+    // Live telemetry sampler & deadline controller
+    let is_local = matches!(target, TargetSource::LocalServer { .. });
+    let mut last_sample_time = Instant::now();
+    let mut last_sample_bytes = 0u64;
+    let mut warmup_bytes = 0u64;
+    let mut warmup_captured = false;
+    let warmup_threshold = Duration::from_millis(250);
+
+    loop {
+        tokio::time::sleep(Duration::from_millis(120)).await;
+        let elapsed = t_start.elapsed();
+        let current_bytes = total_bytes.load(Ordering::Relaxed);
+
+        if !warmup_captured && elapsed >= warmup_threshold {
+            warmup_bytes = current_bytes;
+            warmup_captured = true;
+        }
+
+        let dt = last_sample_time.elapsed().as_secs_f64().max(0.01);
+        let d_bytes = current_bytes.saturating_sub(last_sample_bytes);
+        let instant_mb_s = ((d_bytes as f64) / (1024.0 * 1024.0)) / dt;
+        let avg_so_far_mb_s = ((current_bytes as f64) / (1024.0 * 1024.0)) / elapsed.as_secs_f64().max(0.05);
+        let live_mb_s = if instant_mb_s > 0.01 {
+            instant_mb_s * 0.6 + avg_so_far_mb_s * 0.4
+        } else {
+            avg_so_far_mb_s
+        };
+
+        last_sample_time = Instant::now();
+        last_sample_bytes = current_bytes;
+
+        let step_pct = ((elapsed.as_secs_f64() / duration_window.as_secs_f64()) * 100.0).min(100.0);
+
+        progress_cb(BenchmarkProgressEvent {
+            phase: phase.to_string(),
+            streams: streams_label,
+            concurrent_downloads: concurrency_label,
+            live_speed_mb_s: (live_mb_s * 100.0).round() / 100.0,
+            live_speed_mbps: (live_mb_s * 8.0 * 100.0).round() / 100.0,
+            step_progress_pct: step_pct,
+            server_name: Some(server_name.to_string()),
+            message: if let Some(s) = streams_label {
+                format!("Mesure réelle sur {} ({} flux TCP)...", server_name, s)
+            } else if let Some(c) = concurrency_label {
+                format!("Test de saturation ({} téléchargements simultanés)...", c)
+            } else {
+                format!("Test de débit en cours sur {}...", server_name)
+            },
+        });
+
+        let all_finished = handles.iter().all(|h| h.is_finished());
+        if all_finished || (!is_local && elapsed >= duration_window) || (is_local && elapsed >= duration_window * 2) {
+            stop_flag.store(true, Ordering::Relaxed);
+            break;
+        }
+    }
+
+    for h in handles {
+        h.abort();
+        let _ = h.await;
+    }
+
+    let elapsed = t_start.elapsed();
+    let total_transferred = total_bytes.load(Ordering::Relaxed);
+    let total_ms = elapsed.as_millis() as u64;
+
+    // Steady-state throughput (excludes initial 250ms TCP slow-start when window >= 900ms on WAN)
+    let speed_mb_s = if !is_local && warmup_captured && elapsed > Duration::from_millis(900) {
+        let steady_secs = (elapsed - warmup_threshold).as_secs_f64().max(0.1);
+        let steady_bytes = total_transferred.saturating_sub(warmup_bytes);
+        if steady_bytes > 0 {
+            ((steady_bytes as f64) / (1024.0 * 1024.0)) / steady_secs
+        } else {
+            ((total_transferred as f64) / (1024.0 * 1024.0)) / elapsed.as_secs_f64().max(0.001)
+        }
+    } else {
+        ((total_transferred as f64) / (1024.0 * 1024.0)) / elapsed.as_secs_f64().max(0.001)
+    };
+
+    let speed_mbps = speed_mb_s * 8.0;
+    (total_ms, total_transferred, speed_mb_s, speed_mbps)
+}
+
+/// Runs progressive multi-stream and concurrent download benchmark (real internet or local loopback)
+pub async fn run_multi_stream_benchmark(opts: BenchmarkRunOptions) -> Result<BenchmarkReport, String> {
+    run_multi_stream_benchmark_with_progress(opts, |_| {}).await
+}
+
+/// Runs benchmark while reporting real-time telemetry events
+pub async fn run_multi_stream_benchmark_with_progress<F>(
+    opts: BenchmarkRunOptions,
+    progress_cb: F,
+) -> Result<BenchmarkReport, String>
+where
+    F: Fn(BenchmarkProgressEvent) + Send + Sync,
+{
     let mode = opts.mode.unwrap_or_else(|| "standard".to_string());
+    let is_local = mode == "local";
+
+    progress_cb(BenchmarkProgressEvent {
+        phase: "ping".to_string(),
+        streams: None,
+        concurrent_downloads: None,
+        live_speed_mb_s: 0.0,
+        live_speed_mbps: 0.0,
+        step_progress_pct: 5.0,
+        server_name: None,
+        message: "Mesure réelle de la latence (RTT), gigue et perte de paquets...".to_string(),
+    });
+
     let ping_report = measure_ping_and_jitter().await;
 
-    // Test stream steps: 1 (single stream baseline), 2, 4, 8, 16, 32
+    // HTTP/1.1 client with multi-socket connection pooling so N streams open N real TCP connections
+    let http1_client = reqwest::Client::builder()
+        .http1_only()
+        .connect_timeout(Duration::from_secs(6))
+        .timeout(Duration::from_secs(25))
+        .pool_max_idle_per_host(64)
+        .tcp_nodelay(true)
+        .user_agent("HyperDownloadManager/1.0 Benchmark")
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new());
+
+    let mut _local_shutdown: Option<tokio::sync::oneshot::Sender<()>> = None;
+    let mut isp_info: Option<String> = None;
+
+    let (server_used, target_source) = if is_local {
+        let test_size = opts.test_bytes.unwrap_or(16 * 1024 * 1024) as usize;
+        let (addr, shutdown) = start_ephemeral_benchmark_server(test_size).await;
+        _local_shutdown = Some(shutdown);
+        (
+            format!("Boucle locale CPU/RAM (127.0.0.1:{})", addr.port()),
+            TargetSource::LocalServer {
+                url: format!("http://{}/bench.bin", addr),
+                total_size: test_size as u64,
+            },
+        )
+    } else {
+        progress_cb(BenchmarkProgressEvent {
+            phase: "selecting_server".to_string(),
+            streams: None,
+            concurrent_downloads: None,
+            live_speed_mb_s: 0.0,
+            live_speed_mbps: 0.0,
+            step_progress_pct: 12.0,
+            server_name: None,
+            message: "Sélection du serveur CDN haute capacité le plus proche...".to_string(),
+        });
+
+        isp_info = detect_cloudflare_edge_info().await;
+        select_real_target(opts.custom_url.as_deref(), &http1_client).await?
+    };
+
     let stream_steps = match mode.as_str() {
         "quick" => vec![1, 4, 8, 16],
         "extreme" => vec![1, 2, 4, 8, 16, 32, 64],
+        "local" => vec![1, 4, 8, 16],
         _ => vec![1, 4, 8, 16, 32],
     };
 
-    // Determine target URL: use ephemeral range server for zero-dependency high-throughput local hardware testing
-    let test_size = opts.test_bytes.unwrap_or(8 * 1024 * 1024) as usize; // 8 MB per test step
-    let (server_addr, _shutdown) = start_ephemeral_benchmark_server(test_size).await;
-    let base_url = format!("http://{}/bench.bin", server_addr);
-
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(15))
-        .build()
-        .unwrap_or_else(|_| reqwest::Client::new());
+    let wave_duration = match mode.as_str() {
+        "quick" => Duration::from_millis(1600),
+        "extreme" => Duration::from_millis(2800),
+        "local" => Duration::from_millis(1200),
+        _ => Duration::from_millis(2200),
+    };
 
     let mut stream_levels = Vec::new();
     let mut baseline_speed_mb_s = 0.0;
 
     for &streams in &stream_steps {
-        let t0 = Instant::now();
-        let chunk_size = test_size / streams;
-        let mut handles = Vec::new();
-
-        for i in 0..streams {
-            let start = i * chunk_size;
-            let end = if i == streams - 1 {
-                test_size - 1
-            } else {
-                (i + 1) * chunk_size - 1
-            };
-
-            let c = client.clone();
-            let u = base_url.clone();
-            handles.push(tokio::spawn(async move {
-                let range_hdr = format!("bytes={}-{}", start, end);
-                let resp = c.get(&u).header("Range", range_hdr).send().await;
-                if let Ok(r) = resp {
-                    if let Ok(bytes) = r.bytes().await {
-                        return bytes.len();
-                    }
-                }
-                0
-            }));
-        }
-
-        let mut total_downloaded = 0usize;
-        for h in handles {
-            if let Ok(len) = h.await {
-                total_downloaded += len;
-            }
-        }
-
-        let elapsed = t0.elapsed();
-        let elapsed_secs = elapsed.as_secs_f64().max(0.001);
-        let speed_mb_s = ((total_downloaded as f64) / (1024.0 * 1024.0)) / elapsed_secs;
-        let speed_mbps = speed_mb_s * 8.0;
+        let (duration_ms, transferred_bytes, speed_mb_s, speed_mbps) = run_timed_transfer_wave(
+            &http1_client,
+            &target_source,
+            streams,
+            wave_duration,
+            opts.test_bytes,
+            "multi_stream",
+            Some(streams),
+            None,
+            &server_used,
+            &progress_cb,
+        )
+        .await;
 
         if streams == 1 {
             baseline_speed_mb_s = speed_mb_s;
@@ -306,7 +695,6 @@ pub async fn run_multi_stream_benchmark(opts: BenchmarkRunOptions) -> BenchmarkR
             0.0
         };
 
-        // Theoretical efficiency: speed / (baseline * streams)
         let efficiency_pct = if baseline_speed_mb_s > 0.0 {
             ((speed_mb_s / (baseline_speed_mb_s * streams as f64)) * 100.0).min(100.0)
         } else {
@@ -315,8 +703,8 @@ pub async fn run_multi_stream_benchmark(opts: BenchmarkRunOptions) -> BenchmarkR
 
         stream_levels.push(StreamBenchmarkLevel {
             streams,
-            duration_ms: elapsed.as_millis() as u64,
-            transferred_bytes: total_downloaded as u64,
+            duration_ms,
+            transferred_bytes,
             speed_mbps: (speed_mbps * 100.0).round() / 100.0,
             speed_mb_s: (speed_mb_s * 100.0).round() / 100.0,
             speedup_pct: (speedup_pct * 10.0).round() / 10.0,
@@ -324,40 +712,34 @@ pub async fn run_multi_stream_benchmark(opts: BenchmarkRunOptions) -> BenchmarkR
         });
     }
 
-    // Measure Concurrency Scaling: 1, 2, 4, 8 concurrent downloads
+    // Measure Concurrency Scaling: 1, 2, 4, 8 concurrent downloads (using 2 streams per download)
     let concurrency_steps = vec![1, 2, 4, 8];
+    let concurrency_window = match mode.as_str() {
+        "quick" => Duration::from_millis(1300),
+        "local" => Duration::from_millis(800),
+        _ => Duration::from_millis(1800),
+    };
     let mut concurrency_levels = Vec::new();
     let mut max_total_speed = 0.0;
 
     for &concurrency in &concurrency_steps {
-        let t0 = Instant::now();
-        let download_size = 2 * 1024 * 1024; // 2 MB per download
-        let mut handles = Vec::new();
+        let sockets_per_dl = if concurrency <= 4 { 2 } else { 1 };
+        let total_sockets = concurrency * sockets_per_dl;
 
-        for _ in 0..concurrency {
-            let c = client.clone();
-            let u = base_url.clone();
-            handles.push(tokio::spawn(async move {
-                let resp = c.get(&u).header("Range", format!("bytes=0-{}", download_size - 1)).send().await;
-                if let Ok(r) = resp {
-                    if let Ok(bytes) = r.bytes().await {
-                        return bytes.len();
-                    }
-                }
-                0
-            }));
-        }
+        let (_, _, total_speed_mb_s, total_speed_mbps) = run_timed_transfer_wave(
+            &http1_client,
+            &target_source,
+            total_sockets,
+            concurrency_window,
+            Some(opts.test_bytes.unwrap_or(4 * 1024 * 1024)),
+            "concurrency",
+            None,
+            Some(concurrency),
+            &server_used,
+            &progress_cb,
+        )
+        .await;
 
-        let mut total_bytes = 0usize;
-        for h in handles {
-            if let Ok(len) = h.await {
-                total_bytes += len;
-            }
-        }
-
-        let elapsed = t0.elapsed().as_secs_f64().max(0.001);
-        let total_speed_mb_s = ((total_bytes as f64) / (1024.0 * 1024.0)) / elapsed;
-        let total_speed_mbps = total_speed_mb_s * 8.0;
         let avg_speed_per_download_mb_s = total_speed_mb_s / (concurrency as f64);
 
         let saturation = if max_total_speed > 0.0 {
@@ -379,10 +761,9 @@ pub async fn run_multi_stream_benchmark(opts: BenchmarkRunOptions) -> BenchmarkR
         });
     }
 
-    // Determine Peak speed & Optimal Configuration
     let best_stream_level = stream_levels
         .iter()
-        .max_by(|a, b| a.speed_mb_s.partial_cmp(&b.speed_mb_s).unwrap())
+        .max_by(|a, b| a.speed_mb_s.partial_cmp(&b.speed_mb_s).unwrap_or(std::cmp::Ordering::Equal))
         .cloned()
         .unwrap_or(StreamBenchmarkLevel {
             streams: 8,
@@ -402,51 +783,75 @@ pub async fn run_multi_stream_benchmark(opts: BenchmarkRunOptions) -> BenchmarkR
         1.0
     };
 
-    // Find optimal streams: highest speed before diminishing return (< 5% gain for doubling streams)
-    let mut optimal_streams = best_stream_level.streams;
-    if optimal_streams > 32 {
-        optimal_streams = 32;
-    }
+    // Choose optimal stream count with diminishing returns threshold (>= 95% of peak speed with fewest sockets)
+    let optimal_streams = stream_levels
+        .iter()
+        .find(|lvl| lvl.speed_mb_s >= peak_speed_mb_s * 0.95)
+        .map(|lvl| lvl.streams)
+        .unwrap_or(best_stream_level.streams)
+        .min(32);
 
-    // Find optimal concurrent downloads
     let optimal_concurrency = concurrency_levels
         .iter()
         .filter(|c| !c.saturation_reached)
         .last()
         .map(|c| c.concurrent_downloads)
-        .unwrap_or(4)
+        .unwrap_or(3)
         .min(6);
 
-    // Classify Connection Tier
-    let connection_tier = if peak_speed_mbps >= 1000.0 {
+    let connection_tier = if is_local {
+        "Boucle Locale (Test Matériel RAM/TCP)".to_string()
+    } else if peak_speed_mbps >= 1500.0 {
+        "Fibre Multi-Gigabit (1.5+ Gbps)".to_string()
+    } else if peak_speed_mbps >= 800.0 {
         "Fibre Gigabit 1 Gbps+ (Très Haute Performance)".to_string()
-    } else if peak_speed_mbps >= 400.0 {
+    } else if peak_speed_mbps >= 350.0 {
         "Fibre Optique 500 Mbps (Débit Très Élevé)".to_string()
-    } else if peak_speed_mbps >= 100.0 {
-        "Fibre / Câble Standard 100 - 300 Mbps".to_string()
-    } else if peak_speed_mbps >= 30.0 {
+    } else if peak_speed_mbps >= 90.0 {
+        "Fibre / Câble 100 - 300 Mbps".to_string()
+    } else if peak_speed_mbps >= 25.0 {
         "VDSL2 / 4G+ Fixe Haut Débit".to_string()
     } else {
-        "ADSL / Connexion Standard".to_string()
+        "ADSL / Connexion Modérée".to_string()
     };
 
-    // Formulate actionable recommendations
     let mut recommendations = Vec::new();
     recommendations.push(format!(
-        "Accélération Multi-Flux HDM : Le partitionnement en {} flux simultanés multiplie votre débit par {:.1}x par rapport à un navigateur classique.",
-        optimal_streams, multiplier
+        "Serveur testé : {} — Pic mesuré à {:.2} Mo/s ({:.0} Mbps) avec {} flux.",
+        server_used, peak_speed_mb_s, peak_speed_mbps, best_stream_level.streams
     ));
     recommendations.push(format!(
-        "Concurrence Recommandée : Configurez le moteur sur {} téléchargements simultanés pour saturer votre ligne sans bufferbloat.",
+        "Accélération Multi-Flux HDM : {} flux offrent >= 95% du débit maximal ({:.1}x vs mono-flux {:.2} Mo/s) sans surcharger les sockets.",
+        optimal_streams, multiplier, baseline_speed_mb_s
+    ));
+    recommendations.push(format!(
+        "Concurrence optimale : {} téléchargements simultanés recommandés avant saturation de la bande passante.",
         optimal_concurrency
     ));
-    if ping_report.avg_latency_ms < 25.0 {
-        recommendations.push("Latence Excellente (< 25 ms) : Idéal pour les petits fichiers et les flux HLS/DASH.".to_string());
-    } else {
-        recommendations.push("Latence Modérée : L'algorithme Tokio de HDM compense automatiquement le délai RTT par le pre-fetching des segments.".to_string());
+    if ping_report.avg_latency_ms > 0.0 && ping_report.avg_latency_ms < 25.0 {
+        recommendations.push(format!(
+            "Latence excellente ({:.1} ms, gigue {:.1} ms) : démarrage instantané des flux et très faible perte de paquets ({:.0}%).",
+            ping_report.avg_latency_ms, ping_report.jitter_ms, ping_report.packet_loss_pct
+        ));
+    } else if ping_report.avg_latency_ms >= 25.0 {
+        recommendations.push(format!(
+            "Latence mesurée à {:.1} ms (gigue {:.1} ms) : le multi-flux compense le RTT élevé en parallélisant les fenêtres TCP.",
+            ping_report.avg_latency_ms, ping_report.jitter_ms
+        ));
     }
 
-    BenchmarkReport {
+    progress_cb(BenchmarkProgressEvent {
+        phase: "completed".to_string(),
+        streams: Some(optimal_streams),
+        concurrent_downloads: Some(optimal_concurrency),
+        live_speed_mb_s: peak_speed_mb_s,
+        live_speed_mbps: peak_speed_mbps,
+        step_progress_pct: 100.0,
+        server_name: Some(server_used.clone()),
+        message: "Test réel terminé avec succès !".to_string(),
+    });
+
+    Ok(BenchmarkReport {
         id: format!("bench-{}", uuid::Uuid::new_v4()),
         timestamp: chrono::Utc::now().to_rfc3339(),
         mode,
@@ -461,7 +866,10 @@ pub async fn run_multi_stream_benchmark(opts: BenchmarkRunOptions) -> BenchmarkR
         optimal_concurrent_downloads: optimal_concurrency,
         connection_tier,
         recommendations,
-    }
+        server_used,
+        is_live_internet: !is_local,
+        isp_info,
+    })
 }
 
 #[cfg(test)]
@@ -489,18 +897,19 @@ mod tests {
     #[tokio::test]
     async fn test_multi_stream_benchmark_execution() {
         let opts = BenchmarkRunOptions {
-            mode: Some("quick".to_string()),
+            mode: Some("local".to_string()),
             custom_url: None,
             max_streams: Some(8),
-            test_bytes: Some(1024 * 1024), // 1 MB for fast test
+            test_bytes: Some(1024 * 1024), // 1 MB for fast deterministic unit test
         };
 
-        let report = run_multi_stream_benchmark(opts).await;
+        let report = run_multi_stream_benchmark(opts).await.unwrap();
         assert!(!report.stream_levels.is_empty());
         assert!(!report.concurrency_levels.is_empty());
         assert!(report.peak_speed_mb_s > 0.0);
         assert!(report.optimal_streams >= 1);
         assert!(report.optimal_concurrent_downloads >= 1);
         assert!(!report.recommendations.is_empty());
+        assert!(!report.is_live_internet);
     }
 }

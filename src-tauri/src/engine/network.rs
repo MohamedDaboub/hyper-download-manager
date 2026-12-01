@@ -125,7 +125,11 @@ pub fn create_client_with_settings(
     );
 
     let mut builder = reqwest::Client::builder()
-        .timeout(Duration::from_secs(timeout_secs))
+        .connect_timeout(Duration::from_secs(timeout_secs.max(25)))
+        .tcp_keepalive(Some(Duration::from_secs(15)))
+        .tcp_nodelay(true)
+        .pool_idle_timeout(Duration::from_secs(90))
+        .pool_max_idle_per_host(32)
         .default_headers(default_headers)
         .redirect(reqwest::redirect::Policy::limited(10));
 

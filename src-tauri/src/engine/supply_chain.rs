@@ -240,11 +240,12 @@ pub fn generate_cyclonedx_sbom() -> CycloneDxBom {
         });
     }
 
+    let app_version = env!("CARGO_PKG_VERSION");
     let root_component = CycloneDxComponent {
         component_type: "application".to_string(),
         name: "hyper-download-manager".to_string(),
-        version: "1.0.0".to_string(),
-        purl: "pkg:cargo/hyper-download-manager@1.0.0".to_string(),
+        version: app_version.to_string(),
+        purl: format!("pkg:cargo/hyper-download-manager@{}", app_version),
         description: Some("High-performance neo-futuristic download manager".to_string()),
         scope: "required".to_string(),
         licenses: vec![CycloneDxLicense {
@@ -254,7 +255,10 @@ pub fn generate_cyclonedx_sbom() -> CycloneDxBom {
             },
         }],
         hashes: vec![],
-        cpe: Some("cpe:2.3:a:hyper:hyper-download-manager:1.0.0:*:*:*:*:*:*:*".to_string()),
+        cpe: Some(format!(
+            "cpe:2.3:a:hyper:hyper-download-manager:{}:*:*:*:*:*:*:*",
+            app_version
+        )),
     };
 
     let metadata = CycloneDxMetadata {
@@ -312,7 +316,7 @@ pub fn generate_slsa_provenance(app_binary_name: Option<String>) -> SlsaProvenan
 
     // Compute reproducible build digest
     let mut hasher = Sha256::new();
-    hasher.update(format!("reproducible-build-{}-v1.0.0", name).as_bytes());
+    hasher.update(format!("reproducible-build-{}-v{}", name, env!("CARGO_PKG_VERSION")).as_bytes());
     let sha256_digest = hex::encode(hasher.finalize());
 
     let mut digests = HashMap::new();

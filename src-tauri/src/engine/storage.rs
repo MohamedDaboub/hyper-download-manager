@@ -1,5 +1,5 @@
 use std::path::Path;
-use std::sync::Mutex;
+use parking_lot::Mutex;
 use rusqlite::{params, Connection};
 
 use super::types::{AppSettings, DownloadItem, DownloadStatus, Segment, Sha256Status};
@@ -30,7 +30,10 @@ impl Storage {
         conn.execute_batch(
             "PRAGMA journal_mode = WAL;
              PRAGMA synchronous = NORMAL;
-             PRAGMA foreign_keys = ON;"
+             PRAGMA foreign_keys = ON;
+             PRAGMA temp_store = MEMORY;
+             PRAGMA cache_size = -64000;
+             PRAGMA mmap_size = 268435456;"
         )?;
 
         let storage = Self {
@@ -52,7 +55,7 @@ impl Storage {
     }
 
     fn init_tables(&self) -> Result<(), StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
 
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS downloads (
@@ -204,7 +207,7 @@ impl Storage {
     }
 
     pub fn save_download(&self, item: &DownloadItem) -> Result<(), StorageError> {
-        let mut conn = self.conn.lock().unwrap();
+        let mut conn = self.conn.lock();
         let tx = conn.transaction()?;
 
         let status_str = match &item.status {
@@ -295,7 +298,7 @@ impl Storage {
     }
 
     pub fn save_segments_checkpoint(&self, download_id: &str, segments: &[Segment], downloaded_bytes: u64) -> Result<(), StorageError> {
-        let mut conn = self.conn.lock().unwrap();
+        let mut conn = self.conn.lock();
         let tx = conn.transaction()?;
 
         tx.execute(
@@ -305,12 +308,20 @@ impl Storage {
 
         for seg in segments {
             tx.execute(
-                "UPDATE segments SET downloaded_bytes = ?1, completed = ?2 WHERE download_id = ?3 AND segment_index = ?4;",
+                "INSERT INTO segments (
+                    download_id, segment_index, start_byte, end_byte, downloaded_bytes, completed
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                 ON CONFLICT(download_id, segment_index) DO UPDATE SET
+                    end_byte = excluded.end_byte,
+                    downloaded_bytes = excluded.downloaded_bytes,
+                    completed = excluded.completed;",
                 params![
+                    download_id,
+                    seg.index as i64,
+                    seg.start as i64,
+                    seg.end as i64,
                     seg.downloaded_bytes as i64,
                     if seg.completed { 1 } else { 0 },
-                    download_id,
-                    seg.index as i64
                 ],
             )?;
         }
@@ -320,7 +331,7 @@ impl Storage {
     }
 
     pub fn load_all_downloads(&self) -> Result<Vec<DownloadItem>, StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         let mut stmt = conn.prepare(
             "SELECT id, url, file_name, dest_path, total_size, downloaded_bytes,
                     status, streams, resumable, expected_sha256, computed_sha256,
@@ -460,14 +471,14 @@ impl Storage {
     }
 
     pub fn delete_download(&self, id: &str) -> Result<(), StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         conn.execute("DELETE FROM segments WHERE download_id = ?1;", params![id])?;
         conn.execute("DELETE FROM downloads WHERE id = ?1;", params![id])?;
         Ok(())
     }
 
     pub fn load_settings(&self) -> Result<AppSettings, StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         let mut stmt = conn.prepare("SELECT value FROM settings WHERE key = 'app_settings';")?;
         let mut rows = stmt.query([])?;
         if let Some(row) = rows.next()? {
@@ -486,7 +497,7 @@ impl Storage {
     }
 
     pub fn save_settings(&self, settings: &AppSettings) -> Result<(), StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         let json_str = serde_json::to_string(settings)?;
         conn.execute(
             "INSERT INTO settings (key, value) VALUES ('app_settings', ?1)
@@ -497,7 +508,7 @@ impl Storage {
     }
 
     pub fn save_rule(&self, rule: &super::rules::AutomationRule) -> Result<(), StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         let cond_json = serde_json::to_string(&rule.conditions)?;
         let act_json = serde_json::to_string(&rule.actions)?;
         let created_at = chrono::Utc::now().to_rfc3339();
@@ -516,7 +527,7 @@ impl Storage {
     }
 
     pub fn get_rules(&self) -> Result<Vec<super::rules::AutomationRule>, StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         let mut stmt = conn.prepare("SELECT id, name, enabled, priority, conditions_json, actions_json FROM automation_rules ORDER BY priority ASC")?;
         let rule_iter = stmt.query_map([], |row| {
             let id: String = row.get(0)?;
@@ -546,13 +557,13 @@ impl Storage {
     }
 
     pub fn delete_rule(&self, rule_id: &str) -> Result<(), StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         conn.execute("DELETE FROM automation_rules WHERE id = ?1", params![rule_id])?;
         Ok(())
     }
 
     pub fn save_rss_feed(&self, feed: &super::rss::RssFeed) -> Result<(), StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         conn.execute(
             "INSERT INTO rss_feeds (id, name, url, filter_regex, target_dir, category, check_interval_mins, last_checked, enabled)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
@@ -581,7 +592,7 @@ impl Storage {
     }
 
     pub fn get_rss_feeds(&self) -> Result<Vec<super::rss::RssFeed>, StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         let mut stmt = conn.prepare("SELECT id, name, url, filter_regex, target_dir, category, check_interval_mins, last_checked, enabled FROM rss_feeds")?;
         let feed_iter = stmt.query_map([], |row| {
             let id: String = row.get(0)?;
@@ -614,14 +625,14 @@ impl Storage {
     }
 
     pub fn delete_rss_feed(&self, feed_id: &str) -> Result<(), StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         conn.execute("DELETE FROM rss_feeds WHERE id = ?1", params![feed_id])?;
         conn.execute("DELETE FROM rss_items WHERE feed_id = ?1", params![feed_id])?;
         Ok(())
     }
 
     pub fn get_groups(&self) -> Result<Vec<super::types::DownloadGroup>, StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         let mut stmt = conn.prepare(
             "SELECT id, name, icon, color, auto_domains, custom_download_dir, created_at
              FROM download_groups ORDER BY name ASC;"
@@ -648,7 +659,7 @@ impl Storage {
     }
 
     pub fn save_group(&self, group: &super::types::DownloadGroup) -> Result<(), StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         let auto_domains_json = serde_json::to_string(&group.auto_domains).unwrap_or_else(|_| "[]".to_string());
         conn.execute(
             "INSERT INTO download_groups (id, name, icon, color, auto_domains, custom_download_dir, created_at)
@@ -673,13 +684,13 @@ impl Storage {
     }
 
     pub fn delete_group(&self, id: &str) -> Result<(), StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         conn.execute("DELETE FROM download_groups WHERE id = ?1", params![id])?;
         Ok(())
     }
 
     pub fn update_download_group(&self, download_id: &str, group_name: Option<&str>) -> Result<(), StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         conn.execute(
             "UPDATE downloads SET group_name = ?1 WHERE id = ?2",
             params![group_name, download_id],
@@ -688,14 +699,14 @@ impl Storage {
     }
 
     pub fn is_rss_item_seen(&self, feed_id: &str, guid: &str) -> Result<bool, StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         let mut stmt = conn.prepare("SELECT COUNT(*) FROM rss_items WHERE feed_id = ?1 AND item_guid = ?2")?;
         let count: i64 = stmt.query_row(params![feed_id, guid], |row| row.get(0))?;
         Ok(count > 0)
     }
 
     pub fn mark_rss_item_seen(&self, feed_id: &str, item: &super::rss::RssItem, downloaded: bool) -> Result<(), StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         let seen_at = chrono::Utc::now().to_rfc3339();
         let download_url = item.enclosure_url.as_deref().unwrap_or(&item.link);
         conn.execute(
@@ -708,7 +719,7 @@ impl Storage {
 
     // --- Scoped API Tokens ---
     pub fn save_api_token(&self, token: &super::api_tokens::ApiTokenDto, token_hash: &str) -> Result<(), StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         conn.execute(
             "INSERT INTO api_tokens (id, name, token_prefix, token_hash, scope, created_at, expires_at, last_used_at, revoked)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
@@ -728,7 +739,7 @@ impl Storage {
     }
 
     pub fn list_api_tokens(&self) -> Result<Vec<super::api_tokens::ApiTokenDto>, StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         let mut stmt = conn.prepare(
             "SELECT id, name, token_prefix, scope, created_at, expires_at, last_used_at, revoked
              FROM api_tokens ORDER BY created_at DESC"
@@ -756,13 +767,13 @@ impl Storage {
     }
 
     pub fn revoke_api_token(&self, id: &str) -> Result<(), StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         conn.execute("UPDATE api_tokens SET revoked = 1 WHERE id = ?1", params![id])?;
         Ok(())
     }
 
     pub fn find_token_by_hash(&self, token_hash: &str) -> Result<Option<super::api_tokens::ApiTokenDto>, StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         let mut stmt = conn.prepare(
             "SELECT id, name, token_prefix, scope, created_at, expires_at, last_used_at, revoked
              FROM api_tokens WHERE token_hash = ?1"
@@ -787,7 +798,7 @@ impl Storage {
     }
 
     pub fn touch_token_last_used(&self, id: &str) -> Result<(), StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         let now = chrono::Utc::now().to_rfc3339();
         conn.execute("UPDATE api_tokens SET last_used_at = ?1 WHERE id = ?2", params![now, id])?;
         Ok(())
@@ -795,7 +806,7 @@ impl Storage {
 
     // --- Security Audit Log ---
     pub fn insert_audit_log(&self, entry: &super::api_tokens::AuditLogEntry) -> Result<(), StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         conn.execute(
             "INSERT INTO security_audit_log (id, timestamp, event, ip, details)
              VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -805,7 +816,7 @@ impl Storage {
     }
 
     pub fn list_audit_logs(&self, limit: usize) -> Result<Vec<super::api_tokens::AuditLogEntry>, StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         let mut stmt = conn.prepare(
             "SELECT id, timestamp, event, ip, details
              FROM security_audit_log ORDER BY timestamp DESC LIMIT ?1"
@@ -829,14 +840,14 @@ impl Storage {
     }
 
     pub fn clear_audit_logs(&self) -> Result<(), StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         conn.execute("DELETE FROM security_audit_log", [])?;
         Ok(())
     }
 
     // --- TOTP Config ---
     pub fn get_totp_config(&self) -> Result<Option<super::totp_auth::TotpAuthConfig>, StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         let mut stmt = conn.prepare(
             "SELECT id, enabled, secret, backup_codes, created_at, last_verified_at
              FROM totp_auth_config WHERE id = 'default'"
@@ -860,7 +871,7 @@ impl Storage {
     }
 
     pub fn save_totp_config(&self, config: &super::totp_auth::TotpAuthConfig) -> Result<(), StorageError> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock();
         let backup_codes_json = serde_json::to_string(&config.backup_codes).unwrap_or_else(|_| "[]".to_string());
         conn.execute(
             "INSERT OR REPLACE INTO totp_auth_config (id, enabled, secret, backup_codes, created_at, last_verified_at)

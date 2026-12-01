@@ -30,26 +30,61 @@ pub struct ResolverHealthItem {
 }
 
 /// Sets system keepawake state to prevent OS sleep/hibernation while downloads are active.
+/// Uses a dedicated OS thread on Windows because SetThreadExecutionState is thread-affine.
 pub fn set_system_keepawake(active: bool) {
     KEEP_AWAKE_ACTIVE.store(active, Ordering::SeqCst);
 
     #[cfg(target_os = "windows")]
     {
-        const ES_CONTINUOUS: u32 = 0x80000000;
-        const ES_SYSTEM_REQUIRED: u32 = 0x00000001;
-        const ES_AWAYMODE_REQUIRED: u32 = 0x00000040;
+        use std::sync::{mpsc, OnceLock};
 
-        extern "system" {
-            fn SetThreadExecutionState(esFlags: u32) -> u32;
-        }
+        static KEEPAWAKE_TX: OnceLock<mpsc::Sender<bool>> = OnceLock::new();
+        let tx = KEEPAWAKE_TX.get_or_init(|| {
+            let (sender, receiver) = mpsc::channel::<bool>();
+            let _ = std::thread::Builder::new()
+                .name("hdm-keepawake".to_string())
+                .spawn(move || {
+                    const ES_CONTINUOUS: u32 = 0x80000000;
+                    const ES_SYSTEM_REQUIRED: u32 = 0x00000001;
+                    const ES_AWAYMODE_REQUIRED: u32 = 0x00000040;
 
-        unsafe {
-            if active {
-                SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_AWAYMODE_REQUIRED);
-            } else {
-                SetThreadExecutionState(ES_CONTINUOUS);
-            }
-        }
+                    extern "system" {
+                        fn SetThreadExecutionState(esFlags: u32) -> u32;
+                    }
+
+                    let mut current_active = false;
+                    loop {
+                        let timeout = if current_active {
+                            std::time::Duration::from_secs(30)
+                        } else {
+                            std::time::Duration::from_secs(300)
+                        };
+
+                        match receiver.recv_timeout(timeout) {
+                            Ok(new_state) => {
+                                current_active = new_state;
+                            }
+                            Err(mpsc::RecvTimeoutError::Timeout) => {
+                                // Periodically re-assert keepawake on the exact same thread if active
+                            }
+                            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                        }
+
+                        unsafe {
+                            if current_active {
+                                SetThreadExecutionState(
+                                    ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_AWAYMODE_REQUIRED,
+                                );
+                            } else {
+                                SetThreadExecutionState(ES_CONTINUOUS);
+                            }
+                        }
+                    }
+                });
+            sender
+        });
+
+        let _ = tx.send(active);
     }
 }
 
@@ -172,9 +207,14 @@ pub fn check_vpn_status(killswitch_enabled: bool, custom_interface: Option<&str>
         // Check network adapters on Windows
         // In practice, VPN interfaces typically contain: wintun, tun, tap, wireguard, vpn, ppp
         // We can inspect active interfaces through ipconfig or adapter names
-        if let Ok(output) = std::process::Command::new("powershell")
-            .args(["-NoProfile", "-Command", "Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | Select-Object -ExpandProperty InterfaceDescription"])
-            .output()
+        let mut ps_cmd = std::process::Command::new("powershell");
+        ps_cmd.args(["-NoProfile", "-Command", "Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | Select-Object -ExpandProperty InterfaceDescription"]);
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x08000000;
+            ps_cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        if let Ok(output) = ps_cmd.output()
         {
             let desc = String::from_utf8_lossy(&output.stdout);
             for line in desc.lines() {

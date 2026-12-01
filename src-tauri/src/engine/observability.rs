@@ -58,7 +58,7 @@ pub fn generate_prometheus_metrics(engine: &Arc<DownloadEngine>) -> String {
     let mut out = String::new();
     out.push_str("# HELP hyperdm_info Static information about Hyper Download Manager\n");
     out.push_str("# TYPE hyperdm_info gauge\n");
-    out.push_str("hyperdm_info{version=\"1.0.0\",engine=\"rust_tokio\"} 1\n\n");
+    out.push_str(concat!("hyperdm_info{version=\"", env!("CARGO_PKG_VERSION"), "\",engine=\"rust_tokio\"} 1\n\n"));
 
     out.push_str("# HELP hyperdm_downloads_count Downloads grouped by current lifecycle status\n");
     out.push_str("# TYPE hyperdm_downloads_count gauge\n");
@@ -180,7 +180,7 @@ pub async fn generate_sanitized_diagnostic_bundle(engine: &Arc<DownloadEngine>) 
 
     DiagnosticBundle {
         timestamp: chrono::Utc::now().to_rfc3339(),
-        app_version: "1.0.0 (v1.25)".to_string(),
+        app_version: format!("{} (HyperDM)", env!("CARGO_PKG_VERSION")),
         os_info: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
         total_downloads: downloads.len(),
         active_downloads: active_count,
@@ -204,7 +204,7 @@ pub fn generate_har_trace_for_download(
             "version": "1.2",
             "creator": {
                 "name": "Hyper Download Manager Engine",
-                "version": "1.0.0"
+                "version": env!("CARGO_PKG_VERSION")
             },
             "pages": [
                 {

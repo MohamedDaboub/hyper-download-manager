@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+      - '!v*-nightly*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build (e.g. v0.2.0)'
+        required: true
+        default: 'v0.2.0'
+
+jobs:
+  publish-release:
+    if: "!contains(github.ref, '-nightly')"
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ''
+          - platform: ubuntu-22.04
+            args: ''
+          - platform: macos-latest
+            args: ''
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install Linux webkit/tauri dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run quality checks
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          npm test -- --run
+          npm run build
+          cargo test --manifest-path src-tauri/Cargo.toml --lib
+
+      - name: Resolve Release Tag
+        id: rel_tag
+        shell: bash
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Build & Upload Tauri Installers
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ steps.rel_tag.outputs.tag }}
+          releaseName: 'Hyper Download Manager ${{ steps.rel_tag.outputs.tag }}'
+          releaseBody: |
+            ## Hyper Download Manager ${{ steps.rel_tag.outputs.tag }}
+
+            - Adaptive multi-stream Rust engine built for weak, unstable, and fiber connections (up to 30 segment retries, adaptive 25s–90s timeouts, mirror failover, and strict 100% completion guard)
+            - Real CDN Bandwidth & Multi-Stream Benchmark (live OVH/Cloudflare/custom probes via `benchmark-progress`)
+            - Built-in GitHub Nightly & Stable Auto-Updater with startup notification banner and 1-click installer download
+            - Background 15s queue & Night Schedule pump respecting concurrency limits and schedule windows
+            - Windows stability fixes (hidden subprocess consoles, dedicated keep-awake thread, panic-free `parking_lot` mutexes, dynamic SQLite WAL checkpoints)
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}

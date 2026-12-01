@@ -12,10 +12,17 @@ import { CommandPaletteModal } from './components/navigation/CommandPaletteModal
 import { FloatingSpeedWidget } from './components/widgets/FloatingSpeedWidget';
 import { useDownloads } from './hooks/useDownloads';
 import { useClipboardMonitor } from './hooks/useClipboardMonitor';
-import { AppSettings, DownloadItem } from './types/download';
-import { apiGetSettings, apiUpdateSettings, apiTriggerSystemAction } from './lib/tauri';
+import { AppSettings, DownloadItem, GitHubReleaseAsset, GitHubUpdateCheckResult } from './types/download';
+import {
+  apiCheckGitHubUpdates,
+  apiDownloadAndInstallUpdate,
+  apiGetSettings,
+  apiUpdateSettings,
+  apiTriggerSystemAction,
+} from './lib/tauri';
 import { playDownloadCompleteChime } from './lib/audio';
-import { I18nProvider, Language } from './lib/i18n';
+import { I18nProvider, Language, useI18n } from './lib/i18n';
+import { Sparkles, Download, ExternalLink, X as CloseIcon, RefreshCw } from 'lucide-react';
 
 // Code-split heavy views and on-demand modals for ultra-fast startup and lower RAM usage
 const ExplanationPage = lazy(() =>
@@ -56,6 +63,79 @@ const ViewLoadingFallback = () => (
   </div>
 );
 
+interface UpdateNotificationBannerProps {
+  update: GitHubUpdateCheckResult;
+  installing: boolean;
+  onInstall: () => void;
+  onDismiss: () => void;
+}
+
+const UpdateNotificationBanner: React.FC<UpdateNotificationBannerProps> = ({
+  update,
+  installing,
+  onInstall,
+  onDismiss,
+}) => {
+  const { t } = useI18n();
+  return (
+    <div className="mx-4 mt-3 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-950/70 via-slate-900/90 to-violet-950/70 border border-cyan-500/40 backdrop-blur-md flex items-center justify-between gap-3 shadow-lg shadow-cyan-500/10">
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="p-1.5 rounded-lg bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 shrink-0">
+          <Sparkles className="w-4 h-4" />
+        </div>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-bold text-white truncate">
+              {t('updates.newAvailable', { tag: update.tag_name })}
+            </span>
+            {update.is_prerelease && (
+              <span className="px-1.5 py-0.5 rounded bg-violet-500/25 border border-violet-400/40 text-violet-200 font-mono text-[10px]">
+                NIGHTLY
+              </span>
+            )}
+          </div>
+          {update.changelog && (
+            <p className="text-[11px] text-slate-300 truncate">{update.changelog}</p>
+          )}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2 shrink-0">
+        <a
+          href={update.html_url}
+          target="_blank"
+          rel="noreferrer"
+          className="px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-cyan-200 hover:text-white bg-slate-900/70 border border-slate-700/80 flex items-center gap-1"
+        >
+          <ExternalLink className="w-3 h-3" />
+          <span>{t('updates.viewOnGitHub')}</span>
+        </a>
+        <button
+          type="button"
+          onClick={onInstall}
+          disabled={installing}
+          className="px-3 py-1.5 rounded-lg text-xs font-bold bg-gradient-to-r from-cyan-400 to-emerald-400 hover:from-cyan-300 hover:to-emerald-300 text-slate-950 flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+        >
+          {installing ? (
+            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <Download className="w-3.5 h-3.5" />
+          )}
+          <span>{installing ? t('updates.installingBtn') : t('updates.installNowBtn')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss update banner"
+          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/70 cursor-pointer"
+        >
+          <CloseIcon className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+};
+
 export const App: React.FC = () => {
   const [activeView, setActiveView] = useState<ActiveView>('downloads');
   const [currentFilter, setCurrentFilter] = useState<CategoryFilter>('all');
@@ -74,6 +154,9 @@ export const App: React.FC = () => {
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [isObservabilityModalOpen, setIsObservabilityModalOpen] = useState(false);
   const [isSupplyChainModalOpen, setIsSupplyChainModalOpen] = useState(false);
+  const [availableUpdate, setAvailableUpdate] = useState<GitHubUpdateCheckResult | null>(null);
+  const [installingBannerUpdate, setInstallingBannerUpdate] = useState(false);
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
 
   const [settings, setSettings] = useState<AppSettings>({
     download_dir: '',
@@ -92,6 +175,10 @@ export const App: React.FC = () => {
     post_download_action: 'notify',
     play_sound_on_complete: true,
     language: 'fr',
+    update_channel: 'nightly',
+    auto_check_updates: true,
+    github_update_repo: 'MohamedDaboub/hyper-download-manager',
+    installed_release_tag: 'v0.2.0',
   });
 
   const {
@@ -112,18 +199,85 @@ export const App: React.FC = () => {
     refreshDownloads,
   } = useDownloads();
 
-  // Load app settings from SQLite backend
+  // Load app settings from SQLite backend & run background GitHub Nightly/Release update check
   useEffect(() => {
+    let cancelled = false;
+    let updateTimer: number | undefined;
     const fetchSettings = async () => {
       try {
         const loaded = await apiGetSettings();
+        if (cancelled) return;
         setSettings(loaded);
+        if (loaded.auto_check_updates !== false) {
+          updateTimer = window.setTimeout(async () => {
+            try {
+              const res = await apiCheckGitHubUpdates(
+                loaded.github_update_repo || 'MohamedDaboub/hyper-download-manager',
+                loaded.update_channel || 'nightly',
+                loaded.installed_release_tag,
+              );
+              if (!cancelled && res.update_available) {
+                setAvailableUpdate(res);
+              }
+            } catch {
+              // Silent background check failure (offline or rate limit)
+            }
+          }, 1500);
+        }
       } catch (err) {
         console.error('Erreur chargement paramètres :', err);
       }
     };
     fetchSettings();
+    return () => {
+      cancelled = true;
+      if (updateTimer) window.clearTimeout(updateTimer);
+    };
   }, []);
+
+  const pickReleaseAsset = (assets: GitHubReleaseAsset[]): GitHubReleaseAsset | undefined => {
+    if (!assets.length) return undefined;
+    const ua = navigator.userAgent.toLowerCase();
+    if (ua.includes('win')) {
+      return (
+        assets.find((a) => a.name.toLowerCase().endsWith('-setup.exe')) ||
+        assets.find((a) => a.name.toLowerCase().endsWith('.exe')) ||
+        assets.find((a) => a.name.toLowerCase().endsWith('.msi')) ||
+        assets[0]
+      );
+    }
+    if (ua.includes('mac')) {
+      return assets.find((a) => a.name.toLowerCase().endsWith('.dmg')) || assets[0];
+    }
+    return (
+      assets.find((a) => a.name.toLowerCase().endsWith('.appimage')) ||
+      assets.find((a) => a.name.toLowerCase().endsWith('.deb')) ||
+      assets[0]
+    );
+  };
+
+  const handleInstallBannerUpdate = useCallback(async () => {
+    if (!availableUpdate) return;
+    const asset = pickReleaseAsset(availableUpdate.assets || []);
+    if (!asset) {
+      if (availableUpdate.html_url) {
+        window.open(availableUpdate.html_url, '_blank', 'noreferrer');
+      }
+      return;
+    }
+    setInstallingBannerUpdate(true);
+    try {
+      await apiDownloadAndInstallUpdate(asset.download_url, asset.name);
+      const updated = { ...settings, installed_release_tag: availableUpdate.tag_name };
+      await apiUpdateSettings(updated);
+      setSettings(updated);
+      setAvailableUpdate(null);
+    } catch (err) {
+      console.error('Update install failed:', err);
+    } finally {
+      setInstallingBannerUpdate(false);
+    }
+  }, [availableUpdate, settings]);
 
   // Save settings handler
   const handleSaveSettings = useCallback(async (newSettings: AppSettings) => {
@@ -257,6 +411,15 @@ export const App: React.FC = () => {
           onOpenSupplyChain={() => setIsSupplyChainModalOpen(true)}
         />
 
+        {availableUpdate && availableUpdate.update_available && !updateBannerDismissed && (
+          <UpdateNotificationBanner
+            update={availableUpdate}
+            installing={installingBannerUpdate}
+            onInstall={handleInstallBannerUpdate}
+            onDismiss={() => setUpdateBannerDismissed(true)}
+          />
+        )}
+
         {/* Dynamic Views with Suspense code-splitting */}
         <Suspense fallback={<ViewLoadingFallback />}>
           {activeView === 'downloads' && (
@@ -378,14 +541,18 @@ export const App: React.FC = () => {
       />
 
       {/* Batch URL Import & Export Modal */}
-      <BatchImportExportModal
-        isOpen={isBatchModalOpen}
-        onClose={() => setIsBatchModalOpen(false)}
-        downloads={downloads}
-        defaultDir={settings.download_dir}
-        defaultStreams={settings.default_streams}
-        onAddBatch={handleBatchAdd}
-      />
+      {isBatchModalOpen && (
+        <Suspense fallback={null}>
+          <BatchImportExportModal
+            isOpen={isBatchModalOpen}
+            onClose={() => setIsBatchModalOpen(false)}
+            downloads={downloads}
+            defaultDir={settings.download_dir}
+            defaultStreams={settings.default_streams}
+            onAddBatch={handleBatchAdd}
+          />
+        </Suspense>
+      )}
 
       {/* Modern Command Palette Modal (Ctrl+K) */}
       <CommandPaletteModal
@@ -430,31 +597,47 @@ export const App: React.FC = () => {
       />
 
       {/* Step-by-Step Onboarding Setup Wizard (v1.23) */}
-      <OnboardingWizardModal
-        isOpen={isOnboardingOpen}
-        onClose={() => setIsOnboardingOpen(false)}
-        settings={settings}
-        onSaveSettings={handleSaveSettings}
-      />
+      {isOnboardingOpen && (
+        <Suspense fallback={null}>
+          <OnboardingWizardModal
+            isOpen={isOnboardingOpen}
+            onClose={() => setIsOnboardingOpen(false)}
+            settings={settings}
+            onSaveSettings={handleSaveSettings}
+          />
+        </Suspense>
+      )}
 
       {/* Security, Mobile QR Code & TOTP 2FA Modal (v1.24) */}
-      <SecurityModal
-        isOpen={isSecurityModalOpen}
-        onClose={() => setIsSecurityModalOpen(false)}
-      />
+      {isSecurityModalOpen && (
+        <Suspense fallback={null}>
+          <SecurityModal
+            isOpen={isSecurityModalOpen}
+            onClose={() => setIsSecurityModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Observability, Prometheus & HAR Modal (v1.25) */}
-      <ObservabilityModal
-        isOpen={isObservabilityModalOpen}
-        onClose={() => setIsObservabilityModalOpen(false)}
-        downloads={downloads}
-      />
+      {isObservabilityModalOpen && (
+        <Suspense fallback={null}>
+          <ObservabilityModal
+            isOpen={isObservabilityModalOpen}
+            onClose={() => setIsObservabilityModalOpen(false)}
+            downloads={downloads}
+          />
+        </Suspense>
+      )}
 
       {/* Software Supply Chain, SBOM & Attestation Modal (v1.26) */}
-      <SupplyChainModal
-        isOpen={isSupplyChainModalOpen}
-        onClose={() => setIsSupplyChainModalOpen(false)}
-      />
+      {isSupplyChainModalOpen && (
+        <Suspense fallback={null}>
+          <SupplyChainModal
+            isOpen={isSupplyChainModalOpen}
+            onClose={() => setIsSupplyChainModalOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   </I18nProvider>
   );

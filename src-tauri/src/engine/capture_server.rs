@@ -139,7 +139,7 @@ pub fn start_capture_server(
 
                             // Healthcheck endpoint does not require auth
                             if request.starts_with("GET /health ") || request.starts_with("GET /status ") {
-                                let body = r#"{"status":"ok","app":"Hyper Download Manager","version":"1.0.0"}"#;
+                                let body = concat!(r#"{"status":"ok","app":"Hyper Download Manager","version":""#, env!("CARGO_PKG_VERSION"), r#""}"#);
                                 let res = format!(
                                     "HTTP/1.1 200 OK\r\n\
                                      Content-Type: application/json\r\n\

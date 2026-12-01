@@ -339,6 +339,22 @@ pub struct AppSettings {
     pub rss_auto_check_enabled: bool,
     #[serde(default = "default_rss_interval")]
     pub rss_check_interval_mins: u32,
+    #[serde(default = "default_update_channel")]
+    pub update_channel: String,
+    #[serde(default = "default_true")]
+    pub auto_check_updates: bool,
+    #[serde(default = "default_github_repo")]
+    pub github_update_repo: String,
+    #[serde(default)]
+    pub installed_release_tag: String,
+}
+
+fn default_update_channel() -> String {
+    "nightly".to_string()
+}
+
+fn default_github_repo() -> String {
+    "MohamedDaboub/hyper-download-manager".to_string()
 }
 
 fn default_watched_folder_action() -> String {
@@ -432,6 +448,10 @@ impl Default for AppSettings {
             rclone_delete_after_upload: false,
             rss_auto_check_enabled: false,
             rss_check_interval_mins: 30,
+            update_channel: "nightly".to_string(),
+            auto_check_updates: true,
+            github_update_repo: "MohamedDaboub/hyper-download-manager".to_string(),
+            installed_release_tag: String::new(),
         }
     }
 }

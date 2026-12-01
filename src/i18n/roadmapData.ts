@@ -18,6 +18,11 @@ export interface RoadmapMilestone {
 }
 
 export const AR_MILESTONE_DATA: Record<string, { title: string; targetDate: string; desc: string }> = {
+  'v0.2.0': {
+    title: 'الإصدار v0.2.0 — مرونة جميع الشبكات والتحديث الليلي التلقائي',
+    targetDate: 'ديسمبر 2026',
+    desc: 'إصدار عام موثوق للشبكات الضعيفة والفايبر: استرداد تلقائي 30 مرة، مهلات متكيفة، فحص سرعة CDN حقيقي، جدولة ليلية محكمة، وتحديثات تلقائية ليلية ورسمية عبر GitHub.',
+  },
   'v1.0': {
     title: 'الأساسات البرمجية عالية الأداء',
     targetDate: 'أكتوبر 2026',
@@ -162,9 +167,94 @@ export const AR_MILESTONE_DATA: Record<string, { title: string; targetDate: stri
 
 export function getRoadmapMilestones(lang: Language): RoadmapMilestone[] {
   const isFr = lang === 'fr';
+  const isEs = lang === 'es';
   const isAr = lang === 'ar';
 
   const milestones: RoadmapMilestone[] = [
+    {
+      version: 'v0.2.0',
+      title: isFr
+        ? 'Release v0.2.0 — Résilience Tout Réseau & Auto-Updater Nightly'
+        : isEs
+          ? 'Versión v0.2.0 — Resiliencia Todo Tipo de Red y Auto-Updater Nightly'
+          : 'Release v0.2.0 — All-Network Resilience & Nightly Auto-Updater',
+      targetDate: isFr ? 'Décembre 2026 (Actuelle)' : isEs ? 'Diciembre 2026 (Actual)' : 'December 2026 (Current)',
+      status: 'completed',
+      description: isFr
+        ? 'Version majeure de production pensée pour aller jusqu\'à 100% sur connexions faibles, instables ou fibre : 30 tentatives adaptatives, timeouts étendus, bascule miroirs, benchmark réel CDN et détection automatique des versions Nightly & Releases GitHub.'
+        : isEs
+          ? 'Versión de producción diseñada para completar al 100% tanto en redes débiles como en fibra: 30 reintentos adaptativos, timeouts extendidos, test CDN real y auto-actualización Nightly y Release desde GitHub.'
+          : 'Production release engineered to reach 100% completion across weak, unstable, or fiber networks: 30 adaptive retries, extended timeouts, mirror failover, genuine CDN benchmark, and automatic GitHub Nightly & Release updates.',
+      iconName: 'sparkles',
+      tags: ['v0.2.0 Current', 'Weak & Fiber Net', 'Nightly Updater', 'Real CDN Test', 'Night Queue'],
+      features: [
+        {
+          name: isFr
+            ? 'Moteur Adaptatif Connexions Faibles, Instables & Fibre'
+            : isEs
+              ? 'Motor Adaptativo para Redes Débiles, Inestables y Fibra'
+              : 'Adaptive Engine for Weak, Unstable & Fiber Connections',
+          done: true,
+          desc: isFr
+            ? 'Jusqu\'à 30 reconnexions par segment, connect timeout >= 25s, lecture étendue (45-90s), démarrage décalé 35ms et validation stricte à 100% avant finalisation.'
+            : isEs
+              ? 'Hasta 30 reintentos por segmento, timeout >= 25s, lectura adaptativa (45-90s) y validación estricta al 100%.'
+              : 'Up to 30 retries per segment, >= 25s connect timeout, adaptive 45-90s read stall timeouts, 35ms stream stagger, and strict 100% verification guard.',
+        },
+        {
+          name: isFr
+            ? 'Système de Mise à Jour Automatique Nightly & Stable (GitHub)'
+            : isEs
+              ? 'Auto-Actualización Nightly y Estable vía GitHub'
+              : 'GitHub Nightly & Stable Auto-Updater',
+          done: true,
+          desc: isFr
+            ? 'Détection automatique au lancement et dans les réglages dès qu\'une nouvelle version Nightly ou Release apparaît sur GitHub, avec téléchargement et installation en 1 clic.'
+            : isEs
+              ? 'Detección automática al iniciar cuando se publica una nueva build Nightly o Release en GitHub con instalación en 1 clic.'
+              : 'Automatic startup & Settings detection of new Nightly builds and official GitHub Releases with 1-click installer launch.',
+        },
+        {
+          name: isFr
+            ? 'Planificateur Nocturne & Gestionnaire de File d\'Attente (15s)'
+            : isEs
+              ? 'Programador Nocturno y Gestor de Cola Automático'
+              : 'Night Scheduler & Strict Queue Slot Manager',
+          done: true,
+          desc: isFr
+            ? 'Boucle de supervision automatique démarrant les fichiers en attente dès qu\'un slot ou la fenêtre horaire nocturne s\'ouvre.'
+            : isEs
+              ? 'Bucle continuo cada 15s que respeta la ventana nocturna y el límite de descargas simultáneas.'
+              : 'Background 15s supervisor enforcing night schedule windows and max concurrent download slots.',
+        },
+        {
+          name: isFr
+            ? 'Test Réseau CDN Réel & Calibration Multi-Flux'
+            : isEs
+              ? 'Test de Red CDN Real y Calibración Multi-Flujo'
+              : 'Genuine CDN Benchmark & Multi-Stream Calibration',
+          done: true,
+          desc: isFr
+            ? 'Sondes OVH/Cloudflare/URL perso en temps réel (ping + débit réel 1 à 32 flux + concurrence) sans aucune donnée simulée.'
+            : isEs
+              ? 'Pruebas reales contra servidores OVH/Cloudflare CDN (1 a 32 flujos y concurrencia) sin datos ficticios.'
+              : 'Live OVH/Cloudflare/custom URL throughput testing (1-32 sockets & concurrency) with zero synthetic estimates.',
+        },
+        {
+          name: isFr
+            ? 'Stabilité Windows & Persistance SQLite WAL'
+            : isEs
+              ? 'Estabilidad Windows y Persistencia SQLite WAL'
+              : 'Windows Stability & SQLite WAL Reliability',
+          done: true,
+          desc: isFr
+            ? 'Suppression des flashs CMD (CREATE_NO_WINDOW), mutex parking_lot anti-panic, thread keep-awake dédié et upsert dynamique des segments.'
+            : isEs
+              ? 'Sin ventanas CMD ocultas, mutex sin pánicos y guardado transaccional de segmentos dinámicos.'
+              : 'Zero hidden PowerShell/Defender console flashes, panic-free parking_lot mutexes, dedicated keep-awake thread, and dynamic segment checkpoints.',
+        },
+      ],
+    },
     {
       version: 'v1.0',
       title: isFr ? 'Les Fondations Haute Performance' : 'High-Performance Foundations',

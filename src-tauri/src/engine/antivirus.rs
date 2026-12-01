@@ -83,7 +83,14 @@ pub fn detect_available_scanner() -> Option<AntivirusScannerInfo> {
         }
 
         // 3. Check system PATH
-        if let Ok(output) = Command::new("where").arg("MpCmdRun.exe").output() {
+        let mut where_cmd = Command::new("where");
+        where_cmd.arg("MpCmdRun.exe");
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x08000000;
+            where_cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        if let Ok(output) = where_cmd.output() {
             if output.status.success() {
                 if let Ok(paths_str) = String::from_utf8(output.stdout) {
                     if let Some(first_line) = paths_str.lines().next() {
@@ -146,8 +153,14 @@ pub async fn scan_downloaded_file(file_path: &Path) -> Result<AntivirusScanResul
         #[cfg(target_os = "windows")]
         {
             // Windows Defender syntax: MpCmdRun.exe -Scan -ScanType 3 -File "<path>"
-            let output = Command::new(&scanner_exe)
-                .args(["-Scan", "-ScanType", "3", "-File", &abs_path_str])
+            let mut defender_cmd = Command::new(&scanner_exe);
+            defender_cmd.args(["-Scan", "-ScanType", "3", "-File", &abs_path_str]);
+            {
+                use std::os::windows::process::CommandExt;
+                const CREATE_NO_WINDOW: u32 = 0x08000000;
+                defender_cmd.creation_flags(CREATE_NO_WINDOW);
+            }
+            let output = defender_cmd
                 .output()
                 .map_err(|e| format!("Échec du lancement de Windows Defender ({}) : {}", scanner_exe.display(), e))?;
 
