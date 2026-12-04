@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Hyper Download Manager Connector",
-  "version": "1.18.0",
-  "description": "Capture et transmet vos téléchargements directement au moteur Hyper Download Manager (Automatique, Sur Demande, Détection de Médias & Native Messaging)",
+  "version": "0.2.0",
+  "description": "Capture, authentifie (cookies) et transmet vos téléchargements, médias HLS/DASH et liens en lot vers Hyper Download Manager v0.2.0",
   "icons": {
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
@@ -14,11 +14,12 @@
     "downloads",
     "activeTab",
     "nativeMessaging",
-    "webRequest"
+    "webRequest",
+    "cookies"
   ],
   "host_permissions": [
-    "http://127.0.0.1:9654/*",
-    "http://localhost:9654/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*",
     "<all_urls>"
   ],
   "background": {
@@ -28,9 +29,10 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Hyper Download Manager",
+    "default_title": "Hyper Download Manager v0.2.0",
     "default_icon": {
-      "48": "icons/icon-48.png"
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
     }
   },
   "browser_specific_settings": {

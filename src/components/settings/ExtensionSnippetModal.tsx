@@ -11,8 +11,14 @@ import {
   Flame,
   Globe,
   BookOpen,
+  FolderDown,
+  RefreshCw,
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react';
 import { useI18n } from '../../lib/i18n';
+import { apiExportBrowserExtension } from '../../lib/tauri';
+import { ExtensionExportResult } from '../../types/download';
 
 interface ExtensionSnippetModalProps {
   isOpen: boolean;
@@ -34,128 +40,54 @@ export const ExtensionSnippetModal: React.FC<ExtensionSnippetModalProps> = ({
 
   const [activeTab, setActiveTab] = useState<'quick' | 'manifest' | 'background' | 'popup'>('quick');
   const [copied, setCopied] = useState(false);
-  const [pathCopied, setPathCopied] = useState(false);
+  const [copiedTarget, setCopiedTarget] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportResult, setExportResult] = useState<ExtensionExportResult | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const manifestJson = `{
   "manifest_version": 3,
   "name": "Hyper Download Manager Connector",
-  "version": "1.0",
-  "description": "Envoie les téléchargements vers Hyper Download Manager",
-  "permissions": ["contextMenus", "storage", "notifications"],
-  "host_permissions": ["http://127.0.0.1/*"],
-  "background": {
-    "service_worker": "background.js"
-  },
+  "version": "0.2.0",
+  "description": "Capture, authentifie (cookies) et transmet vos téléchargements vers Hyper Download Manager v0.2.0",
+  "permissions": ["contextMenus", "storage", "notifications", "downloads", "activeTab", "nativeMessaging", "webRequest", "cookies"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*", "<all_urls>"],
+  "background": { "service_worker": "background.js" },
   "action": {
     "default_popup": "popup.html",
-    "default_icon": {
-      "48": "icons/icon-48.png",
-      "128": "icons/icon-128.png"
-    }
-  },
-  "icons": {
-    "48": "icons/icon-48.png",
-    "128": "icons/icon-128.png"
+    "default_title": "Hyper Download Manager v0.2.0",
+    "default_icon": { "48": "icons/icon-48.png", "128": "icons/icon-128.png" }
   }
 }`;
 
-  const backgroundJs = `// background.js - Hyper Download Manager Browser Bridge
+  const backgroundJs = `// Hyper Download Manager - Background Service Worker (v0.2.0)
 const DEFAULT_PORT = ${serverPort};
-const DEFAULT_TOKEN = "${serverToken}";
+const DEFAULT_TOKEN = ${JSON.stringify(serverToken)};
+const NATIVE_HOST = 'com.hyperdm.connector';
 
-chrome.runtime.onInstalled.addListener(() => {
-  // Clic droit : actif à tout moment pour le téléchargement sur demande
-  chrome.contextMenus.create({
-    id: "hdm-capture-link",
-    title: "⚡ Télécharger avec Hyper DM",
-    contexts: ["link", "video", "audio", "image", "selection", "page"]
+// 1. Interception clic droit & lots multimédia + cookies de session
+// 2. Native Messaging avec repli automatique HTTP 127.0.0.1:${serverPort}/download
+async function sendUrlToHyperDM(url, referer, customFileName) {
+  const res = await fetch(\`http://127.0.0.1:\${DEFAULT_PORT}/download\`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': \`Bearer \${DEFAULT_TOKEN}\`
+    },
+    body: JSON.stringify({ url, file_name: customFileName, referer, auto_start: true })
   });
-
-  // Booléen d'interception automatique (par défaut: false = sur demande)
-  chrome.storage.local.get(['hdm_auto_intercept'], (res) => {
-    if (res.hdm_auto_intercept === undefined) {
-      chrome.storage.local.set({ hdm_auto_intercept: false });
-    }
-  });
-});
-
-// Interception automatique si et seulement si la case est cochée
-if (chrome.downloads && chrome.downloads.onCreated) {
-  chrome.downloads.onCreated.addListener(async (downloadItem) => {
-    const stored = await chrome.storage.local.get(['hdm_auto_intercept']);
-    if (!stored.hdm_auto_intercept) {
-      return; // Case décochée : le navigateur télécharge normalement
-    }
-
-    const downloadUrl = downloadItem.finalUrl || downloadItem.url;
-    if (!downloadUrl || downloadUrl.startsWith('blob:') || downloadUrl.startsWith('data:')) return;
-
-    chrome.downloads.cancel(downloadItem.id, () => {
-      chrome.downloads.erase({ id: downloadItem.id }, () => {});
-    });
-
-    sendUrlToHyperDM(downloadUrl, downloadItem.referrer);
-  });
-}
-
-chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  if (info.menuItemId === 'hdm-capture-link') {
-    const targetUrl = info.linkUrl || info.srcUrl || info.pageUrl || tab?.url;
-    if (targetUrl) sendUrlToHyperDM(targetUrl, info.pageUrl || tab?.url);
-  }
-});
-
-async function sendUrlToHyperDM(url, referer) {
-  const items = await chrome.storage.local.get({ hdm_port: DEFAULT_PORT, hdm_token: DEFAULT_TOKEN });
-  try {
-    const res = await fetch(\`http://127.0.0.1:\${items.hdm_port}/download\`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": \`Bearer \${items.hdm_token}\`
-      },
-      body: JSON.stringify({ url, referer, auto_start: true })
-    });
-    if (res.ok) {
-      chrome.notifications?.create({
-        type: "basic",
-        iconUrl: "icons/icon-48.png",
-        title: "Hyper Download Manager",
-        message: "Téléchargement transmis avec succès au moteur !"
-      });
-    }
-  } catch (err) {
-    console.error("[Hyper DM] Erreur transmission :", err);
-  }
+  return res.json();
 }`;
 
-  const popupJs = `// popup.js - État de connexion & Configuration du Jeton
-document.addEventListener("DOMContentLoaded", async () => {
-  const portInput = document.getElementById("port");
-  const tokenInput = document.getElementById("token");
-  const statusBadge = document.getElementById("status");
+  const popupJs = `// popup.js (v0.2.0) - Port ${serverPort} préconfiguré + détection médias & Native Host
+const DEFAULT_PORT = ${serverPort};
+const DEFAULT_TOKEN = ${JSON.stringify(serverToken)};
 
-  chrome.storage.local.get({ hdm_port: ${serverPort}, hdm_token: "${serverToken}" }, (items) => {
-    portInput.value = items.hdm_port;
-    tokenInput.value = items.hdm_token;
-    checkStatus(items.hdm_port);
-  });
-
-  async function checkStatus(port) {
-    try {
-      const res = await fetch(\`http://127.0.0.1:\${port}/status\`);
-      if (res.ok) {
-        statusBadge.textContent = "● Connecté au moteur";
-        statusBadge.className = "connected";
-      } else {
-        throw new Error();
-      }
-    } catch {
-      statusBadge.textContent = "○ Serveur non joignable";
-      statusBadge.className = "disconnected";
-    }
-  }
-});`;
+async function checkStatus(port) {
+  const res = await fetch(\`http://127.0.0.1:\${port}/status\`);
+  const info = await res.json();
+  console.log('Connected HyperDM v' + info.version);
+}`;
 
   const getCode = () => {
     if (activeTab === 'manifest') return manifestJson;
@@ -170,10 +102,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleCopyFolder = () => {
-    navigator.clipboard.writeText("browser-extension");
-    setPathCopied(true);
-    setTimeout(() => setPathCopied(false), 2000);
+  const handleCopyText = (key: string, value: string) => {
+    navigator.clipboard.writeText(value);
+    setCopiedTarget(key);
+    setTimeout(() => setCopiedTarget(null), 2000);
+  };
+
+  const handleExportExtension = async () => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const res = await apiExportBrowserExtension(undefined, true);
+      setExportResult(res);
+    } catch (err: any) {
+      setExportError(typeof err === 'string' ? err : err?.message || 'Export error');
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -181,7 +126,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       <div className="glass-card w-full max-w-2xl rounded-2xl border border-slate-700/80 shadow-2xl p-6 relative animate-in fade-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
         <button
           onClick={onClose}
-          className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800/60 transition-colors"
+          className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800/60 transition-colors cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
@@ -191,40 +136,102 @@ document.addEventListener("DOMContentLoaded", async () => {
           <div className="p-2.5 rounded-xl gradient-accent shadow-glow-accent">
             <Puzzle className="w-5 h-5 text-white" />
           </div>
-          <div>
-            <h2 className="text-base font-bold text-white">{t('extensionSnippetModal.title')}</h2>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-base font-bold text-white">{t('extensionSnippetModal.title')}</h2>
+              <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-mono text-[10px] font-bold">
+                v0.2.0
+              </span>
+            </div>
             <p className="text-xs text-slate-400">
               {t('extensionSnippetModal.subtitle')}
             </p>
           </div>
         </div>
 
-        {/* Security & Location banner */}
-        <div className="mb-4 p-3 rounded-xl bg-cyan-950/30 border border-cyan-500/30 flex items-center justify-between gap-3 text-xs flex-shrink-0">
-          <div className="flex items-center gap-2 text-cyan-300">
-            <ShieldCheck className="w-4 h-4 text-cyan-400 flex-shrink-0" />
-            <span>
-              {t('extensionSnippetModal.bannerText')}{' '}
-              <strong className="text-white font-mono bg-cyan-900/50 px-1.5 py-0.5 rounded border border-cyan-500/40">
-                browser-extension/
-              </strong>
-            </span>
+        {/* One-Click Preconfigured Extension Export Card */}
+        <div className="mb-4 p-3.5 rounded-xl bg-gradient-to-r from-cyan-950/50 via-slate-900/90 to-purple-950/40 border border-cyan-500/35 space-y-2.5 flex-shrink-0">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5 text-xs text-slate-200">
+              <ShieldCheck className="w-4 h-4 text-cyan-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <div className="font-semibold text-white">{t('extensionSnippetModal.bannerText')}</div>
+                <div className="text-[11px] text-slate-400">{t('extensionSnippetModal.exportHint')}</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleExportExtension}
+              disabled={exporting}
+              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-glow-cyan/25 transition-all cursor-pointer disabled:opacity-60 shrink-0"
+            >
+              {exporting ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <FolderDown className="w-3.5 h-3.5" />
+              )}
+              <span>{exporting ? t('extensionSnippetModal.exportingBtn') : t('extensionSnippetModal.exportBtn')}</span>
+            </button>
           </div>
-          <button
-            onClick={handleCopyFolder}
-            className="flex items-center gap-1 px-2.5 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 text-[11px] font-medium transition-colors"
-          >
-            {pathCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{pathCopied ? t('extensionSnippetModal.btnCopied') : t('extensionSnippetModal.btnCopy')}</span>
-          </button>
+
+          {exportError && (
+            <div className="p-2 rounded-lg bg-rose-950/60 border border-rose-500/40 text-rose-200 text-[11px] flex items-center gap-2">
+              <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+              <span>{exportError}</span>
+            </div>
+          )}
+
+          {exportResult && (
+            <div className="p-2.5 rounded-lg bg-emerald-950/40 border border-emerald-500/35 text-[11px] space-y-1.5">
+              <div className="flex items-center gap-1.5 text-emerald-300 font-semibold">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>
+                  {t('extensionSnippetModal.exportSuccess', {
+                    version: exportResult.version,
+                    count: exportResult.files_written,
+                  })}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5">
+                <div className="flex items-center justify-between gap-2 bg-slate-950/70 px-2.5 py-1 rounded border border-slate-800">
+                  <span className="text-slate-400 truncate">
+                    <strong className="text-cyan-300">{t('extensionSnippetModal.chromeFolderLabel')}</strong>{' '}
+                    <code className="font-mono text-slate-200">{exportResult.chrome_dir}</code>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyText('chrome', exportResult.chrome_dir)}
+                    className="text-cyan-300 hover:text-white px-2 py-0.5 rounded bg-slate-800 text-[10px] shrink-0 cursor-pointer flex items-center gap-1"
+                  >
+                    {copiedTarget === 'chrome' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedTarget === 'chrome' ? t('extensionSnippetModal.btnCopied') : t('extensionSnippetModal.btnCopy')}</span>
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-2 bg-slate-950/70 px-2.5 py-1 rounded border border-slate-800">
+                  <span className="text-slate-400 truncate">
+                    <strong className="text-amber-300">{t('extensionSnippetModal.firefoxFolderLabel')}</strong>{' '}
+                    <code className="font-mono text-slate-200">{exportResult.firefox_dir}\manifest.json</code>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyText('firefox', `${exportResult.firefox_dir}\\manifest.json`)}
+                    className="text-amber-300 hover:text-white px-2 py-0.5 rounded bg-slate-800 text-[10px] shrink-0 cursor-pointer flex items-center gap-1"
+                  >
+                    {copiedTarget === 'firefox' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedTarget === 'firefox' ? t('extensionSnippetModal.btnCopied') : t('extensionSnippetModal.btnCopy')}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Navigation Tabs */}
         <div className="flex items-center justify-between border-b border-slate-800 mb-3 flex-shrink-0">
-          <div className="flex gap-1">
+          <div className="flex gap-1 overflow-x-auto">
             <button
               onClick={() => setActiveTab('quick')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'quick'
                   ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-slate-700'
                   : 'text-slate-400 hover:text-slate-200'
@@ -235,43 +242,43 @@ document.addEventListener("DOMContentLoaded", async () => {
             </button>
             <button
               onClick={() => setActiveTab('background')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'background'
                   ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-slate-700'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               <Code className="w-3.5 h-3.5" />
-              <span>background.js</span>
+              <span>{t('extensionSnippetModal.tabBackground')}</span>
             </button>
             <button
               onClick={() => setActiveTab('manifest')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'manifest'
                   ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-slate-700'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               <Code className="w-3.5 h-3.5" />
-              <span>manifest.json</span>
+              <span>{t('extensionSnippetModal.tabManifest')}</span>
             </button>
             <button
               onClick={() => setActiveTab('popup')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'popup'
                   ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-slate-700'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               <Code className="w-3.5 h-3.5" />
-              <span>popup.js</span>
+              <span>{t('extensionSnippetModal.tabPopup')}</span>
             </button>
           </div>
 
           {activeTab !== 'quick' && (
             <button
               onClick={handleCopyCode}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-colors mb-1"
+              className="flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-colors mb-1 cursor-pointer"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-cyan-400" />}
               <span>{copied ? t('extensionSnippetModal.btnCopied') : t('extensionSnippetModal.btnCopy')}</span>
@@ -282,22 +289,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         {/* Tab Content */}
         <div className="flex-1 overflow-y-auto">
           {activeTab === 'quick' ? (
-            <div className="space-y-4 text-xs pr-1">
+            <div className="space-y-3 text-xs pr-1">
               <div className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
                 <div className="flex items-center gap-2 text-cyan-400 font-semibold">
                   <Chrome className="w-4 h-4 text-cyan-400" />
-                  <span>Google Chrome / Brave / Edge (Navigateurs Chromium)</span>
+                  <span>Google Chrome / Brave / Edge</span>
                 </div>
                 <ol className="list-decimal list-inside space-y-1.5 text-slate-300 leading-relaxed pl-1">
-                  <li>
-                    Ouvrez <code className="text-cyan-300 font-mono bg-slate-950 px-1 py-0.5 rounded">chrome://extensions</code> ou{' '}
-                    <code className="text-cyan-300 font-mono bg-slate-950 px-1 py-0.5 rounded">edge://extensions</code>
-                  </li>
-                  <li>Activez le <strong>« Mode développeur »</strong> (en haut à droite sous Chrome, à gauche sous Edge).</li>
-                  <li>
-                    Cliquez sur <strong>« Charger l'extension non empaquetée »</strong> et sélectionnez le dossier{' '}
-                    <code className="text-cyan-300 font-mono">browser-extension</code> du projet.
-                  </li>
+                  <li>{t('extensionSnippetModal.step1Desc')}</li>
+                  <li>{t('extensionSnippetModal.step2Desc')}</li>
+                  <li>{t('extensionSnippetModal.step3Desc')}</li>
                 </ol>
               </div>
 
@@ -307,25 +308,16 @@ document.addEventListener("DOMContentLoaded", async () => {
                   <span>Mozilla Firefox</span>
                 </div>
                 <ol className="list-decimal list-inside space-y-1.5 text-slate-300 leading-relaxed pl-1">
-                  <li>
-                    Ouvrez{' '}
-                    <code className="text-amber-300 font-mono bg-slate-950 px-1 py-0.5 rounded">
-                      about:debugging#/runtime/this-firefox
-                    </code>
-                  </li>
-                  <li>
-                    Cliquez sur <strong>« Charger un module temporaire... »</strong>.
-                  </li>
-                  <li>
-                    Sélectionnez le fichier <code className="text-amber-300 font-mono">browser-extension/manifest.json</code>.
-                  </li>
+                  <li>{t('extensionSnippetModal.firefoxStep1')}</li>
+                  <li>{t('extensionSnippetModal.firefoxStep2')}</li>
+                  <li>{t('extensionSnippetModal.firefoxStep3')}</li>
                 </ol>
               </div>
 
-              <div className="p-3 rounded-xl bg-purple-950/20 border border-purple-500/30 flex items-center justify-between text-purple-200">
+              <div className="p-3 rounded-xl bg-purple-950/20 border border-purple-500/30 flex items-center justify-between text-purple-200 gap-2">
                 <div className="flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-purple-400" />
-                  <span>Consultez le guide visuel complet avec captures et simulateur dans l'app.</span>
+                  <BookOpen className="w-4 h-4 text-purple-400 shrink-0" />
+                  <span>{t('extensionSnippetModal.guidePrompt')}</span>
                 </div>
                 {onOpenGuide && (
                   <button
@@ -333,9 +325,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                       onClose();
                       onOpenGuide();
                     }}
-                    className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-glow-accent transition-all"
+                    className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-glow-accent transition-all cursor-pointer shrink-0"
                   >
-                    <span>Voir le guide</span>
+                    <span>{t('extensionSnippetModal.viewGuide')}</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -353,13 +345,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         {/* Modal Footer */}
         <div className="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center flex-shrink-0">
           <span className="text-[11px] text-slate-500 font-mono">
-            Écoute : 127.0.0.1:{serverPort}
+            {t('extensionSnippetModal.listeningPort', { port: serverPort })}
           </span>
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs transition-colors"
+            className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs transition-colors cursor-pointer"
           >
-            Fermer
+            {t('extensionSnippetModal.btnClose')}
           </button>
         </div>
       </div>

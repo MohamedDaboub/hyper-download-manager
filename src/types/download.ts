@@ -862,5 +862,13 @@ export interface BenchmarkRunOptions {
   test_bytes?: number | null;
 }
 
+export interface ExtensionExportResult {
+  base_dir: string;
+  chrome_dir: string;
+  firefox_dir: string;
+  version: string;
+  files_written: number;
+}
+
 
 

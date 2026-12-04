@@ -4,6 +4,7 @@ import { Topbar } from './components/layout/Topbar';
 import { DownloadList } from './components/downloads/DownloadList';
 import { AddDownloadModal } from './components/downloads/AddDownloadModal';
 import { SettingsModal } from './components/settings/SettingsModal';
+import { ExtensionSnippetModal } from './components/settings/ExtensionSnippetModal';
 import { Sha256Modal } from './components/downloads/Sha256Modal';
 import { ServerDiagnosticModal } from './components/settings/ServerDiagnosticModal';
 import { DownloadDetailModal } from './components/downloads/DownloadDetailModal';
@@ -154,6 +155,7 @@ export const App: React.FC = () => {
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [isObservabilityModalOpen, setIsObservabilityModalOpen] = useState(false);
   const [isSupplyChainModalOpen, setIsSupplyChainModalOpen] = useState(false);
+  const [isExtensionModalOpen, setIsExtensionModalOpen] = useState(false);
   const [availableUpdate, setAvailableUpdate] = useState<GitHubUpdateCheckResult | null>(null);
   const [installingBannerUpdate, setInstallingBannerUpdate] = useState(false);
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
@@ -380,6 +382,7 @@ export const App: React.FC = () => {
         onSelectFilter={setCurrentFilter}
         downloads={downloads}
         onOpenSettings={() => setIsSettingsModalOpen(true)}
+        onOpenExtension={() => setIsExtensionModalOpen(true)}
         serverOnline={settings.local_server_enabled}
         clipboardEnabled={settings.clipboard_watch_enabled}
       />
@@ -498,6 +501,15 @@ export const App: React.FC = () => {
         onClose={() => setIsSettingsModalOpen(false)}
         settings={settings}
         onSave={handleSaveSettings}
+        onOpenGuide={() => setActiveView('guide')}
+      />
+
+      {/* Browser Extension v0.2.0 Modal */}
+      <ExtensionSnippetModal
+        isOpen={isExtensionModalOpen}
+        onClose={() => setIsExtensionModalOpen(false)}
+        serverPort={settings.local_server_port}
+        serverToken={settings.local_server_token}
         onOpenGuide={() => setActiveView('guide')}
       />
 

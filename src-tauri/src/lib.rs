@@ -204,6 +204,7 @@ pub fn run() {
             commands::verify_binary_authenticity,
             commands::run_network_ping,
             commands::run_multi_stream_benchmark,
+            commands::export_browser_extension,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

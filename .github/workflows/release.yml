@@ -80,6 +80,7 @@ jobs:
             ## Hyper Download Manager ${{ steps.rel_tag.outputs.tag }}
 
             - Adaptive multi-stream Rust engine built for weak, unstable, and fiber connections (up to 30 segment retries, adaptive 25s–90s timeouts, mirror failover, and strict 100% completion guard)
+            - Built-in **Browser Extension v0.2.0** (Chrome/Edge & Firefox): 1-click export from the app with auto-injected port & Bearer token, cookie forwarding, batch HLS/DASH sniffer, plus release ZIP packages
             - Real CDN Bandwidth & Multi-Stream Benchmark (live OVH/Cloudflare/custom probes via `benchmark-progress`)
             - Built-in GitHub Nightly & Stable Auto-Updater with startup notification banner and 1-click installer download
             - Background 15s queue & Night Schedule pump respecting concurrency limits and schedule windows
@@ -87,3 +88,11 @@ jobs:
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
+
+      - name: Package & Attach Browser Extensions (v0.2.0)
+        if: matrix.platform == 'ubuntu-22.04'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm run build:extension
+          gh release upload "${{ steps.rel_tag.outputs.tag }}" dist-extension/*.zip --clobber

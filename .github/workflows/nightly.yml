@@ -63,7 +63,15 @@ jobs:
         with:
           tagName: ${{ steps.nightly_tag.outputs.tag }}
           releaseName: 'Hyper Download Manager ${{ steps.nightly_tag.outputs.tag }} (Nightly)'
-          releaseBody: 'Automated Nightly build of Hyper Download Manager (`v${{ steps.nightly_tag.outputs.version }}`). Detected automatically by clients on the Nightly update channel.'
+          releaseBody: 'Automated Nightly build of Hyper Download Manager (`v${{ steps.nightly_tag.outputs.version }}`) with bundled Chrome/Edge & Firefox Extension packages. Detected automatically by clients on the Nightly update channel.'
           releaseDraft: false
           prerelease: true
           args: ${{ matrix.args }}
+
+      - name: Package & Attach Nightly Browser Extensions
+        if: matrix.platform == 'ubuntu-22.04'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm run build:extension
+          gh release upload "${{ steps.nightly_tag.outputs.tag }}" dist-extension/*.zip --clobber

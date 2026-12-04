@@ -110,7 +110,7 @@ pub mod tests {
 
     #[test]
     fn test_rclone_dest_formatting() {
-        let p = Path::new("C:\\Users\\test\\archive.zip");
+        let p = Path::new("/tmp/backups/archive.zip");
         let remote1 = "gdrive:Backups/";
         let dest1 = format!("{}{}", remote1, p.file_name().unwrap().to_str().unwrap());
         assert_eq!(dest1, "gdrive:Backups/archive.zip");

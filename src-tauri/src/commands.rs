@@ -1295,3 +1295,18 @@ pub async fn run_multi_stream_benchmark(
     })
     .await
 }
+
+#[tauri::command]
+pub async fn export_browser_extension(
+    state: State<'_, AppState>,
+    target_dir: Option<String>,
+    open_folder: Option<bool>,
+) -> Result<crate::engine::extension_bundle::ExtensionExportResult, String> {
+    let settings = state.engine.get_settings();
+    crate::engine::extension_bundle::export_browser_extension(
+        target_dir,
+        settings.local_server_port,
+        &settings.local_server_token,
+        open_folder.unwrap_or(true),
+    )
+}

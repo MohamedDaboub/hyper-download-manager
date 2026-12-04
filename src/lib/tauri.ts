@@ -1479,5 +1479,25 @@ export async function apiRunMultiStreamBenchmark(
   return await invoke('run_multi_stream_benchmark', { options });
 }
 
+export async function apiExportBrowserExtension(
+  targetDir?: string,
+  openFolder = true
+): Promise<import('../types/download').ExtensionExportResult> {
+  if (!isTauriEnvironment()) {
+    await new Promise((r) => setTimeout(r, 350));
+    return {
+      base_dir: 'C:\\Users\\User\\Downloads\\HyperDM-Extension-v0.2.0',
+      chrome_dir: 'C:\\Users\\User\\Downloads\\HyperDM-Extension-v0.2.0\\chrome-edge',
+      firefox_dir: 'C:\\Users\\User\\Downloads\\HyperDM-Extension-v0.2.0\\firefox',
+      version: '0.2.0',
+      files_written: 13,
+    };
+  }
+  return await invoke('export_browser_extension', {
+    targetDir: targetDir?.trim() || null,
+    openFolder,
+  });
+}
+
 
 

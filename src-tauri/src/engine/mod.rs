@@ -11,6 +11,7 @@ pub mod cli;
 pub mod cloud_sync;
 pub mod endgame;
 pub mod extended_protocols;
+pub mod extension_bundle;
 pub mod extractor;
 pub mod ftp;
 pub mod hasher;

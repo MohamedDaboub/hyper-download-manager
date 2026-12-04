@@ -2141,6 +2141,7 @@ fn get_live_seg_end(segment_states: &Arc<RwLock<Vec<Segment>>>, seg_idx: usize, 
         .unwrap_or(fallback_end)
 }
 
+#[cfg(test)]
 async fn download_single_range(
     seg_idx: usize,
     seg_end: u64,

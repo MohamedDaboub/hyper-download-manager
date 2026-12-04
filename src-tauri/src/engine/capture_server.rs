@@ -456,6 +456,7 @@ pub fn start_capture_server(
                                         if let Some(url_str) = json_val.get("url").and_then(|u| u.as_str()) {
                                             let sha = json_val.get("expected_sha256").and_then(|s| s.as_str()).map(|s| s.to_string());
                                             let auto_start = json_val.get("auto_start").and_then(|b| b.as_bool()).unwrap_or(true);
+                                            let hinted_name = json_val.get("file_name").and_then(|s| s.as_str()).map(|s| s.to_string());
 
                                             match engine_c.add_download(
                                                 url_str.to_string(),
@@ -465,7 +466,16 @@ pub fn start_capture_server(
                                                 auto_start
                                             ).await {
                                                 Ok(id) => {
-                                                    let resp_body = format!(r#"{{"status":"ok","id":"{}"}}"#, id);
+                                                    let resolved_name = engine_c
+                                                        .get_download(&id)
+                                                        .map(|d| d.file_name)
+                                                        .or(hinted_name)
+                                                        .unwrap_or_else(|| "download".to_string());
+                                                    let resp_body = serde_json::json!({
+                                                        "status": "ok",
+                                                        "id": id,
+                                                        "file_name": resolved_name
+                                                    }).to_string();
                                                     let res = format!(
                                                         "HTTP/1.1 200 OK\r\n\
                                                          Content-Type: application/json\r\n\
@@ -479,7 +489,10 @@ pub fn start_capture_server(
                                                     return;
                                                 }
                                                 Err(e) => {
-                                                    let resp_body = format!(r#"{{"status":"error","message":"{}"}}"#, e);
+                                                    let resp_body = serde_json::json!({
+                                                        "status": "error",
+                                                        "message": e
+                                                    }).to_string();
                                                     let res = format!(
                                                         "HTTP/1.1 400 Bad Request\r\n\
                                                          Content-Type: application/json\r\n\

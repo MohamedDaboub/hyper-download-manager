@@ -811,10 +811,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsExtensionModalOpen(true)}
-                    className="flex items-center gap-1.5 text-xs text-cyan-400 hover:text-cyan-300 font-medium transition-colors"
+                    className="flex items-center gap-1.5 text-xs text-cyan-400 hover:text-cyan-300 font-medium transition-colors cursor-pointer"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
-                    <span>Obtenir le code pour extension Chrome / Firefox</span>
+                    <span>{t('extensionSnippetModal.title')} (v0.2.0)</span>
                   </button>
 
                   {/* Native Messaging Host Integration (v1.18) */}

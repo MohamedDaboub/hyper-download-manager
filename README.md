@@ -17,6 +17,9 @@ Engineered to reach **100% completion** reliably on both **weak / unstable mobil
   - Dedicated 15-second background supervisor starting queued downloads when active slots free up or when inside the configured night schedule window.
 - **Real CDN Speed Benchmark**:
   - Measures genuine internet throughput and latency (`OVH Proof`, `Cloudflare Edge`, or custom URL) from `1` to `32` streams and concurrent tasks — zero fake numbers — and applies optimal settings in one click.
+- **Bundled Browser Extension (`v0.2.0` for Chrome, Edge & Firefox)**:
+  - 1-click export right inside the desktop app (Sidebar -> **Browser Extension v0.2.0**) writing ready-to-load `chrome-edge/` and `firefox/` folders with your capture port and Bearer token pre-injected.
+  - Supports session cookie forwarding, Native Messaging + HTTP loopback fallback, right-click capture, optional auto-intercept, and batch HLS/DASH/MP4 media sniffer.
 - **GitHub Nightly & Stable Auto-Updater**:
   - Supports **`Nightly`** and **`Stable`** update channels against GitHub Releases (`MohamedDaboub/hyper-download-manager`), checking automatically on startup with 1-click installer launch.
 - **Full Internationalization (FR / EN / ES / AR)**:

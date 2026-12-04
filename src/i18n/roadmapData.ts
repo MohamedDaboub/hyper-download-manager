@@ -242,6 +242,19 @@ export function getRoadmapMilestones(lang: Language): RoadmapMilestone[] {
         },
         {
           name: isFr
+            ? 'Extension Navigateur v0.2.0 Intégrée (Chrome, Edge & Firefox)'
+            : isEs
+              ? 'Extensión de Navegador v0.2.0 Integrada (Chrome, Edge y Firefox)'
+              : 'Bundled Browser Extension v0.2.0 (Chrome, Edge & Firefox)',
+          done: true,
+          desc: isFr
+            ? 'Exportation en 1 clic depuis l\'app avec port & jeton préconfigurés, transfert des cookies, sniffer HLS/DASH en lot et paquets .zip publiés dans la Release.'
+            : isEs
+              ? 'Exportación en 1 clic con puerto y token preconfigurados, transferencia de cookies, sniffer HLS/DASH en lote y archivos .zip en la Release.'
+              : 'One-click export with preconfigured port & token, session cookie forwarding, batch HLS/DASH sniffer, and release ZIP bundles.',
+        },
+        {
+          name: isFr
             ? 'Stabilité Windows & Persistance SQLite WAL'
             : isEs
               ? 'Estabilidad Windows y Persistencia SQLite WAL'

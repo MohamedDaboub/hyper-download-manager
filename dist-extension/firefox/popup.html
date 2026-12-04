@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hyper DM Connector</title>
+  <title>Hyper DM Connector v0.2.0</title>
   <style>
     body {
-      width: 350px;
+      width: 360px;
       margin: 0;
       padding: 16px;
-      background-color: #0B0F17;
+      background: radial-gradient(circle at top right, #0f172a 0%, #070b14 100%);
       color: #F3F4F6;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       font-size: 12px;
@@ -31,6 +31,15 @@
       display: flex;
       align-items: center;
       gap: 6px;
+    }
+    .version-pill {
+      font-size: 9px;
+      font-family: monospace;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(6, 182, 212, 0.16);
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      color: #67e8f9;
     }
     .badge {
       display: inline-flex;
@@ -64,8 +73,6 @@
       background-color: #ef4444;
       box-shadow: 0 0 8px #ef4444;
     }
-
-    /* Intercept Mode Card (The requested boolean switch) */
     .intercept-card {
       background: rgba(15, 23, 42, 0.85);
       border: 1px solid rgba(6, 182, 212, 0.3);
@@ -103,8 +110,6 @@
       color: #cbd5e1;
       border: 1px solid rgba(148, 163, 184, 0.3);
     }
-
-    /* Modern Toggle Switch */
     .switch-container {
       position: relative;
       display: inline-block;
@@ -120,10 +125,7 @@
     .slider {
       position: absolute;
       cursor: pointer;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
+      top: 0; left: 0; right: 0; bottom: 0;
       background-color: #334155;
       transition: .3s;
       border-radius: 24px;
@@ -132,10 +134,8 @@
     .slider:before {
       position: absolute;
       content: "";
-      height: 16px;
-      width: 16px;
-      left: 3px;
-      bottom: 3px;
+      height: 16px; width: 16px;
+      left: 3px; bottom: 3px;
       background-color: white;
       transition: .3s;
       border-radius: 50%;
@@ -147,7 +147,6 @@
     input:checked + .slider:before {
       transform: translateX(20px);
     }
-
     .intercept-explanation {
       margin-top: 8px;
       font-size: 11px;
@@ -156,25 +155,27 @@
       border-top: 1px solid rgba(255, 255, 255, 0.08);
       padding-top: 8px;
     }
-
-    /* On-demand download box */
     .on-demand-card {
-      background: rgba(30, 41, 59, 0.4);
+      background: rgba(30, 41, 59, 0.45);
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 8px;
       padding: 10px;
       margin-bottom: 12px;
     }
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
     .card-title {
       font-size: 11px;
       font-weight: 600;
       color: #38bdf8;
-      margin-bottom: 6px;
       display: flex;
       align-items: center;
       gap: 5px;
     }
-
     .action-btn {
       display: flex;
       align-items: center;
@@ -188,7 +189,7 @@
       cursor: pointer;
       box-sizing: border-box;
       border: 1px solid rgba(255, 255, 255, 0.15);
-      background: rgba(30, 41, 59, 0.7);
+      background: rgba(30, 41, 59, 0.75);
       color: #e2e8f0;
       transition: all 0.2s;
     }
@@ -206,7 +207,20 @@
       opacity: 0.95;
       box-shadow: 0 0 10px rgba(6, 182, 212, 0.4);
     }
-
+    .mini-btn {
+      padding: 3px 7px;
+      font-size: 10px;
+      font-weight: 600;
+      border-radius: 4px;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(15, 23, 42, 0.8);
+      color: #cbd5e1;
+    }
+    .mini-btn:hover {
+      border-color: #38bdf8;
+      color: #fff;
+    }
     .form-group {
       margin-bottom: 10px;
     }
@@ -243,16 +257,17 @@
   </style>
 </head>
 <body>
-  <!-- Header -->
   <div class="header">
-    <div class="title">⚡ Hyper DM Connector</div>
+    <div class="title">
+      <span>⚡ Hyper DM</span>
+      <span class="version-pill">v0.2.0</span>
+    </div>
     <div id="statusBadge" class="badge badge-offline">
       <span id="statusDot" class="dot dot-offline"></span>
       <span id="statusText">Vérification...</span>
     </div>
   </div>
 
-  <!-- 1. The requested Boolean Switch: All downloads vs On-demand only -->
   <div class="intercept-card">
     <div class="switch-row">
       <div>
@@ -265,18 +280,16 @@
       </label>
     </div>
     <div class="intercept-explanation" id="interceptExplanation">
-      ⚪ <strong>Case décochée :</strong> Le navigateur télécharge normalement. L'application Hyper DM ne prend le relais <em>que</em> lorsque vous cliquez sur <strong>« ⚡ Télécharger avec Hyper DM »</strong> (clic droit ou bouton ci-dessous).
+      ⚪ <strong>Case décochée :</strong> Le navigateur télécharge normalement. L'application Hyper DM ne prend le relais <em>que</em> lorsque vous cliquez sur <strong>« ⚡ Télécharger avec Hyper DM »</strong>.
     </div>
   </div>
 
-  <!-- 2. On-Demand Quick Actions -->
   <div class="on-demand-card">
-    <div class="card-title">📥 Télécharger à la demande</div>
+    <div class="card-title" style="margin-bottom: 6px;">📥 Télécharger à la demande</div>
     <div style="display: flex; flex-direction: column; gap: 6px;">
       <button id="downloadActiveTabBtn" class="action-btn">
         🌐 Télécharger l'adresse de l'onglet actif
       </button>
-
       <div style="display: flex; gap: 4px; margin-top: 2px;">
         <input type="text" id="manualUrlInput" placeholder="Coller une URL de fichier..." style="font-size: 10px;" />
         <button id="sendManualUrlBtn" class="action-btn action-btn-primary" style="width: auto; padding: 6px 10px; white-space: nowrap;">
@@ -286,29 +299,35 @@
     </div>
   </div>
 
-  <!-- 2b. Detected Media Streams Sniffer (v1.18) -->
   <div class="on-demand-card" id="mediaCard" style="display: none; border-color: rgba(168, 85, 247, 0.4);">
-    <div class="card-title" style="color: #c084fc;">
-      🎬 Flux multimédia détectés (<span id="mediaCount">0</span>)
+    <div class="card-title-row">
+      <div class="card-title" style="color: #c084fc; margin-bottom: 0;">
+        🎬 Flux détectés (<span id="mediaCount">0</span>)
+      </div>
+      <div style="display: flex; gap: 4px;">
+        <button id="downloadAllMediaBtn" class="mini-btn" style="background: rgba(147, 51, 234, 0.35); border-color: rgba(192, 132, 252, 0.5); color: #e9d5ff;">⚡ Tout envoyer</button>
+        <button id="clearMediaBtn" class="mini-btn">✕ Vider</button>
+      </div>
     </div>
-    <div id="mediaList" style="display: flex; flex-direction: column; gap: 6px; max-height: 140px; overflow-y: auto;">
-      <!-- Populated dynamically -->
-    </div>
+    <div id="mediaList" style="display: flex; flex-direction: column; gap: 6px; max-height: 140px; overflow-y: auto;"></div>
   </div>
 
-  <!-- 3. Port & Token Settings -->
   <div class="form-group">
-    <label>Port local Hyper DM :</label>
+    <label>Port local & Connexion :</label>
     <div style="display: flex; gap: 6px;">
-      <input type="number" id="portInput" value="9654" style="width: 100px;" />
+      <input type="number" id="portInput" value="9654" style="width: 82px;" />
       <button id="testPortBtn" class="action-btn" style="flex: 1; padding: 5px;">
-        🔄 Tester la connexion
+        🔄 HTTP
+      </button>
+      <button id="testNativeBtn" class="action-btn" style="flex: 1; padding: 5px;">
+        ⚡ Native
       </button>
     </div>
+    <div id="nativeStatusLine" style="font-size: 10px; color: #94a3b8; margin-top: 4px;"></div>
   </div>
 
   <div class="form-group">
-    <label>Jeton Bearer (copié depuis les paramètres de l'app) :</label>
+    <label>Jeton Bearer (synchronisé à l'export) :</label>
     <input type="password" id="tokenInput" placeholder="Collez le jeton secret ici..." />
   </div>
 
@@ -317,11 +336,7 @@
   </button>
 
   <div class="footer-tip">
-    💡 <strong>Comment ça marche ?</strong>
-    <ul style="margin: 4px 0 0 16px; padding: 0;">
-      <li><strong>Case cochée :</strong> 100% des téléchargements passent automatiquement par Hyper DM.</li>
-      <li><strong>Case décochée :</strong> Clic droit <em>« ⚡ Télécharger avec Hyper DM »</em> pour choisir fichier par fichier.</li>
-    </ul>
+    💡 Les cookies de session et le référent sont transmis automatiquement au moteur Rust <strong>v0.2.0</strong>.
   </div>
 
   <script src="popup.js"></script>
